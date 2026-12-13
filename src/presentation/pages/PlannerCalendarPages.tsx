@@ -163,17 +163,17 @@ export const DailyPlannerPage: React.FC = () => {
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setOpenMenuTaskId(null);
     };
-    const handlePointer = (e: MouseEvent) => {
+    const handlePointer = (e: PointerEvent) => {
       const target = e.target as HTMLElement | null;
       if (!target?.closest('[data-planner-row-menu]')) {
         setOpenMenuTaskId(null);
       }
     };
     document.addEventListener('keydown', handleKey);
-    document.addEventListener('mousedown', handlePointer);
+    document.addEventListener('pointerdown', handlePointer);
     return () => {
       document.removeEventListener('keydown', handleKey);
-      document.removeEventListener('mousedown', handlePointer);
+      document.removeEventListener('pointerdown', handlePointer);
     };
   }, [openMenuTaskId]);
 
@@ -808,8 +808,9 @@ export const DailyPlannerPage: React.FC = () => {
     { title: 'Evening Shutdown', mins: 15, block: 'evening', cat: 'Planning', pri: 'low' },
   ];
 
-  const renderTaskRow = (task: Task, blockId: DayBlock) => {
+  const renderTaskRow = (task: Task, blockId: DayBlock, visibleIndex: number, totalVisible: number) => {
     const menuOpen = openMenuTaskId === task.id;
+    const flipMenuUp = totalVisible >= 3 && visibleIndex >= totalVisible - 2;
     return (
       <motion.div
         key={task.id}
@@ -834,7 +835,7 @@ export const DailyPlannerPage: React.FC = () => {
         }}
         data-completed={task.completed ? 'true' : 'false'}
         style={{ '--habit-accent': task.completed ? 'var(--signal-emerald)' : PRIORITY_STRIPE[task.priority] } as React.CSSProperties}
-        className="group relative vossan-habit-bay px-3.5 py-2.5 flex items-center gap-3"
+        className={`group relative vossan-habit-bay px-3.5 py-2.5 flex items-center gap-3 ${menuOpen ? 'z-30' : ''}`}
       >
         {/* 1. Completion Toggle */}
         <button
@@ -905,8 +906,9 @@ export const DailyPlannerPage: React.FC = () => {
           {menuOpen && (
             <div
               role="menu"
+              data-menu-placement={flipMenuUp ? 'up' : 'down'}
               aria-label={`Actions for ${task.title}`}
-              className="absolute right-0 top-full mt-1 z-40 w-44 py-1 border border-[var(--border-strong)] bg-[var(--surface-elevated)] shadow-[var(--shadow-elevated)]"
+              className={`absolute right-0 ${flipMenuUp ? 'bottom-full mb-1' : 'top-full mt-1'} z-40 w-44 py-1 border border-[var(--border-strong)] bg-[var(--surface-elevated)] shadow-[var(--shadow-elevated)]`}
             >
               <button
                 type="button"
@@ -1328,9 +1330,18 @@ export const DailyPlannerPage: React.FC = () => {
             </div>
           </div>
         ) : plannerView === 'all' ? (
+          (() => {
+            const visibleByBlock = BLOCKS.map((blk) => ({
+              blk,
+              items: dayTasks.filter((t) => t.block === blk.id),
+            }));
+            const totalVisible = visibleByBlock.reduce((sum, entry) => sum + entry.items.length, 0);
+            let runningOffset = 0;
+            return (
           <div className="space-y-5 pb-2">
-            {BLOCKS.map((blk) => {
-              const items = dayTasks.filter((t) => t.block === blk.id);
+            {visibleByBlock.map(({ blk, items }) => {
+              const blockStartOffset = runningOffset;
+              runningOffset += items.length;
               const doneInBlock = items.filter((t) => t.completed).length;
               const blockMins = items.reduce((sum, t) => sum + t.estimatedMinutes, 0);
               const isActiveWindow = activeWindow === blk.id;
@@ -1384,7 +1395,7 @@ export const DailyPlannerPage: React.FC = () => {
                   ) : (
                     <div className="space-y-1.5">
                       <AnimatePresence initial={false}>
-                        {items.map((task) => renderTaskRow(task, blk.id))}
+                        {items.map((task, idx) => renderTaskRow(task, blk.id, blockStartOffset + idx, totalVisible))}
                       </AnimatePresence>
                     </div>
                   )}
@@ -1392,6 +1403,8 @@ export const DailyPlannerPage: React.FC = () => {
               );
             })}
           </div>
+            );
+          })()
         ) : (
           (() => {
             const blk = BLOCKS.find((b) => b.id === plannerView) ?? BLOCKS[0];
@@ -1450,7 +1463,7 @@ export const DailyPlannerPage: React.FC = () => {
                 ) : (
                   <div className="space-y-1.5">
                     <AnimatePresence initial={false}>
-                      {items.map((task) => renderTaskRow(task, blk.id))}
+                      {items.map((task, idx) => renderTaskRow(task, blk.id, idx, items.length))}
                     </AnimatePresence>
                   </div>
                 )}
