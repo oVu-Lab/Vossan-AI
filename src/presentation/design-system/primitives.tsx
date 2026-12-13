@@ -78,16 +78,16 @@ export const Button: React.FC<ButtonProps> = ({
         <>
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute left-[3px] top-[4px] bottom-[4px] w-[3px] bg-[#2CF6FF] opacity-95 shadow-[0_0_10px_rgba(44,246,255,0.85)] transition-opacity duration-150 group-hover:opacity-100"
+            className="pointer-events-none absolute left-0 top-0 bottom-0 w-[3.5px] bg-[var(--endfield-signal)] opacity-95 transition-opacity duration-150 group-hover:opacity-100"
           />
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute top-[1px] left-[8px] right-[12px] h-[1px] opacity-85"
-            style={{ background: 'linear-gradient(90deg, rgba(244,250,255,0.88) 0%, rgba(44,246,255,0.35) 60%, transparent 100%)' }}
+            className="pointer-events-none absolute top-[1px] left-[6px] right-[14px] h-[1px] opacity-80"
+            style={{ background: 'linear-gradient(90deg, rgba(255,255,255,0.85) 0%, rgba(255,255,255,0.22) 65%, transparent 100%)' }}
           />
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute right-[4px] top-[5px] h-[6px] w-[2.5px] bg-[#F4FAFF]/80 opacity-75 transition-opacity duration-150 group-hover:opacity-100"
+            className="pointer-events-none absolute right-[5px] bottom-[4px] h-[4px] w-[4px] border-r border-b border-current opacity-60 transition-opacity duration-150 group-hover:opacity-95"
           />
         </>
       )}
@@ -96,7 +96,7 @@ export const Button: React.FC<ButtonProps> = ({
           {/* Machined left blade: cold brushed titanium at rest -> ignites to cryo-cyan on hover */}
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute left-[2px] top-[4px] bottom-[4px] w-[3.5px] bg-[rgba(195,216,242,0.62)] dark:bg-[rgba(210,230,255,0.58)] transition-[background-color,box-shadow,opacity] duration-150 group-hover:bg-[#2CE8FF] group-hover:shadow-[0_0_10px_#2CE8FF] group-focus-visible:bg-[#2CE8FF]"
+            className="pointer-events-none absolute left-[2px] top-[4px] bottom-[4px] w-[3px] bg-[var(--border-strong)] transition-[background-color,opacity] duration-150 group-hover:bg-[var(--endfield-accent)] group-focus-visible:bg-[var(--endfield-accent)]"
           />
           {/* Crisp top-edge metallic silver specular hairline */}
           <span
@@ -653,19 +653,16 @@ export const Dialog: React.FC<DialogProps> = ({
             initial={reducedMotion ? undefined : 'hidden'}
             animate={reducedMotion ? undefined : 'visible'}
             exit={reducedMotion ? undefined : 'exit'}
-            className={`relative flex flex-col w-full ${maxWidthClass} ${panelHeightClasses} overflow-hidden mecha-frame mecha-cut-md mecha-frame-hero p-3.5 sm:p-4 pb-safe shadow-[var(--shadow-elevated)]`}
+            className={`relative flex flex-col w-full ${maxWidthClass} ${panelHeightClasses} overflow-hidden mecha-frame mecha-cut-md mecha-frame-hero mecha-dialog-chassis p-4 sm:p-5 pb-safe`}
           >
-            <CornerBrackets size={9} allFour inset={3} color="var(--accent-strong)" />
+            <CornerBrackets size={8} inset={4} color="var(--endfield-accent)" />
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute top-[1px] left-1 right-4 h-[1px]"
-              style={{
-                background: 'linear-gradient(90deg, rgba(140, 197, 255, 0.62) 0%, transparent 72%)',
-              }}
+              className="mecha-dialog-blade pointer-events-none absolute top-[1px] left-[6px] right-[22px] h-[2px] z-10"
             />
-            <div className="shrink-0 flex items-start justify-between gap-2.5 pb-2 border-b border-[var(--border-subtle)]">
+            <div className="shrink-0 flex items-start justify-between gap-3 pb-2.5 border-b border-[var(--border-subtle)]">
               <div className="min-w-0">
-                <h2 id={titleId} className="font-display text-sm sm:text-[15px] font-semibold tracking-tight text-[var(--ink-primary)]">
+                <h2 id={titleId} className="font-display text-sm sm:text-[15px] font-bold tracking-tight text-[var(--ink-primary)]">
                   {title}
                 </h2>
                 {description && <p className="mt-0.5 text-[11px] text-[var(--ink-secondary)]">{description}</p>}
@@ -675,7 +672,7 @@ export const Dialog: React.FC<DialogProps> = ({
                 type="button"
                 onClick={onClose}
                 aria-label="Close dialog"
-                className="mecha-hit-expand min-h-[32px] min-w-[32px] flex items-center justify-center mecha-keycap cursor-pointer shrink-0"
+                className="mecha-hit-expand mr-1.5 sm:mr-2 min-h-[32px] min-w-[32px] flex items-center justify-center mecha-keycap cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -798,8 +795,8 @@ export function SegmentedTabs<T extends string>({
             }}
             className={`mecha-snap-item relative px-3 py-1 font-mono text-[10.5px] uppercase tracking-[0.09em] transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[44px] sm:min-h-[26px] ${
               isSelected
-                ? 'text-[var(--ink-primary)] font-semibold'
-                : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
+                ? 'text-[var(--ink-primary)] font-bold'
+                : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
             }`}
           >
             {isSelected && (
@@ -811,11 +808,7 @@ export function SegmentedTabs<T extends string>({
               >
                 <span
                   aria-hidden="true"
-                  className="pointer-events-none absolute top-0 left-0.5 right-2 h-[2px] bg-[var(--accent-primary)] dark:bg-[#2CF6FF] shadow-[0_0_10px_var(--accent-primary)] dark:shadow-[0_0_10px_#2CF6FF]"
-                />
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute bottom-[1px] left-1.5 right-2.5 h-[1.5px] bg-[var(--accent-primary)]/45 dark:bg-[#2CF6FF]/55"
+                  className="pointer-events-none absolute top-0 left-0 right-[7px] h-[2px] bg-[var(--endfield-accent)]"
                 />
               </motion.span>
             )}
