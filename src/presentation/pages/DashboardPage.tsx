@@ -2088,13 +2088,15 @@ export const DashboardPage: React.FC = () => {
                   <div className="space-y-2">
                     <div className="flex items-center justify-between gap-2 text-xs font-mono tabular-nums min-w-0">
                       <span className="truncate">
-                        <span className="text-[var(--ink-muted)]">Perm </span>
+                        <span className="text-[var(--ink-muted)]">{xpSummary.pendingXp > 0 ? 'Perm ' : 'XP '}</span>
                         <strong className="text-[var(--ink-primary)]">{xpSummary.committedXp}</strong>
                       </span>
-                      <span className="truncate">
-                        <span className="text-[var(--ink-muted)]">Pend </span>
-                        <strong className="text-[var(--highlight-primary)]">+{xpSummary.pendingXp}</strong>
-                      </span>
+                      {xpSummary.pendingXp > 0 && (
+                        <span className="truncate">
+                          <span className="text-[var(--ink-muted)]">Pend </span>
+                          <strong className="text-[var(--highlight-primary)]">+{xpSummary.pendingXp}</strong>
+                        </span>
+                      )}
                       <span
                         title={`${data.profile.streakShields} streak shields`}
                         className="inline-flex items-center gap-1 text-[var(--ink-secondary)] shrink-0"

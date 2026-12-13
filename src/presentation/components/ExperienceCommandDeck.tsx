@@ -77,6 +77,8 @@ function getSourceNavigationTarget(entry: XPRewardRecord): SourceNavigationTarge
       return { label: 'Open Breathing', route: '/breathing' };
     case 'meal_logged':
       return { label: 'Open Nutrition', route: '/nutrition' };
+    case 'daily_debrief':
+      return { label: 'Open Daily Planner', route: '/planner' };
     default:
       return null;
   }
@@ -96,12 +98,12 @@ function formatShortTimestamp(iso?: string): string {
 
 function getRewardExplanation(entry: XPRewardRecord): string {
   if (entry.status === 'pending') {
-    return `This reward is provisional for Day ${entry.sessionDayId}. It will be validated and committed permanently when the day closes. Uncompleting or deleting the underlying item before settlement reverses this pending XP.`;
+    return `This reward is provisional for Day ${entry.sessionDayId} and commits permanently on debrief or rollover.`;
   }
   if (entry.status === 'committed') {
-    return `This reward was permanently committed on ${formatShortTimestamp(entry.committedAt ?? entry.updatedAt)}. Committed XP is immutable and permanently counts toward your Vossan AI level and unlocks.`;
+    return `This reward was committed in real time on ${formatShortTimestamp(entry.committedAt ?? entry.updatedAt)} and counts immediately toward your Vossan AI level and unlocks.`;
   }
-  return `This reward was reversed on ${formatShortTimestamp(entry.reversedAt ?? entry.updatedAt)} before commitment because the underlying item was uncompleted, reduced below target, removed, or no longer valid when Day ${entry.sessionDayId} settled.`;
+  return `This reward was reversed on ${formatShortTimestamp(entry.reversedAt ?? entry.updatedAt)} because the underlying item was unchecked, reduced below target, or removed.`;
 }
 
 function getSourceCategoryShort(sourceType: RewardSourceType): string {
@@ -201,18 +203,18 @@ export const ExperienceCommandDeck: React.FC<{ view?: 'overview' | 'activity' | 
   > = {
     ACTIVE: {
       badge: 'border-[var(--accent-primary)]/50 bg-[var(--accent-soft)] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]',
-      label: 'ACTIVE',
-      summary: 'Valid pending rewards will commit permanently when today settles.',
+      label: 'LIVE XP',
+      summary: 'Actions credit permanent XP immediately. Log Daily Debrief once a day for +20 XP.',
     },
     SETTLING: {
       badge: 'border-[var(--highlight-primary)]/60 bg-[var(--highlight-primary)]/15 text-[var(--highlight-primary)]',
-      label: 'SETTLING',
-      summary: 'Validating live entities and locking in permanent XP...',
+      label: 'LOGGING',
+      summary: 'Recording Daily Debrief bonus and checking milestones...',
     },
     SETTLED: {
       badge: 'border-[var(--signal-emerald)]/50 bg-[var(--signal-emerald)]/12 text-[var(--signal-emerald)]',
-      label: 'SETTLED',
-      summary: 'Today is closed. New completions are still saved, but earn no extra XP for this settled day.',
+      label: 'DEBRIEF LOGGED',
+      summary: 'Daily Debrief logged (+20 XP). You can still log tasks and earn XP anytime today.',
     },
   };
 
@@ -409,7 +411,9 @@ export const ExperienceCommandDeck: React.FC<{ view?: 'overview' | 'activity' | 
                   +{xpSummary.earnedTodayTotalXp}
                 </p>
                 <p className="text-[9.5px] text-[var(--ink-muted)] mt-0.5">
-                  {xpSummary.earnedTodayCommittedXp}p · {xpSummary.earnedTodayPendingXp} pending
+                  {xpSummary.earnedTodayPendingXp > 0
+                    ? `${xpSummary.earnedTodayCommittedXp} committed · ${xpSummary.earnedTodayPendingXp} pending`
+                    : `${xpSummary.committedCountToday} ${xpSummary.committedCountToday === 1 ? 'action' : 'actions'} credited`}
                 </p>
               </div>
 
@@ -436,8 +440,8 @@ export const ExperienceCommandDeck: React.FC<{ view?: 'overview' | 'activity' | 
                 data-testid="vault-day-settled-status"
                 className="flex-1 px-2.5 py-1.5 chamfer-xs border border-[var(--signal-emerald)]/40 bg-[var(--signal-emerald)]/10 font-mono text-[10.5px] uppercase tracking-[0.06em] text-[var(--signal-emerald)] flex items-center justify-center gap-1"
               >
-                <Lock className="w-3 h-3" />
-                Settled
+                <CheckCircle2 className="w-3 h-3" />
+                Debrief Logged (+20 XP)
               </div>
             ) : (
               <Button
@@ -449,7 +453,7 @@ export const ExperienceCommandDeck: React.FC<{ view?: 'overview' | 'activity' | 
                 className="flex-1"
               >
                 <CheckCircle2 className="w-3.5 h-3.5" />
-                {effectiveDayStatus === 'SETTLING' ? 'Settling...' : 'Close Day'}
+                {effectiveDayStatus === 'SETTLING' ? 'Logging...' : 'Daily Debrief (+20 XP)'}
               </Button>
             )}
 

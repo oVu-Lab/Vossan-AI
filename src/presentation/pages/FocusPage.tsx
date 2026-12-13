@@ -634,10 +634,10 @@ export const FocusPage: React.FC = () => {
           aria-label="Holographic chrono reactor"
           data-testid="focus-chrono-stage"
           data-engaged={running ? 'true' : 'false'}
-          className="vossan-chrono-chamber w-full flex-1 min-h-0 flex flex-col items-center justify-between gap-4 py-3 px-3 sm:px-6"
+          className="vossan-chrono-chamber w-full flex-1 min-h-0 flex flex-col items-center justify-between gap-2 sm:gap-2.5 py-2 px-3 sm:px-6 overflow-y-auto overscroll-contain"
         >
             {/* Top Cockpit Mode Switches (Quiet on engagement) */}
-            <div className="vossan-chrono-peripheral relative z-10 w-full flex flex-wrap items-center justify-center gap-2 pt-1">
+            <div className="vossan-chrono-peripheral relative z-10 shrink-0 w-full flex flex-wrap items-center justify-center gap-2 pt-0.5">
               {(
                 [
                   ['short', `${preferredFocusMin}m Sprint`, 'STD'],
@@ -717,10 +717,10 @@ export const FocusPage: React.FC = () => {
               )}
             </div>
 
-            <div className="relative z-10 w-full flex flex-1 min-h-0 flex-col items-center justify-center gap-4 py-1">
+            <div className="relative z-10 w-full flex flex-1 min-h-0 flex-col items-center justify-center gap-2 sm:gap-2.5 py-0.5">
               {/* Unboxed Centerpiece 60-Tick Chronometer Stage with Subtle Volumetric Halo */}
               <div ref={dialRef} className="endfield-reactor-halo relative flex items-center justify-center" data-testid="focus-timer-dial">
-                <svg className="w-[252px] h-[252px] sm:w-[280px] sm:h-[280px]" viewBox="0 0 280 280" aria-hidden="true">
+                <svg className="w-[clamp(164px,27vh,232px)] h-[clamp(164px,27vh,232px)]" viewBox="0 0 280 280" aria-hidden="true">
                   <polygon
                     points={hexOuterPoints}
                     fill="none"
@@ -784,7 +784,7 @@ export const FocusPage: React.FC = () => {
                   <span className="font-mono text-[9.5px] uppercase tracking-[0.18em] text-[var(--ink-muted)] mb-1">
                     {mode === 'break' ? 'RECOVERY' : 'FOCUS BLOCK'}
                   </span>
-                  <span role="timer" aria-live="off" aria-label={`${mm}:${ss} remaining`} className="font-display text-4xl sm:text-5xl font-bold tabular-nums tracking-tight text-[var(--ink-primary)] leading-none">
+                  <span role="timer" aria-live="off" aria-label={`${mm}:${ss} remaining`} className="font-display text-[clamp(1.75rem,4.4vh,2.75rem)] font-bold tabular-nums tracking-tight text-[var(--ink-primary)] leading-none">
                     {mm}:{ss}
                   </span>
                   <span
@@ -863,7 +863,7 @@ export const FocusPage: React.FC = () => {
                   </div>
                 )}
 
-                {!running && todayOpenTasks.length > 0 && (
+                {!running && !linkedTask && todayOpenTasks.length > 0 && (
                   <div className="vossan-chrono-peripheral flex flex-wrap items-center justify-center gap-1.5" data-testid="focus-planner-task-pills">
                     {todayOpenTasks.map((task) => {
                       const active = linkedTaskId === task.id;
@@ -888,13 +888,14 @@ export const FocusPage: React.FC = () => {
                 )}
               </div>
 
-              <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+              <div className="flex flex-wrap items-center justify-center gap-3 pt-0.5 shrink-0">
                 {!running ? (
                   <motion.button
                     type="button"
                     whileTap={{ scale: 0.955, y: 1 }}
                     transition={MECHA_SPRING_SNAPPY}
-                    className="vossan-focal-cta min-h-[42px] px-7 text-xs"
+                    data-testid="focus-start-cta"
+                    className="vossan-focal-cta min-h-[40px] px-7 text-xs"
                     onClick={handleStart}
                   >
                     <Play className="w-3.5 h-3.5" />
@@ -945,7 +946,7 @@ export const FocusPage: React.FC = () => {
             </div>
 
           {/* Unboxed Hairline Bottom Telemetry Rail (Quiets When Engaged) */}
-          <div className="vossan-chrono-peripheral relative z-10 shrink-0 w-full pt-3 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-3 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)] vossan-tabular">
+          <div data-testid="focus-quota-strip" className="vossan-chrono-peripheral relative z-10 shrink-0 w-full pt-2.5 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-3 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)] vossan-tabular">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
               <svg viewBox="0 0 84 18" className="h-4 w-20 shrink-0" aria-hidden="true">
                 {last7Series.map((day, idx) => {

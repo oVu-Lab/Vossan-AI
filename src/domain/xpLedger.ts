@@ -119,6 +119,13 @@ export const XP_SOURCE_CATALOG: Record<RewardSourceType, RewardSourceMetadata> =
     reversible: true,
     commitmentBoundary: 'day_close',
   },
+  daily_debrief: {
+    sourceType: 'daily_debrief',
+    displayName: 'Daily Debrief Bonus',
+    defaultXp: XP_RULES.dailyDebriefComplete,
+    reversible: false,
+    commitmentBoundary: 'immediate_system',
+  },
   streak_milestone: {
     sourceType: 'streak_milestone',
     displayName: 'Streak Milestone',
@@ -304,6 +311,105 @@ export function applyPendingReversal(
   };
 }
 
+/**
+ * Option B Real-Time Permanent XP Activation:
+ * Credits a reward directly as `status: 'committed'` so `profile.xp` updates immediately,
+ * while preserving `reversible` flag so unchecking an item deducts XP cleanly and
+ * re-checking reactivates the exact same `idempotencyKey` with zero XP inflation.
+ */
+export function applyImmediateCommitActivation(
+  existing: XPRewardRecord | undefined,
+  params: PendingActivationParams,
+): PendingActivationOutcome {
+  const safeXp = Number.isFinite(params.xpAmount) ? Math.max(0, Math.round(params.xpAmount)) : 0;
+
+  if (existing) {
+    if (existing.status === 'committed') {
+      return { record: existing, changed: false, xpDelta: 0, reason: 'already_committed' };
+    }
+    const reactivatedAmount = existing.xpAmount > 0 ? existing.xpAmount : safeXp;
+    const committed: XPRewardRecord = {
+      ...existing,
+      status: 'committed',
+      xpAmount: reactivatedAmount,
+      sessionDayId: params.sessionDayId,
+      label: params.label || existing.label,
+      reversible: XP_SOURCE_CATALOG[params.sourceType].reversible,
+      committedAt: params.nowIso,
+      updatedAt: params.nowIso,
+      reversedAt: undefined,
+    };
+    return {
+      record: committed,
+      changed: true,
+      xpDelta: committed.xpAmount,
+      reason: existing.status === 'reversed' ? 'reactivated' : 'created',
+    };
+  }
+
+  if (safeXp <= 0) {
+    return { record: null, changed: false, xpDelta: 0, reason: 'zero_amount' };
+  }
+
+  const created: XPRewardRecord = {
+    id: buildRewardId(params.idempotencyKey),
+    idempotencyKey: params.idempotencyKey,
+    sourceType: params.sourceType,
+    sourceEntityId: params.sourceEntityId,
+    sessionDayId: params.sessionDayId,
+    xpAmount: safeXp,
+    status: 'committed',
+    label: params.label,
+    reversible: XP_SOURCE_CATALOG[params.sourceType].reversible,
+    createdAt: params.nowIso,
+    updatedAt: params.nowIso,
+    committedAt: params.nowIso,
+  };
+
+  return {
+    record: created,
+    changed: true,
+    xpDelta: created.xpAmount,
+    reason: 'created',
+  };
+}
+
+/**
+ * Option B Anti-Farming Reversal:
+ * Reverses either a legacy `'pending'` record or a reversible `'committed'` record when
+ * its underlying entity is unchecked or deleted, deducting XP immediately.
+ * Non-reversible permanent records (Daily Debrief bonus, achievements, streak milestones,
+ * legacy migrations) remain strictly immutable.
+ */
+export function applyReversibleXpReversal(
+  existing: XPRewardRecord | undefined,
+  nowIso: string,
+): PendingReversalOutcome {
+  if (!existing) {
+    return { record: null, changed: false, xpDelta: 0, reason: 'not_found' };
+  }
+  if (existing.status === 'reversed') {
+    return { record: existing, changed: false, xpDelta: 0, reason: 'already_reversed' };
+  }
+  if (existing.status === 'committed' && !existing.reversible) {
+    return { record: existing, changed: false, xpDelta: 0, reason: 'already_committed' };
+  }
+
+  const reversed: XPRewardRecord = {
+    ...existing,
+    status: 'reversed',
+    reversedAt: nowIso,
+    updatedAt: nowIso,
+  };
+
+  return {
+    record: reversed,
+    changed: true,
+    xpDelta: -existing.xpAmount,
+    reason: 'reversed',
+  };
+}
+
 /* -------------------------------------------------------------------------- */
 /* Live Entity Validation Before Day-Close Commitment                         */
 /* -------------------------------------------------------------------------- */
@@ -380,6 +486,7 @@ export function isRewardStillValid(
     case 'meal_logged': {
       return entities.meals.some((m) => m.id === record.sourceEntityId);
     }
+    case 'daily_debrief':
     case 'streak_milestone':
     case 'achievement_unlock':
     case 'legacy_migration':

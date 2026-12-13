@@ -26,8 +26,8 @@ import type {
   XPSystemMeta,
 } from '../domain/types';
 import {
-  applyPendingActivation,
-  applyPendingReversal,
+  applyImmediateCommitActivation,
+  applyReversibleXpReversal,
   buildHabitRewardEntityKey,
   buildLegacyMigrationRecords,
   buildRewardId,
@@ -158,12 +158,14 @@ export class XPService implements XPServicePort {
   }
 
   /**
-   * Consistent late-edit policy:
-   * - If the target day session is already 'closed' or 'closing', no new pending XP may be minted.
-   * - If the target day is strictly before the user's current active local day (historical backfill),
-   *   the entity is still saved cleanly, but no retroactive XP is minted.
+   * Option B XP Minting Policy:
+   * - Same-day completions ALWAYS earn real-time committed XP, even after Daily Debrief
+   *   (`daySession.status === 'closed'` is a non-blocking ceremony marker).
+   * - Historical backfill (`sessionDayId < activeDayId`) still saves the entity cleanly
+   *   without minting retroactive XP.
+   * - Transient mid-settlement (`status === 'closing'`) defers minting until settled.
    */
-  private async isSessionOpenForPendingXp(
+  private async isSessionOpenForXp(
     tx: AtomicXpTx,
     sessionDayId: string,
     activeDayId: string,
@@ -172,10 +174,23 @@ export class XPService implements XPServicePort {
       return false;
     }
     const daySession = await tx.getDaySession(sessionDayId);
-    if (daySession && (daySession.status === 'closed' || daySession.status === 'closing')) {
+    if (daySession && daySession.status === 'closing') {
       return false;
     }
     return true;
+  }
+
+  private async syncProfileCommittedXpInTx(tx: AtomicXpTx, nowIso: string): Promise<number> {
+    const [allRewards, profile] = await Promise.all([tx.getAllRewards(), tx.getProfile()]);
+    const committedXp = computeCommittedXp(allRewards);
+    if (profile.xp !== committedXp) {
+      await tx.putProfile({
+        ...profile,
+        xp: committedXp,
+        updatedAt: nowIso,
+      });
+    }
+    return committedXp;
   }
 
   private async activateRewardInTx(
@@ -197,12 +212,12 @@ export class XPService implements XPServicePort {
       return { outcome: 'already_committed', xpDelta: 0, reward: existing };
     }
 
-    const canMint = await this.isSessionOpenForPendingXp(tx, params.sessionDayId, params.activeDayId);
+    const canMint = await this.isSessionOpenForXp(tx, params.sessionDayId, params.activeDayId);
     if (!canMint) {
       return { outcome: 'closed_day_no_xp', xpDelta: 0, reward: existing ?? null };
     }
 
-    const result = applyPendingActivation(existing, {
+    const result = applyImmediateCommitActivation(existing, {
       sourceType: params.sourceType,
       sourceEntityId: params.sourceEntityId,
       idempotencyKey,
@@ -214,11 +229,12 @@ export class XPService implements XPServicePort {
 
     if (result.changed && result.record) {
       await tx.putReward(result.record);
+      await this.syncProfileCommittedXpInTx(tx, params.nowIso);
     }
 
     const outcomeMap: Record<typeof result.reason, XPMutationOutcome> = {
-      created: 'pending_created',
-      reactivated: 'pending_reactivated',
+      created: 'committed_created',
+      reactivated: 'committed_reactivated',
       already_pending: 'already_pending',
       already_committed: 'already_committed',
       zero_amount: 'no_xp_change',
@@ -239,14 +255,15 @@ export class XPService implements XPServicePort {
   ): Promise<{ outcome: XPMutationOutcome; xpDelta: number; reward: XPRewardRecord | null }> {
     const idempotencyKey = buildRewardIdempotencyKey(sourceType, sourceEntityId);
     const existing = await tx.getRewardByKey(idempotencyKey);
-    const result = applyPendingReversal(existing, nowIso);
+    const result = applyReversibleXpReversal(existing, nowIso);
 
     if (result.changed && result.record) {
       await tx.putReward(result.record);
+      await this.syncProfileCommittedXpInTx(tx, nowIso);
     }
 
     if (result.reason === 'reversed') {
-      return { outcome: 'pending_reversed', xpDelta: result.xpDelta, reward: result.record };
+      return { outcome: 'committed_reversed', xpDelta: result.xpDelta, reward: result.record };
     }
     if (result.reason === 'already_committed') {
       return { outcome: 'already_committed', xpDelta: 0, reward: result.record };
@@ -273,7 +290,12 @@ export class XPService implements XPServicePort {
     if (this.syncService) {
       const affectedDayId = txResult.reward?.sessionDayId ?? activeDayId;
       const ledgerRevision = txResult.reward?.updatedAt ?? nowDate.toISOString();
-      if (txResult.outcome === 'pending_created' || txResult.outcome === 'pending_reactivated') {
+      if (
+        txResult.outcome === 'committed_created' ||
+        txResult.outcome === 'committed_reactivated' ||
+        txResult.outcome === 'pending_created' ||
+        txResult.outcome === 'pending_reactivated'
+      ) {
         this.syncService.publish({
           eventType: 'XP_REWARD_ACTIVATED',
           affectedDayId,
@@ -281,7 +303,7 @@ export class XPService implements XPServicePort {
           rewardId: txResult.reward?.id,
           ledgerRevision,
         });
-      } else if (txResult.outcome === 'pending_reversed') {
+      } else if (txResult.outcome === 'committed_reversed' || txResult.outcome === 'pending_reversed') {
         this.syncService.publish({
           eventType: 'XP_REWARD_REVERSED',
           affectedDayId,
@@ -384,7 +406,7 @@ export class XPService implements XPServicePort {
       let newPermanentLevel: LevelInfo | null = null;
 
       for (const dayId of prep.daysToClose) {
-        const res = await this.closeDaySessionInternal(dayId, nowDate);
+        const res = await this.closeDaySessionInternal(dayId, nowDate, { includeDebriefBonus: false });
         closedDays.push(res);
         if (res.leveledUp) {
           leveledUp = true;
@@ -436,7 +458,7 @@ export class XPService implements XPServicePort {
         });
       }
 
-      return this.closeDaySessionInternal(resolvedDayId, nowDate);
+      return this.closeDaySessionInternal(resolvedDayId, nowDate, { includeDebriefBonus: true });
     });
   }
 
@@ -448,13 +470,21 @@ export class XPService implements XPServicePort {
    *   recomputes `profile.xp` strictly from committed ledger totals, updates `lastCelebratedLevel`,
    *   and marks the day session `status: 'closed'`.
    */
-  private async closeDaySessionInternal(dayId: string, nowDate: Date): Promise<DayCloseResult> {
+  private async closeDaySessionInternal(
+    dayId: string,
+    nowDate: Date,
+    options: { includeDebriefBonus?: boolean } = {},
+  ): Promise<DayCloseResult> {
     return withOptionalCrossTabLock(`meridian-xp-close-${dayId}`, () =>
-      this.executeCloseDaySessionTwoPhase(dayId, nowDate),
+      this.executeCloseDaySessionTwoPhase(dayId, nowDate, options),
     );
   }
 
-  private async executeCloseDaySessionTwoPhase(dayId: string, nowDate: Date): Promise<DayCloseResult> {
+  private async executeCloseDaySessionTwoPhase(
+    dayId: string,
+    nowDate: Date,
+    options: { includeDebriefBonus?: boolean } = {},
+  ): Promise<DayCloseResult> {
     const nowIso = nowDate.toISOString();
 
     // PHASE 1: Mark day session as 'closing' (or short-circuit if already 'closed')
@@ -602,6 +632,34 @@ export class XPService implements XPServicePort {
           updatedById.set(reversed.id, reversed);
           changedRecords.push(reversed);
           invalidatedCount += 1;
+        }
+      }
+
+      // 1b. Option B Daily Debrief Ceremony Bonus (+20 XP once per day, idempotent & non-blocking)
+      if (options.includeDebriefBonus !== false) {
+        const debriefKey = buildRewardIdempotencyKey('daily_debrief', dayId);
+        const debriefRewardId = buildRewardId(debriefKey);
+        if (!updatedById.has(debriefRewardId)) {
+          const debriefAmount = getXpForAction('dailyDebriefComplete');
+          const debriefRecord: XPRewardRecord = {
+            id: debriefRewardId,
+            idempotencyKey: debriefKey,
+            sourceType: 'daily_debrief',
+            sourceEntityId: dayId,
+            sessionDayId: dayId,
+            xpAmount: debriefAmount,
+            status: 'committed',
+            label: `Daily Debrief (${dayId})`,
+            reversible: false,
+            createdAt: nowIso,
+            updatedAt: nowIso,
+            committedAt: nowIso,
+            closingRunId: phase1.closingRunId,
+          };
+          updatedById.set(debriefRecord.id, debriefRecord);
+          changedRecords.push(debriefRecord);
+          committedCount += 1;
+          committedXp += debriefRecord.xpAmount;
         }
       }
 
@@ -943,9 +1001,9 @@ export class XPService implements XPServicePort {
           if (
             r.sourceType === 'habit_completion' &&
             r.sourceEntityId.startsWith(prefix) &&
-            r.status === 'pending'
+            (r.status === 'pending' || (r.status === 'committed' && r.reversible))
           ) {
-            const rev = applyPendingReversal(r, nowIso);
+            const rev = applyReversibleXpReversal(r, nowIso);
             if (rev.changed && rev.record) {
               await tx.putReward(rev.record);
               totalDelta += rev.xpDelta;
@@ -953,8 +1011,11 @@ export class XPService implements XPServicePort {
             }
           }
         }
+        if (totalDelta < 0) {
+          await this.syncProfileCommittedXpInTx(tx, nowIso);
+        }
         return {
-          outcome: totalDelta < 0 ? ('pending_reversed' as const) : ('no_xp_change' as const),
+          outcome: totalDelta < 0 ? ('committed_reversed' as const) : ('no_xp_change' as const),
           xpDelta: totalDelta,
           reward: lastReversed,
         };
@@ -1013,7 +1074,7 @@ export class XPService implements XPServicePort {
         }
 
         return {
-          outcome: totalDelta < 0 ? ('pending_reversed' as const) : ('no_xp_change' as const),
+          outcome: totalDelta < 0 ? ('committed_reversed' as const) : ('no_xp_change' as const),
           xpDelta: totalDelta,
           reward: lastReversed,
         };

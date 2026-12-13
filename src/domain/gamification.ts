@@ -30,6 +30,7 @@ export const XP_RULES = {
   socialPracticeComplete: 25,
   mealLogged: 10,
   challengeCompleteDefault: 75,
+  dailyDebriefComplete: 20,
 } as const;
 
 export const STREAK_MILESTONES: ReadonlyArray<{ days: number; xpReward: number; label: string }> = [

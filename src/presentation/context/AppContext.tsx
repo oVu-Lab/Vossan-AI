@@ -297,24 +297,29 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
       setData(res.snapshot);
       if (options?.silent) return;
 
-      if (res.outcome === 'pending_created' || res.outcome === 'pending_reactivated') {
+      if (
+        res.outcome === 'committed_created' ||
+        res.outcome === 'committed_reactivated' ||
+        res.outcome === 'pending_created' ||
+        res.outcome === 'pending_reactivated'
+      ) {
         playInterfaceSound('xp');
         pushToast({
-          title: `+${res.xpDelta} pending XP`,
-          description: 'Commits permanently when the day closes.',
+          title: `+${res.xpDelta} XP`,
+          description: 'Added to your permanent XP total.',
           tone: 'success',
         });
-      } else if (res.outcome === 'pending_reversed' && res.xpDelta < 0) {
+      } else if ((res.outcome === 'committed_reversed' || res.outcome === 'pending_reversed') && res.xpDelta < 0) {
         playInterfaceSound('toggle');
         pushToast({
-          title: `${res.xpDelta} pending XP reversed`,
-          description: 'Provisional XP updated before day close.',
+          title: `${res.xpDelta} XP reversed`,
+          description: 'XP updated after reversing completion.',
           tone: 'info',
         });
       } else if (res.outcome === 'closed_day_no_xp' && options?.closedNotice) {
         pushToast({
           title: 'Saved without additional XP',
-          description: 'This day is already settled.',
+          description: 'Past-day backfill records are saved without retroactive XP.',
           tone: 'info',
         });
       }
@@ -328,8 +333,8 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
       if (res.alreadyClosed) {
         if (!options?.quietIfEmpty) {
           pushToast({
-            title: `Day ${res.dayId} already settled`,
-            description: 'Permanent XP is already committed.',
+            title: `Daily Debrief already logged (${res.dayId})`,
+            description: 'You can still log tasks and earn XP anytime today.',
             tone: 'info',
           });
         }
@@ -358,14 +363,14 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
       } else if (res.committedXp > 0) {
         playInterfaceSound('complete');
         pushToast({
-          title: `Day settled · +${res.committedXp} permanent XP`,
-          description: `${res.committedCount} ${res.committedCount === 1 ? 'reward' : 'rewards'} committed for ${res.dayId}.`,
+          title: `Daily Debrief logged · +${res.committedXp} XP`,
+          description: 'You can still log tasks and earn XP anytime today.',
           tone: 'success',
         });
       } else if (!options?.quietIfEmpty) {
         pushToast({
-          title: `Day ${res.dayId} closed`,
-          description: 'No pending XP awaiting commitment.',
+          title: `Daily Debrief logged (${res.dayId})`,
+          description: 'You can still log tasks and earn XP anytime today.',
           tone: 'info',
         });
       }
@@ -883,11 +888,16 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
     async (meal: MealEntry) => {
       const res = await services.xpService.saveMeal(meal);
       setData(res.snapshot);
-      if (res.outcome === 'pending_created' || res.outcome === 'pending_reactivated') {
+      if (
+        res.outcome === 'committed_created' ||
+        res.outcome === 'committed_reactivated' ||
+        res.outcome === 'pending_created' ||
+        res.outcome === 'pending_reactivated'
+      ) {
         playInterfaceSound('xp');
         pushToast({
-          title: `Meal saved · +${res.xpDelta} pending XP`,
-          description: 'Commits permanently when the day closes.',
+          title: `Meal saved · +${res.xpDelta} XP`,
+          description: 'Added to your permanent XP total.',
           tone: 'success',
         });
       } else {
@@ -1099,7 +1109,12 @@ export const AppProvider: React.FC<{ services: AppServices; children: React.Reac
   const incrementChallenge = useCallback(
     async (challenge: Challenge) => {
       const res = await services.xpService.incrementChallenge(challenge.id);
-      if (res.outcome === 'pending_created' || res.outcome === 'pending_reactivated') {
+      if (
+        res.outcome === 'committed_created' ||
+        res.outcome === 'committed_reactivated' ||
+        res.outcome === 'pending_created' ||
+        res.outcome === 'pending_reactivated'
+      ) {
         presentXpMutationFeedback(res);
       } else {
         setData(res.snapshot);

@@ -512,10 +512,10 @@ test('Cross-tab Plan completion & reversal syncs Tab B from authoritative storag
     activeDayId: '2026-05-10',
     timeZone: 'UTC',
   });
-  assert.equal(sumB1.pendingXp, XP_RULES.taskComplete);
-  assert.equal(sumB1.committedXp, 100);
+  assert.equal(sumB1.pendingXp, 0);
+  assert.equal(sumB1.committedXp, 100 + XP_RULES.taskComplete);
 
-  // Tab A uncompletes the Plan -> Tab B receives reversal & returns to 0 pending
+  // Tab A uncompletes the Plan -> Tab B receives reversal & returns to 100 committed
   await xpA.toggleTask('plan-sync', false);
   assert.equal(tabBEvents.some((e) => e.eventType === 'XP_REWARD_REVERSED'), true);
   const snapB2 = await repo.loadAll();
@@ -531,7 +531,7 @@ test('Cross-tab Plan completion & reversal syncs Tab B from authoritative storag
   // Use xpB to ensure no unused-var issues and verify Tab B can mutate after Tab A closes
   syncA.dispose();
   const resB = await xpB.toggleTask('plan-sync', true);
-  assert.equal(resB.summary.pendingXp, XP_RULES.taskComplete);
+  assert.equal(resB.summary.committedXp, 100 + XP_RULES.taskComplete);
   syncB.dispose();
 });
 
@@ -554,7 +554,7 @@ test('Concurrent cross-tab completion, reversal, and day closure preserve all XP
     xpA.toggleTask('shared-1', true),
     xpB.toggleTask('shared-1', true),
   ]);
-  const createdOutcomes = [cA.outcome, cB.outcome].filter((o) => o === 'pending_created');
+  const createdOutcomes = [cA.outcome, cB.outcome].filter((o) => o === 'committed_created');
   assert.equal(createdOutcomes.length, 1);
   assert.equal((await repo.loadAll()).xpLedger?.filter((r) => r.sourceEntityId === 'shared-1').length, 1);
 
@@ -563,7 +563,7 @@ test('Concurrent cross-tab completion, reversal, and day closure preserve all XP
     xpA.toggleTask('shared-1', false),
     xpB.toggleTask('shared-1', false),
   ]);
-  const reversedOutcomes = [rA.outcome, rB.outcome].filter((o) => o === 'pending_reversed');
+  const reversedOutcomes = [rA.outcome, rB.outcome].filter((o) => o === 'committed_reversed');
   assert.equal(reversedOutcomes.length, 1);
 
   // Re-activate shared-1 so day closure has a valid pending reward
@@ -592,7 +592,7 @@ test('Concurrent cross-tab completion, reversal, and day closure preserve all XP
   assert.equal(finalSummary.activeDayClosed, true);
   assert.ok(
     lateCompleteB.outcome === 'closed_day_no_xp' ||
-      lateCompleteB.outcome === 'pending_created',
+      lateCompleteB.outcome === 'committed_created',
   );
 
   syncA.dispose();
@@ -631,6 +631,6 @@ test('Multiple tabs recovering after an interrupted settlement commit exactly on
     timeZone: 'UTC',
   });
   assert.equal(finalSummary.pendingXp, 0);
-  assert.equal(finalSummary.committedXp, 50 + committedTotal);
+  assert.equal(finalSummary.committedXp, 50 + XP_RULES.taskComplete + committedTotal);
   assert.equal(finalSnap.profile.xp, finalSummary.committedXp);
 });
