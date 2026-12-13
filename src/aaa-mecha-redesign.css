@@ -2881,7 +2881,134 @@ html[data-hud-intensity='minimal'] .vossan-wave-echo {
   transform: none !important;
 }
 
+/* 11. /planner Aerospace Chrono-Ruler, Vertical Chrono-Spine & Phase Load Plates */
+.vossan-chrono-ruler {
+  border-top: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--border-subtle);
+  background: color-mix(in oklch, var(--vossan-l1-well) 56%, var(--vossan-l0-void));
+}
+
+:root:not(.dark) .vossan-chrono-ruler {
+  background: #F6F8FC;
+  border-top-color: rgba(15, 23, 42, 0.13);
+  border-bottom-color: rgba(15, 23, 42, 0.13);
+}
+
+.vossan-chrono-switch {
+  border-right: 1px solid var(--border-subtle);
+  border-top: 2px solid transparent;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.vossan-chrono-switch[data-active='true'] {
+  border-top-color: var(--endfield-accent);
+  border-bottom-color: var(--endfield-accent);
+  background: color-mix(in oklch, var(--endfield-accent) 9%, transparent);
+}
+
+:root:not(.dark) .vossan-chrono-switch {
+  border-right-color: rgba(15, 23, 42, 0.12);
+}
+
+:root:not(.dark) .vossan-chrono-switch[data-active='true'] {
+  border-top-color: #1456C6;
+  border-bottom-color: #1456C6;
+  background: rgba(20, 86, 198, 0.07);
+}
+
+.vossan-chrono-zone {
+  border-top: 2px solid transparent;
+  background: transparent;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.vossan-chrono-zone[data-active='true'],
+.vossan-chrono-zone[data-drop-target='true'] {
+  border-top-color: var(--endfield-accent);
+  background: color-mix(in oklch, var(--endfield-accent) 8%, transparent);
+}
+
+:root:not(.dark) .vossan-chrono-zone[data-active='true'],
+:root:not(.dark) .vossan-chrono-zone[data-drop-target='true'] {
+  border-top-color: #1456C6;
+  background: rgba(20, 86, 198, 0.06);
+}
+
+.vossan-chrono-plate {
+  width: 100%;
+  text-align: left;
+  border-top: 2px solid transparent;
+  border-left: 2px solid var(--plate-accent, var(--endfield-accent));
+  border-bottom: 1px solid var(--border-subtle);
+  background: color-mix(in oklch, var(--vossan-l1-well) 44%, transparent);
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.vossan-chrono-plate[data-active='true'] {
+  border-top-color: var(--plate-accent, var(--endfield-accent));
+  background: color-mix(in oklch, var(--plate-accent, var(--endfield-accent)) 10%, transparent);
+}
+
+:root:not(.dark) .vossan-chrono-plate {
+  background: #FFFFFF;
+  border-bottom-color: rgba(15, 23, 42, 0.11);
+}
+
+:root:not(.dark) .vossan-chrono-plate[data-active='true'] {
+  border-top-color: var(--plate-accent, #1456C6);
+  background: rgba(20, 86, 198, 0.05);
+}
+
+.vossan-chrono-plate-fill {
+  height: 3px;
+  background: var(--plate-accent, var(--endfield-accent));
+  transition: width 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.vossan-chrono-spine {
+  position: relative;
+  padding-left: 1.25rem;
+}
+
+.vossan-chrono-spine::before {
+  content: '';
+  position: absolute;
+  left: 5px;
+  top: 6px;
+  bottom: 6px;
+  width: 1px;
+  background: var(--border-subtle);
+  pointer-events: none;
+}
+
+:root:not(.dark) .vossan-chrono-spine::before {
+  background: rgba(15, 23, 42, 0.16);
+}
+
+@media (hover: hover) {
+  .vossan-chrono-switch:hover:not(:disabled) {
+    background: color-mix(in oklch, var(--endfield-accent) 6%, transparent);
+  }
+  .vossan-chrono-zone:hover:not(:disabled) {
+    background: color-mix(in oklch, var(--endfield-accent) 5%, transparent);
+  }
+  .vossan-chrono-plate:hover:not(:disabled) {
+    background: color-mix(in oklch, var(--endfield-accent) 6%, transparent);
+  }
+  :root:not(.dark) .vossan-chrono-switch:hover:not(:disabled),
+  :root:not(.dark) .vossan-chrono-zone:hover:not(:disabled),
+  :root:not(.dark) .vossan-chrono-plate:hover:not(:disabled) {
+    background: rgba(20, 86, 198, 0.05);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .vossan-chrono-switch,
+  .vossan-chrono-zone,
+  .vossan-chrono-plate,
+  .vossan-chrono-plate-fill,
   .vossan-arm-latch,
   .vossan-instrument-paddle,
   .vossan-habit-bay,
