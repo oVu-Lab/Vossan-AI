@@ -504,6 +504,9 @@ export interface XPLedgerRepositoryPort {
 }
 
 export type XPMutationOutcome =
+  | 'committed_created'
+  | 'committed_reactivated'
+  | 'committed_reversed'
   | 'pending_created'
   | 'pending_reactivated'
   | 'pending_reversed'
