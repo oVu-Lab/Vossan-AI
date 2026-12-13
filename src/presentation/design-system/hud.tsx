@@ -65,10 +65,9 @@ export const TelemetryChip: React.FC<TelemetryChipProps> = ({
       ) : (
         <span
           aria-hidden="true"
-          className="h-[5px] w-[5px] rounded-full shrink-0"
+          className="h-[5px] w-[5px] shrink-0"
           style={{
             backgroundColor: tones[tone],
-            boxShadow: tone === 'neutral' ? undefined : `0 0 6px ${tones[tone]}`,
           }}
         />
       )}
@@ -744,7 +743,6 @@ export const CommandHeader: React.FC<CommandHeaderProps> = ({
                   className="self-center h-[5px] w-[5px] shrink-0"
                   style={{
                     backgroundColor: isLit ? accent : 'var(--border-strong)',
-                    boxShadow: isLit ? `0 0 6px ${accent}` : undefined,
                   }}
                 />
                 <span className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.11em] text-[var(--ink-muted)] whitespace-nowrap">
