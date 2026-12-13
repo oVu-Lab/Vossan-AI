@@ -394,44 +394,46 @@ test('Daily Planner toggle/untoggle/re-toggle/commit lifecycle prevents XP farmi
 
   await service.saveTask(makeTask('plan-a', '2026-05-10', false));
 
-  // Complete Plan A
+  // Complete Plan A -> real-time committed XP
   const s1 = await service.toggleTask('plan-a');
-  assert.equal(s1.outcome, 'pending_created');
-  assert.equal(s1.summary.pendingXp, taskXp);
-  assert.equal(s1.summary.committedXp, 100);
+  assert.equal(s1.outcome, 'committed_created');
+  assert.equal(s1.summary.pendingXp, 0);
+  assert.equal(s1.summary.committedXp, 100 + taskXp);
   assert.equal(s1.summary.displayedXp, 100 + taskXp);
+  assert.equal(s1.snapshot.profile.xp, 100 + taskXp);
 
-  // Uncomplete Plan A
+  // Uncomplete Plan A -> immediate reversal
   const s2 = await service.toggleTask('plan-a');
-  assert.equal(s2.outcome, 'pending_reversed');
+  assert.equal(s2.outcome, 'committed_reversed');
   assert.equal(s2.summary.pendingXp, 0);
   assert.equal(s2.summary.committedXp, 100);
   assert.equal(s2.summary.displayedXp, 100);
+  assert.equal(s2.snapshot.profile.xp, 100);
 
-  // Rapidly repeat Complete -> Uncomplete 10 times
+  // Rapidly repeat Complete -> Uncomplete 10 times (zero XP inflation)
   for (let i = 0; i < 10; i += 1) {
     const on = await service.toggleTask('plan-a');
-    assert.equal(on.outcome, 'pending_reactivated');
-    assert.equal(on.summary.pendingXp, taskXp);
-    assert.equal(on.summary.committedXp, 100);
+    assert.equal(on.outcome, 'committed_reactivated');
+    assert.equal(on.summary.pendingXp, 0);
+    assert.equal(on.summary.committedXp, 100 + taskXp);
 
     const off = await service.toggleTask('plan-a');
-    assert.equal(off.outcome, 'pending_reversed');
+    assert.equal(off.outcome, 'committed_reversed');
     assert.equal(off.summary.pendingXp, 0);
     assert.equal(off.summary.committedXp, 100);
   }
 
-  // Final Complete Plan A -> Day Ends
+  // Final Complete Plan A -> Daily Debrief (+20 XP once/day bonus)
   const finalOn = await service.toggleTask('plan-a');
-  assert.equal(finalOn.summary.pendingXp, taskXp);
+  assert.equal(finalOn.summary.committedXp, 100 + taskXp);
   assert.equal(finalOn.snapshot.xpLedger?.filter((r) => r.sourceEntityId === 'plan-a').length, 1);
 
   const closed = await service.closeDaySession('2026-05-10');
   assert.equal(closed.alreadyClosed, false);
   assert.equal(closed.summary.pendingXp, 0);
-  assert.equal(closed.summary.committedXp, 100 + taskXp);
-  assert.equal(closed.summary.displayedXp, 100 + taskXp);
-  assert.equal(closed.snapshot.profile.xp, 100 + taskXp);
+  assert.equal(closed.summary.committedXp, 100 + taskXp + XP_RULES.dailyDebriefComplete);
+  assert.equal(closed.summary.displayedXp, 100 + taskXp + XP_RULES.dailyDebriefComplete);
+  assert.equal(closed.snapshot.profile.xp, 100 + taskXp + XP_RULES.dailyDebriefComplete);
 
   // Repeated day-close call is idempotent
   const closedAgain = await service.closeDaySession('2026-05-10');
@@ -450,19 +452,19 @@ test('concurrent parallel toggleTask and closeDaySession calls are safely serial
   const results = await Promise.all(
     Array.from({ length: 8 }, () => service.toggleTask('race-task', true)),
   );
-  const createdCount = results.filter((r) => r.outcome === 'pending_created').length;
+  const createdCount = results.filter((r) => r.outcome === 'committed_created').length;
   assert.equal(createdCount, 1);
   const last = results[results.length - 1];
-  assert.equal(last.summary.pendingXp, XP_RULES.taskComplete);
+  assert.equal(last.summary.committedXp, 50 + XP_RULES.taskComplete);
 
-  // Fire 5 concurrent closeDaySession calls
+  // Fire 5 concurrent closeDaySession calls (Daily Debrief +20 XP once)
   const closeResults = await Promise.all(
     Array.from({ length: 5 }, () => service.closeDaySession('2026-05-10')),
   );
   const nonAlreadyClosed = closeResults.filter((c) => !c.alreadyClosed);
   assert.equal(nonAlreadyClosed.length, 1);
   const finalSnap = await repo.loadAll();
-  assert.equal(finalSnap.profile.xp, 50 + XP_RULES.taskComplete);
+  assert.equal(finalSnap.profile.xp, 50 + XP_RULES.taskComplete + XP_RULES.dailyDebriefComplete);
 });
 
 /* -------------------------------------------------------------------------- */
@@ -474,32 +476,32 @@ test('all XP sources (habits, goals, milestones, challenges, focus, workouts, re
   const now = new Date('2026-05-10T14:00:00.000Z');
   const service = new XPService(repo, { nowProvider: () => now });
 
-  // Habits: quantitative partial (0 XP) -> full (+20 pending) -> decrement (reverses) -> re-complete (+20) -> delete reverses
+  // Habits: quantitative partial (0 XP) -> full (+20 committed) -> decrement (reverses) -> re-complete (+20) -> delete reverses
   repo.state.habits.set('h-water', makeHabit('h-water', 4));
   const hPartial = await service.logHabitProgress('h-water', '2026-05-10', 2);
-  assert.equal(hPartial.summary.pendingXp, 0);
+  assert.equal(hPartial.summary.committedXp, 0);
   const hFull = await service.logHabitProgress('h-water', '2026-05-10', 4);
-  assert.equal(hFull.summary.pendingXp, XP_RULES.habitComplete);
+  assert.equal(hFull.summary.committedXp, XP_RULES.habitComplete);
   const hOver = await service.logHabitProgress('h-water', '2026-05-10', 6);
-  assert.equal(hOver.outcome, 'already_pending');
-  assert.equal(hOver.summary.pendingXp, XP_RULES.habitComplete);
+  assert.equal(hOver.outcome, 'already_committed');
+  assert.equal(hOver.summary.committedXp, XP_RULES.habitComplete);
   const hDown = await service.logHabitProgress('h-water', '2026-05-10', 1);
-  assert.equal(hDown.outcome, 'pending_reversed');
-  assert.equal(hDown.summary.pendingXp, 0);
+  assert.equal(hDown.outcome, 'committed_reversed');
+  assert.equal(hDown.summary.committedXp, 0);
   await service.logHabitProgress('h-water', '2026-05-10', 4);
   const hDel = await service.deleteHabit('h-water');
-  assert.equal(hDel.summary.pendingXp, 0);
+  assert.equal(hDel.summary.committedXp, 0);
 
   // Goals & Milestones: milestone complete -> goal complete -> deleteGoal cascades reversal to both
   const goal = makeGoal('g1', 'active');
   await service.saveGoal(goal);
   repo.state.milestones.set('m1', { id: 'm1', goalId: 'g1', title: 'Step 1', completed: false, order: 0 });
   const mOn = await service.toggleMilestone('m1', true);
-  assert.equal(mOn.summary.pendingXp, XP_RULES.goalMilestoneComplete);
+  assert.equal(mOn.summary.committedXp, XP_RULES.goalMilestoneComplete);
   const gDone = await service.saveGoal({ ...goal, status: 'completed' });
-  assert.equal(gDone.summary.pendingXp, XP_RULES.goalMilestoneComplete + XP_RULES.goalComplete);
+  assert.equal(gDone.summary.committedXp, XP_RULES.goalMilestoneComplete + XP_RULES.goalComplete);
   const gDel = await service.deleteGoal('g1');
-  assert.equal(gDel.summary.pendingXp, 0);
+  assert.equal(gDel.summary.committedXp, 0);
 
   // Challenges: concurrent increments at completion boundary award strictly once
   repo.state.challenges.set('ch1', {
@@ -549,9 +551,9 @@ test('all XP sources (habits, goals, milestones, challenges, focus, workouts, re
   };
   const f1 = await service.logFocusSession(deepSession);
   const f2 = await service.logFocusSession(deepSession);
-  assert.equal(f1.outcome, 'pending_created');
-  assert.equal(f2.outcome, 'already_pending');
-  assert.equal(f2.summary.pendingXp, XP_RULES.focusSessionComplete);
+  assert.equal(f1.outcome, 'committed_created');
+  assert.equal(f2.outcome, 'already_committed');
+  assert.equal(f2.summary.committedXp, XP_RULES.focusSessionComplete);
 
   // Workouts: idempotent & reversible on delete
   const workout: WorkoutSession = {
@@ -567,7 +569,7 @@ test('all XP sources (habits, goals, milestones, challenges, focus, workouts, re
   };
   await service.logWorkoutSession(workout);
   const wDup = await service.logWorkoutSession(workout);
-  assert.equal(wDup.outcome, 'already_pending');
+  assert.equal(wDup.outcome, 'already_committed');
   const wDel = await service.deleteWorkoutSession('w1');
   assert.equal(wDel.xpDelta, -XP_RULES.workoutComplete);
 
@@ -590,11 +592,11 @@ test('all XP sources (habits, goals, milestones, challenges, focus, workouts, re
     gratitudeOrWin: 'Great',
     createdAt: '',
   });
-  assert.equal(ref2.outcome, 'already_pending');
+  assert.equal(ref2.outcome, 'already_committed');
   const delRef1 = await service.deleteReflection('ref1');
   assert.equal(delRef1.outcome, 'no_xp_change');
   const delRef2 = await service.deleteReflection('ref2');
-  assert.equal(delRef2.outcome, 'pending_reversed');
+  assert.equal(delRef2.outcome, 'committed_reversed');
 
   // Social Practice: draft without feedback = 0, with feedback = once, refresh = 0 extra, delete reverses
   const social: SocialSession = {
@@ -622,10 +624,10 @@ test('all XP sources (habits, goals, milestones, challenges, focus, workouts, re
   };
   const sFb1 = await service.saveSocialSession(withFb, true);
   const sFb2 = await service.saveSocialSession(withFb, true);
-  assert.equal(sFb1.outcome, 'pending_created');
-  assert.equal(sFb2.outcome, 'already_pending');
+  assert.equal(sFb1.outcome, 'committed_created');
+  assert.equal(sFb2.outcome, 'already_committed');
   const sDel = await service.deleteSocialSession('soc1');
-  assert.equal(sDel.outcome, 'pending_reversed');
+  assert.equal(sDel.outcome, 'committed_reversed');
 
   // Breathing session: idempotent per ID
   const br: BreathingSession = {
@@ -638,8 +640,8 @@ test('all XP sources (habits, goals, milestones, challenges, focus, workouts, re
   };
   const b1 = await service.logBreathingSession(br);
   const b2 = await service.logBreathingSession(br);
-  assert.equal(b1.outcome, 'pending_created');
-  assert.equal(b2.outcome, 'already_pending');
+  assert.equal(b1.outcome, 'committed_created');
+  assert.equal(b2.outcome, 'already_committed');
 
   // Meals: idempotent on edit, reverses on delete
   const meal: MealEntry = {
@@ -656,14 +658,15 @@ test('all XP sources (habits, goals, milestones, challenges, focus, workouts, re
   };
   const me1 = await service.saveMeal(meal);
   const me2 = await service.saveMeal({ ...meal, name: 'Grilled Salmon' });
-  assert.equal(me1.outcome, 'pending_created');
-  assert.equal(me2.outcome, 'already_pending');
+  assert.equal(me1.outcome, 'committed_created');
+  assert.equal(me2.outcome, 'already_committed');
   const meDel = await service.deleteMeal('meal1');
-  assert.equal(meDel.outcome, 'pending_reversed');
+  assert.equal(meDel.outcome, 'committed_reversed');
 
-  // Remaining pending should be strictly f-deep (25) + br1 (10) = 35; committed still 0; achievements still 0
-  assert.equal(meDel.summary.pendingXp, XP_RULES.focusSessionComplete + XP_RULES.breathingSessionComplete);
-  assert.equal(meDel.summary.committedXp, 0);
+  // Remaining committed should be strictly f-deep (25) + br1 (10) = 35; pending 0; achievements 0
+  assert.equal(meDel.summary.pendingXp, 0);
+  assert.equal(meDel.summary.committedXp, XP_RULES.focusSessionComplete + XP_RULES.breathingSessionComplete);
+  assert.equal(meDel.snapshot.profile.xp, XP_RULES.focusSessionComplete + XP_RULES.breathingSessionComplete);
   assert.equal(meDel.snapshot.userAchievements.length, 0);
 });
 
@@ -686,11 +689,11 @@ test('interrupted day-close recovers cleanly on restart without duplicate XP', a
   await crashingService.saveTask(makeTask('crash-task', '2026-05-10', true));
   await assert.rejects(() => crashingService.closeDaySession('2026-05-10'), /SIMULATED_TAB_CRASH/);
 
-  // Verify persisted state: session is stuck in 'closing', reward is still 'pending', profile.xp unchanged
+  // Verify persisted state: session is stuck in 'closing', task reward is already committed in real time
   const midSnap = await repo.loadAll();
   assert.equal(midSnap.daySessions?.find((s) => s.dayId === '2026-05-10')?.status, 'closing');
-  assert.equal(midSnap.profile.xp, 100);
-  assert.equal(midSnap.xpLedger?.find((r) => r.sourceEntityId === 'crash-task')?.status, 'pending');
+  assert.equal(midSnap.profile.xp, 100 + XP_RULES.taskComplete);
+  assert.equal(midSnap.xpLedger?.find((r) => r.sourceEntityId === 'crash-task')?.status, 'committed');
 
   // App restarts with a fresh XPService instance
   const recoveredService = new XPService(repo, { nowProvider: () => day1Now });
@@ -713,16 +716,27 @@ test('missed past days close chronologically on startup and invalidated rewards 
   let clock = new Date('2026-05-10T10:00:00.000Z');
   const service = new XPService(repo, { nowProvider: () => clock });
 
-  // Day 1: complete two tasks
-  await service.saveTask(makeTask('d1-valid', '2026-05-10', true));
-  await service.saveTask(makeTask('d1-invalid', '2026-05-10', true));
-  // Simulate stale entity state (task uncompleted externally before close)
-  const staleTask = repo.state.tasks.get('d1-invalid')!;
-  repo.state.tasks.set('d1-invalid', { ...staleTask, completed: false });
-
-  // Day 2: complete one task without closing Day 1
-  clock = new Date('2026-05-11T11:00:00.000Z');
-  await service.saveTask(makeTask('d2-valid', '2026-05-11', true));
+  // Seed legacy pending rewards from Day 1 and Day 2 (e.g. pre-Option B upgrade)
+  const seedLegacyPending = (id: string, day: string, completed: boolean) => {
+    repo.state.tasks.set(id, makeTask(id, day, completed));
+    const key = buildRewardIdempotencyKey('planner_task', id);
+    repo.state.xpLedger.set(buildRewardId(key), {
+      id: buildRewardId(key),
+      idempotencyKey: key,
+      sourceType: 'planner_task',
+      sourceEntityId: id,
+      sessionDayId: day,
+      xpAmount: XP_RULES.taskComplete,
+      status: 'pending',
+      label: `Task ${id}`,
+      reversible: true,
+      createdAt: `${day}T10:00:00.000Z`,
+      updatedAt: `${day}T10:00:00.000Z`,
+    });
+  };
+  seedLegacyPending('d1-valid', '2026-05-10', true);
+  seedLegacyPending('d1-invalid', '2026-05-10', false);
+  seedLegacyPending('d2-valid', '2026-05-11', true);
 
   // User returns on Day 4 -> reconcileSessions closes Day 1 then Day 2
   clock = new Date('2026-05-13T09:00:00.000Z');
@@ -742,7 +756,7 @@ test('missed past days close chronologically on startup and invalidated rewards 
 /* 4. Late-Edit Policy, Level-Up Celebration Once, Streaks & Legacy Migration */
 /* -------------------------------------------------------------------------- */
 
-test('late-edit policy blocks minting XP on closed days and historical backfills while saving data cleanly', async () => {
+test('Option B policy: Daily Debrief never locks same-day XP while historical backfill stays 0 XP', async () => {
   const repo = new InMemoryTransactionalXpRepo({ initialCommittedXp: 100 });
   const now = new Date('2026-05-10T18:00:00.000Z');
   const service = new XPService(repo, { nowProvider: () => now });
@@ -754,25 +768,28 @@ test('late-edit policy blocks minting XP on closed days and historical backfills
   assert.equal(backfill.xpDelta, 0);
   assert.equal(backfill.snapshot.habitLogs.some((l) => l.date === '2026-05-09' && l.completed), true);
 
-  // Close today explicitly
+  // Complete a task and log Daily Debrief (+20 XP once/day)
   await service.saveTask(makeTask('t-before-close', '2026-05-10', true));
   const closed = await service.closeDaySession('2026-05-10');
+  const achXp = closed.achievementsUnlocked.reduce((s, a) => s + a.xpReward, 0);
   const committedAfterClose = closed.summary.committedXp;
+  assert.equal(committedAfterClose, 100 + XP_RULES.taskComplete + XP_RULES.dailyDebriefComplete + achXp);
 
-  // Completing a new task after today is closed saves task but mints 0 XP
+  // Completing a new task AFTER Daily Debrief on the same day STILL grants real-time committed XP
   const lateTask = await service.saveTask(makeTask('t-after-close', '2026-05-10', true));
-  assert.equal(lateTask.outcome, 'closed_day_no_xp');
+  assert.equal(lateTask.outcome, 'committed_created');
   assert.equal(lateTask.summary.pendingXp, 0);
-  assert.equal(lateTask.summary.committedXp, committedAfterClose);
+  assert.equal(lateTask.summary.committedXp, committedAfterClose + XP_RULES.taskComplete);
+  assert.equal(lateTask.snapshot.profile.xp, committedAfterClose + XP_RULES.taskComplete);
   assert.equal(lateTask.snapshot.tasks.some((t) => t.id === 't-after-close' && t.completed), true);
 
-  // Toggling already-committed task off and on never subtracts or re-awards XP
-  const untoggleCommitted = await service.toggleTask('t-before-close', false);
-  assert.equal(untoggleCommitted.outcome, 'already_committed');
-  assert.equal(untoggleCommitted.summary.committedXp, committedAfterClose);
-  const retoggleCommitted = await service.toggleTask('t-before-close', true);
-  assert.equal(retoggleCommitted.outcome, 'already_committed');
-  assert.equal(retoggleCommitted.summary.committedXp, committedAfterClose);
+  // Unchecking reversible task deducts XP and re-checking reactivates same idempotencyKey without inflation
+  const untoggle = await service.toggleTask('t-before-close', false);
+  assert.equal(untoggle.outcome, 'committed_reversed');
+  assert.equal(untoggle.summary.committedXp, committedAfterClose);
+  const retoggle = await service.toggleTask('t-before-close', true);
+  assert.equal(retoggle.outcome, 'committed_reactivated');
+  assert.equal(retoggle.summary.committedXp, committedAfterClose + XP_RULES.taskComplete);
 });
 
 test('permanent level-up triggers strictly once per level and 7-day committed habit streak awards milestone once', async () => {
@@ -782,17 +799,15 @@ test('permanent level-up triggers strictly once per level and 7-day committed ha
   const service = new XPService(repo, { nowProvider: () => clock });
   repo.state.habits.set('h-daily', makeHabit('h-daily', 1));
 
-  // Day 1: pending +20 pushes provisional level to 2, permanent stays 1, NO achievement unlocked yet
+  // Day 1: real-time committed +20 pushes permanent level immediately to 2
   const d1 = await service.logHabitProgress('h-daily', '2026-05-01', 1);
-  assert.equal(d1.summary.permanentLevel.level, 1);
-  assert.equal(d1.summary.provisionalLevel.level, 2);
-  assert.equal(d1.summary.hasProvisionalLevelPreview, true);
+  assert.equal(d1.summary.permanentLevel.level, 2);
+  assert.equal(d1.summary.pendingXp, 0);
   assert.equal(d1.snapshot.userAchievements.length, 0);
 
-  // Close Day 1 -> permanent level-up triggers ONCE and 'first-habit' achievement unlocks strictly on commit
+  // Daily Debrief Day 1 -> level-up celebration fires ONCE and 'first-habit' achievement unlocks
   const c1 = await service.closeDaySession('2026-05-01');
   assert.equal(c1.leveledUp, true);
-  assert.equal(c1.levelBefore, 1);
   assert.equal(c1.levelAfter, 2);
   assert.equal(c1.achievementsUnlocked.some((a) => a.id === 'first-habit'), true);
 
@@ -869,8 +884,8 @@ test('property-based fuzz test: 250 randomized operations maintain all XP ledger
     repo.state.milestones.set(mid, { id: mid, goalId: 'g1', title: `M ${mid}`, completed: false, order: 0 });
   }
 
-  let prevCommittedXp = 75;
-  const committedSnapshot = new Map<string, number>();
+  const immutableSnapshot = new Map<string, number>();
+  const seenAmounts = new Map<string, number>();
 
   for (let step = 0; step < 250; step += 1) {
     const roll = rand();
@@ -920,22 +935,27 @@ test('property-based fuzz test: 250 randomized operations maintain all XP ledger
     assert.equal(snapshot.profile.xp, summaryCommitted, `step ${step}: profile.xp drift`);
     // Invariant 2: Displayed XP ALWAYS equals Committed + Pending
     assert.equal(summaryDisplayed, summaryCommitted + summaryPending, `step ${step}: display sum drift`);
-    // Invariant 3: Committed XP is monotonically non-decreasing
-    assert.ok(summaryCommitted >= prevCommittedXp, `step ${step}: committed XP decreased`);
-    prevCommittedXp = summaryCommitted;
+    // Invariant 3: Committed XP is never negative and never drops below immutable baseline
+    assert.ok(summaryCommitted >= 75, `step ${step}: committed XP dropped below immutable baseline`);
 
-    // Invariant 4: Unique idempotency keys (no duplicates ever) trigger sync
+    // Invariant 4: Unique idempotency keys (no duplicates ever) & deterministic xpAmount
     const keys = new Set<string>();
     for (const r of ledger) {
       assert.equal(keys.has(r.idempotencyKey), false, `step ${step}: duplicate key ${r.idempotencyKey}`);
       keys.add(r.idempotencyKey);
 
-      // Invariant 5: Previously committed rewards stay committed with identical xpAmount forever
-      if (committedSnapshot.has(r.idempotencyKey)) {
-        assert.equal(r.status, 'committed', `step ${step}: committed reward ${r.idempotencyKey} mutated status`);
-        assert.equal(r.xpAmount, committedSnapshot.get(r.idempotencyKey), `step ${step}: committed xpAmount changed`);
-      } else if (r.status === 'committed') {
-        committedSnapshot.set(r.idempotencyKey, r.xpAmount);
+      if (seenAmounts.has(r.idempotencyKey)) {
+        assert.equal(r.xpAmount, seenAmounts.get(r.idempotencyKey), `step ${step}: xpAmount mutated for ${r.idempotencyKey}`);
+      } else {
+        seenAmounts.set(r.idempotencyKey, r.xpAmount);
+      }
+
+      // Invariant 5: Non-reversible committed rewards stay committed forever
+      if (immutableSnapshot.has(r.idempotencyKey)) {
+        assert.equal(r.status, 'committed', `step ${step}: immutable reward ${r.idempotencyKey} mutated status`);
+        assert.equal(r.xpAmount, immutableSnapshot.get(r.idempotencyKey), `step ${step}: immutable xpAmount changed`);
+      } else if (r.status === 'committed' && !r.reversible) {
+        immutableSnapshot.set(r.idempotencyKey, r.xpAmount);
       }
     }
   }
