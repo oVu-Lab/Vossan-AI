@@ -7,7 +7,6 @@ import {
   ChevronRight,
   ChevronUp,
   Copy,
-  Crosshair,
   Edit3,
   Layers,
   MessageSquarePlus,
@@ -39,7 +38,7 @@ import { useSessionDraft } from '../design-system/interactionCraft';
 import { CoachActionProposalsPanel } from '../components/CoachActionProposalsPanel';
 import { NeuralThinkingCard } from '../components/NeuralThinkingCard';
 import { ThirdPartyAIDisclosureDialog } from '../components/JustInTimeConsent';
-import { Button, ConfirmDialog, EmptyState, ErrorState, MarkdownView } from '../design-system/primitives';
+import { Button, ConfirmDialog, ErrorState, MarkdownView } from '../design-system/primitives';
 import { CommandHeader, SegmentedGauge } from '../design-system/hud';
 import { MOTION_TRANSITIONS, useReducedMotionSafe } from '../design-system/motion';
 import { playInterfaceSound } from '../design-system/sound';
@@ -777,11 +776,12 @@ export const AICoachPage: React.FC = () => {
     : 0;
 
   return (
-    <div className="flex flex-col gap-2 lg:h-full lg:min-h-0">
+    <div className="flex flex-col gap-2.5 lg:h-full lg:min-h-0">
       <CommandHeader
         code="AI-00"
         title="AI Personal Coach"
         subtitle="General productivity guidance only — not medical, mental health, or dietary advice."
+        telemetryTestId="coach-telemetry-ribbon"
         telemetry={[
           {
             label: 'Threads',
@@ -797,142 +797,130 @@ export const AICoachPage: React.FC = () => {
           },
         ]}
         actions={
-          <Button size="sm" onClick={startNewConversation} className="!min-h-[28px] !py-0.5 !px-2.5">
+          <button
+            type="button"
+            onClick={startNewConversation}
+            className="vossan-arm-latch h-7 px-3 text-[11px] cursor-pointer"
+          >
             <MessageSquarePlus className="w-3.5 h-3.5" />
-            New Thread
-          </Button>
+            <span>New Thread</span>
+          </button>
         }
       />
 
-      <div className="vossan-neural-terminal grid min-h-0 lg:flex-1 lg:grid-cols-12 overflow-hidden">
-        {/* Collapsible Hairline Thread Index Rail (Zero Wrapper Box) */}
-        {threadsOpen && (
-          <aside className="lg:col-span-3 px-3.5 py-3 flex flex-col max-h-[180px] lg:max-h-full lg:h-full overflow-hidden border-b lg:border-b-0 lg:border-r border-[var(--border-subtle)]">
-            <div className="flex items-center justify-between pb-2.5 mb-2 border-b border-[var(--border-subtle)]">
+      <div className="vossan-neural-terminal grid min-h-0 flex-1 lg:grid-cols-12 lg:overflow-hidden">
+        {/* Collapsible Hairline Thread Index Rail (Independent Scroll Sibling) */}
+        {threadsOpen && data.conversations.length > 0 && (
+          <aside
+            aria-label="Conversation threads"
+            data-testid="coach-thread-rail"
+            className="lg:col-span-3 px-3.5 py-2.5 flex flex-col lg:h-full lg:min-h-0 lg:overflow-hidden border-b lg:border-b-0 lg:border-r border-[var(--border-subtle)]"
+          >
+            <div className="flex items-center justify-between pb-2 mb-1.5 border-b border-[var(--border-subtle)] shrink-0">
               <p className="font-mono text-[10px] tracking-[0.14em] uppercase text-[var(--ink-muted)]">
-                Threads · {String(data.conversations.length).padStart(2, '0')}
-              </p>
-              <span className="font-mono text-[9.5px] uppercase tracking-[0.1em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">
-                {data.preferences.coachingTone}
-              </span>
-            </div>
-          {data.conversations.length === 0 ? (
-            <div className="flex-1 flex flex-col items-center justify-center gap-1.5 py-6 px-3 text-center">
-              <span
-                aria-hidden="true"
-                className="inline-flex h-7 w-7 items-center justify-center border border-[var(--border-subtle)] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]"
-              >
-                <Crosshair className="w-3.5 h-3.5" />
-              </span>
-              <p className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-secondary)]">
-                No threads yet
-              </p>
-              <p className="text-[11px] text-[var(--ink-muted)] leading-snug">
-                Start a prompt to open a thread.
+                Threads
               </p>
             </div>
-          ) : (
-            <ul className="divide-y divide-[var(--border-subtle)]/55 overflow-y-auto overscroll-contain flex-1">
-              {data.conversations.map((conv, convIdx) => {
-                const isActive = conv.id === activeConvId;
-                return (
-                  <li
-                    key={conv.id}
-                    className={`group relative pl-2.5 pr-1.5 py-2 transition-colors border-l-2 ${
-                      isActive
-                        ? 'bg-[var(--surface-subtle)]/75 border-l-[var(--accent-primary)]'
-                        : 'border-l-transparent hover:bg-[var(--surface-subtle)]/40 hover:border-l-[var(--border-strong)]'
-                    }`}
-                  >
-                    {renamingId === conv.id ? (
-                      <form
-                        onSubmit={(e) => {
-                          e.preventDefault();
-                          handleRenameSubmit(conv);
-                        }}
-                        className="flex items-center gap-1"
-                      >
-                        <input
-                          value={renameDraft}
-                          onChange={(e) => setRenameDraft(e.target.value)}
-                          autoFocus
-                          className="w-full text-base sm:text-xs px-1.5 py-0.5 border border-[var(--accent-primary)] bg-[var(--surface-canvas)] text-[var(--ink-primary)]"
-                        />
-                        <button type="submit" aria-label="Save title" className="p-1 text-[var(--accent-primary)] cursor-pointer">
-                          <Check className="w-3.5 h-3.5" />
-                        </button>
-                      </form>
-                    ) : (
-                      <div className="flex items-center justify-between gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setActiveConvId(conv.id);
+            <ul
+              data-testid="coach-thread-list"
+              className="divide-y divide-[var(--border-subtle)]/55 max-h-[180px] overflow-y-auto overscroll-contain lg:max-h-none lg:flex-1 lg:min-h-0"
+            >
+                {data.conversations.map((conv, convIdx) => {
+                  const isActive = conv.id === activeConvId;
+                  return (
+                    <li
+                      key={conv.id}
+                      className={`group relative pl-2.5 pr-1.5 py-2 transition-colors border-l-2 ${
+                        isActive
+                          ? 'bg-[var(--surface-subtle)]/75 border-l-[var(--accent-primary)]'
+                          : 'border-l-transparent hover:bg-[var(--surface-subtle)]/40 hover:border-l-[var(--border-strong)]'
+                      }`}
+                    >
+                      {renamingId === conv.id ? (
+                        <form
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            handleRenameSubmit(conv);
                           }}
-                          className="text-left min-w-0 flex-1 cursor-pointer py-0.5 flex items-baseline gap-2"
+                          className="flex items-center gap-1"
                         >
-                          <span className="font-mono text-[9.5px] tabular-nums text-[var(--ink-muted)] shrink-0">
-                            {String(convIdx + 1).padStart(2, '0')}
-                          </span>
-                          <span className={`text-xs truncate ${isActive ? 'font-semibold text-[var(--ink-primary)]' : 'font-medium text-[var(--ink-secondary)] group-hover:text-[var(--ink-primary)]'}`}>
-                            {conv.title}
-                          </span>
-                        </button>
-                        <div className="flex items-center gap-0.5 shrink-0 opacity-70 group-hover:opacity-100 transition-opacity">
+                          <input
+                            value={renameDraft}
+                            onChange={(e) => setRenameDraft(e.target.value)}
+                            autoFocus
+                            className="w-full text-base sm:text-xs px-1.5 py-0.5 border border-[var(--accent-primary)] bg-[var(--surface-canvas)] text-[var(--ink-primary)]"
+                          />
+                          <button type="submit" aria-label="Save title" className="p-1 text-[var(--accent-primary)] cursor-pointer">
+                            <Check className="w-3.5 h-3.5" />
+                          </button>
+                        </form>
+                      ) : (
+                        <div className="flex items-center justify-between gap-1.5">
                           <button
                             type="button"
                             onClick={() => {
-                              setRenamingId(conv.id);
-                              setRenameDraft(conv.title);
+                              setActiveConvId(conv.id);
                             }}
-                            aria-label={`Rename ${conv.title}`}
-                            className="p-1 text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer"
+                            className="text-left min-w-0 flex-1 cursor-pointer py-0.5 flex items-baseline gap-2"
                           >
-                            <Edit3 className="w-3 h-3" />
+                            <span className="font-mono text-[9.5px] tabular-nums text-[var(--ink-muted)] shrink-0">
+                              {String(convIdx + 1).padStart(2, '0')}
+                            </span>
+                            <span className={`text-xs truncate ${isActive ? 'font-semibold text-[var(--ink-primary)]' : 'font-medium text-[var(--ink-secondary)] group-hover:text-[var(--ink-primary)]'}`}>
+                              {conv.title}
+                            </span>
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => setConfirmDeleteConv(conv)}
-                            aria-label={`Delete ${conv.title}`}
-                            className="p-1 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer"
-                          >
-                            <Trash2 className="w-3 h-3" />
-                          </button>
+                          <div className="flex items-center gap-0.5 shrink-0 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setRenamingId(conv.id);
+                                setRenameDraft(conv.title);
+                              }}
+                              aria-label={`Rename ${conv.title}`}
+                              className="p-1 text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer"
+                            >
+                              <Edit3 className="w-3 h-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteConv(conv)}
+                              aria-label={`Delete ${conv.title}`}
+                              className="p-1 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                            </button>
+                          </div>
                         </div>
-                      </div>
-                    )}
-                  </li>
-                );
-              })}
+                      )}
+                    </li>
+                  );
+                })}
             </ul>
-          )}
           </aside>
         )}
 
-        {/* Main Communication Workspace — Open Full-Height Tactical AI Neural Comm-Terminal */}
+        {/* Main Communication Workspace */}
         <section
           data-testid="coach-comm-stream"
-          className={`relative flex flex-col min-h-[420px] max-h-[72dvh] lg:h-full lg:max-h-full overflow-hidden ${
-            threadsOpen ? 'lg:col-span-9' : 'lg:col-span-12'
+          className={`relative flex flex-col min-h-[420px] lg:min-h-0 lg:h-full lg:overflow-hidden ${
+            threadsOpen && data.conversations.length > 0 ? 'lg:col-span-9' : 'lg:col-span-12'
           }`}
         >
-          <div className="relative z-10 px-4 sm:px-6 py-2.5 border-b border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2">
+          {/* Minimal Pinned Terminal Bar */}
+          <div className="relative z-10 px-4 py-2 border-b border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2 shrink-0">
             <div className="flex items-center gap-3 min-w-0">
-              <button
-                type="button"
-                onClick={() => setThreadsOpen((o) => !o)}
-                aria-expanded={threadsOpen}
-                className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold tracking-[0.12em] uppercase text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer pr-2.5 border-r border-[var(--border-subtle)]"
-              >
-                <span aria-hidden="true" className={`h-[6px] w-[6px] ${threadsOpen ? 'bg-[var(--accent-primary)]' : 'bg-[var(--border-strong)]'}`} />
-                Threads ({data.conversations.length})
-              </button>
-              <div className="flex items-center gap-1.5">
-                <span aria-hidden="true" className="h-[6px] w-[6px] bg-[var(--accent-primary)]" />
-                <span className="font-mono text-[10px] font-semibold tracking-[0.14em] uppercase text-[var(--ink-primary)]">
-                  Neural Comm-Link
-                </span>
-              </div>
+              {data.conversations.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setThreadsOpen((o) => !o)}
+                  aria-expanded={threadsOpen}
+                  className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold tracking-[0.12em] uppercase text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer pr-2.5 border-r border-[var(--border-subtle)]"
+                >
+                  <span aria-hidden="true" className={`h-[5px] w-[5px] ${threadsOpen ? 'bg-[var(--accent-primary)]' : 'bg-[var(--border-strong)]'}`} />
+                  {threadsOpen ? 'Hide Threads' : 'Threads'}
+                </button>
+              )}
               {activeContextSummary && (
                 <button
                   type="button"
@@ -947,10 +935,9 @@ export const AICoachPage: React.FC = () => {
               )}
             </div>
             <span
-              className="inline-flex min-h-[26px] items-center border-l-2 border-[var(--accent-primary)] bg-[var(--accent-soft)]/50 px-2.5 font-mono text-[10.5px] uppercase tracking-[0.08em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]"
+              className="inline-flex min-h-[24px] items-center border-l-2 border-[var(--accent-primary)] bg-[var(--accent-soft)]/45 px-2 font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--accent-strong)] dark:text-[var(--accent-primary)]"
               data-testid="coach-routing-status"
             >
-              AI LINK ·{' '}
               {isResponding && respondingConvId === activeConvId
                 ? `${getPhaseMeta(turnPhase).headline}...`
                 : formatRoutingBadge(lastRouting)}
@@ -965,7 +952,7 @@ export const AICoachPage: React.FC = () => {
                 animate={{ opacity: 1, height: 'auto' }}
                 exit={reducedMotion ? undefined : { opacity: 0, height: 0 }}
                 transition={MOTION_TRANSITIONS.standard}
-                className="relative z-10 overflow-hidden border-b border-[var(--border-subtle)] bg-[var(--surface-subtle)]/45"
+                className="relative z-10 overflow-hidden border-b border-[var(--border-subtle)] bg-[var(--surface-subtle)]/45 shrink-0"
               >
                 <div className="px-3.5 py-2 grid sm:grid-cols-12 gap-2.5 items-start">
                   <div className="sm:col-span-8 space-y-1">
@@ -1014,52 +1001,55 @@ export const AICoachPage: React.FC = () => {
             )}
           </AnimatePresence>
 
-          <div className="relative z-10 flex-1 overflow-y-auto overscroll-contain mecha-anchor-stream px-4 sm:px-6 py-4 space-y-4">
+          {/* Primary Scrollable Stream (Single Scrollbar in Populated State, Zero Scrollbar in Empty State) */}
+          <div
+            data-testid="coach-message-stream"
+            className={`relative z-10 flex-1 min-h-0 lg:overflow-y-auto lg:overscroll-contain px-4 sm:px-6 py-3 ${
+              activeMessages.length > 0 || (isResponding && respondingConvId === activeConvId)
+                ? 'space-y-3.5'
+                : 'flex flex-col'
+            }`}
+          >
             {activeMessages.length === 0 && !(isResponding && respondingConvId === activeConvId) ? (
-              <div className="py-2 sm:py-4 flex flex-col items-center justify-center gap-3.5 max-w-2xl mx-auto">
-                {/* Centered Pure-SVG Neural Core Reticle (Unboxed Focal Anchor) */}
-                <div className="flex flex-col items-center text-center gap-2">
-                  <svg viewBox="0 0 112 112" className="w-16 h-16 text-[var(--endfield-accent)]" aria-hidden="true">
+              <div className="my-auto flex flex-col items-center justify-center gap-3 max-w-2xl mx-auto w-full">
+                {/* Minimal Architectural Neural Reticle */}
+                <div className="flex flex-col items-center text-center gap-1.5">
+                  <svg viewBox="0 0 80 80" className="w-11 h-11 text-[var(--endfield-accent)]" aria-hidden="true">
+                    <line x1="8" y1="40" x2="24" y2="40" stroke="currentColor" strokeOpacity="0.4" strokeWidth="1.2" />
+                    <line x1="56" y1="40" x2="72" y2="40" stroke="currentColor" strokeOpacity="0.4" strokeWidth="1.2" />
+                    <line x1="40" y1="8" x2="40" y2="24" stroke="currentColor" strokeOpacity="0.4" strokeWidth="1.2" />
+                    <line x1="40" y1="56" x2="40" y2="72" stroke="currentColor" strokeOpacity="0.4" strokeWidth="1.2" />
                     <polygon
-                      points="56,6 99,31 99,81 56,106 13,81 13,31"
+                      points="40,18 62,40 40,62 18,40"
                       fill="none"
                       stroke="currentColor"
-                      strokeOpacity="0.45"
-                      strokeWidth="1.2"
-                      strokeDasharray="6 4"
+                      strokeWidth="1.3"
+                      strokeOpacity="0.85"
                     />
-                    <circle cx="56" cy="56" r="32" fill="none" stroke="var(--signal-magenta)" strokeOpacity="0.5" strokeWidth="1.2" />
-                    <polygon
-                      points="56,34 74,56 56,78 38,56"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.4"
-                    />
-                    <circle cx="56" cy="56" r="4" fill="currentColor" />
+                    <circle cx="40" cy="40" r="3" fill="currentColor" />
                   </svg>
-                  <div className="space-y-1">
-                    <span className="block font-mono text-[9.5px] font-bold uppercase tracking-[0.18em] text-[var(--endfield-accent)]">
-                      Coach Ready
-                    </span>
-                    <h2 className="font-display text-lg sm:text-xl font-bold tracking-tight text-[var(--ink-primary)]">
-                      What would you like clarity on today?
-                    </h2>
-                    <p className="text-xs text-[var(--ink-secondary)] max-w-md mx-auto">
-                      Select a tactical directive below or transmit any question about your habits, goals, focus, or schedule.
-                    </p>
-                  </div>
+                  <h2 className="font-display text-lg sm:text-xl font-bold tracking-tight text-[var(--ink-primary)]">
+                    What would you like clarity on today?
+                  </h2>
+                  <p className="text-xs text-[var(--ink-muted)] max-w-md mx-auto">
+                    Select a starter prompt below or ask anything about your habits, goals, focus, or schedule.
+                  </p>
                 </div>
 
-                {/* Unboxed Hairline Command Prompt Lines (Zero Card Grid) */}
-                <div className="w-full divide-y divide-[var(--border-subtle)]/80 border-t border-b border-[var(--border-subtle)]">
+                {/* Clean 4-Row Hairline Starter Prompts */}
+                <div
+                  data-testid="coach-starter-prompts"
+                  className="w-full divide-y divide-[var(--border-subtle)]/80 border-t border-b border-[var(--border-subtle)]"
+                >
                   {STARTER_PROMPTS.map((prompt, index) => (
                     <button
                       key={prompt}
                       type="button"
+                      data-testid={`coach-cmd-0${index + 1}`}
                       onClick={() => runCoachTurn(prompt)}
-                      className="group w-full flex items-center justify-between gap-4 text-left pl-3 pr-2 py-3 border-l-2 border-l-transparent hover:border-l-[var(--endfield-accent)] hover:bg-[var(--endfield-accent)]/6 transition-all cursor-pointer"
+                      className="group w-full flex items-center justify-between gap-3 text-left pl-3 pr-2 py-2.5 border-l-2 border-l-transparent hover:border-l-[var(--endfield-accent)] hover:bg-[var(--endfield-accent)]/6 transition-all cursor-pointer"
                     >
-                      <span className="min-w-0 flex-1 flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-3">
+                      <span className="min-w-0 flex-1 flex flex-col sm:flex-row sm:items-baseline gap-0.5 sm:gap-3">
                         <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--endfield-accent)] shrink-0">
                           CMD-{String(index + 1).padStart(2, '0')}
                         </span>
@@ -1082,7 +1072,7 @@ export const AICoachPage: React.FC = () => {
                     key={msg.id}
                     className={`flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}`}
                   >
-                    <span className="font-mono text-[10px] tracking-[0.12em] uppercase text-[var(--ink-muted)] mb-1.5 inline-flex items-center gap-1.5">
+                    <span className="font-mono text-[9.5px] tracking-[0.12em] uppercase text-[var(--ink-muted)] mb-1 inline-flex items-center gap-1.5">
                       {msg.role === 'user' ? (
                         <>
                           <span className="text-[var(--accent-strong)] dark:text-[var(--accent-primary)]">You</span>
@@ -1091,24 +1081,21 @@ export const AICoachPage: React.FC = () => {
                       ) : (
                         <>
                           <span aria-hidden="true" className="h-[5px] w-[5px] bg-[var(--accent-primary)]" />
-                          <span className="text-[var(--ink-secondary)]">VOSSAN://COACH · DIRECT</span>
+                          <span className="text-[var(--ink-secondary)]">Vossan Coach</span>
                         </>
                       )}
                     </span>
                     <div
                       className={`relative max-w-[92%] sm:max-w-[84%] overflow-hidden ${
                         msg.role === 'user'
-                          ? 'chat-tx-enter bg-[var(--endfield-accent)]/8 border-r-2 border-r-[var(--endfield-accent)] px-4 py-2.5 text-[var(--ink-primary)]'
-                          : 'chat-rx-enter bg-[var(--surface-panel)]/45 border-l-2 border-l-[var(--signal-magenta)] px-4 py-3.5 text-[var(--ink-primary)]'
+                          ? 'chat-tx-enter vossan-tx-bubble bg-[var(--accent-soft)]/55 border border-[var(--accent-primary)]/40 px-3.5 py-2.5 text-[var(--ink-primary)]'
+                          : 'chat-rx-enter vossan-rx-bubble bg-[var(--surface-canvas)] border border-[var(--border-subtle)] px-4 py-3 text-[var(--ink-primary)]'
                       }`}
                     >
-                      {msg.role === 'assistant' && (
-                        <span aria-hidden="true" className="ai-spectral-rail pointer-events-none absolute top-0 inset-x-0 h-[2px]" />
-                      )}
                       {msg.role === 'user' ? (
                         <p className="text-xs sm:text-[13px] whitespace-pre-wrap font-medium leading-relaxed">{msg.content}</p>
                       ) : (
-                        <div className="pt-0.5 leading-relaxed">
+                        <div className="leading-relaxed">
                           <MarkdownView content={msg.content} />
                         </div>
                       )}
@@ -1191,12 +1178,12 @@ export const AICoachPage: React.FC = () => {
                     className="flex flex-col items-start"
                     data-testid="coach-streaming-message"
                   >
-                    <span className="font-mono text-[11px] tracking-[0.12em] uppercase text-[var(--accent-primary)] mb-0.5 flex items-center gap-2">
+                    <span className="font-mono text-[10px] tracking-[0.12em] uppercase text-[var(--accent-primary)] mb-1 flex items-center gap-2">
                       <Sparkles className="w-3 h-3" />
-                      VOSSAN://COACH · STREAMING
+                      Vossan Coach · Streaming
                       <CoachWaveform level={hudIntensity.level} paused={hudIntensity.paused} />
                     </span>
-                    <div className="chat-rx-enter relative max-w-[90%] chamfer-sm overflow-hidden px-4 py-3 bg-[var(--surface-elevated)] border border-[var(--border-strong)] text-[var(--ink-primary)]">
+                    <div className="chat-rx-enter vossan-rx-bubble relative max-w-[90%] overflow-hidden px-4 py-3 bg-[var(--surface-canvas)] border border-[var(--border-strong)] text-[var(--ink-primary)]">
                       <span aria-hidden="true" className="ai-spectral-rail pointer-events-none absolute top-0 inset-x-0 h-[2px]" />
                       <MarkdownView content={streamingText} streaming={!reducedMotion} />
                     </div>
@@ -1217,7 +1204,7 @@ export const AICoachPage: React.FC = () => {
                     <div className="flex flex-col items-start">
                       <NeuralThinkingCard
                         testId="coach-phase-indicator"
-                        channelLabel="VOSSAN://COACH"
+                        channelLabel="VOSSAN COACH"
                         headline={activePhase.headline}
                         detail={activePhase.detail}
                         className="w-full max-w-[88%]"
@@ -1254,16 +1241,19 @@ export const AICoachPage: React.FC = () => {
                 onRetry={errorState.retryable ? handleRegenerate : undefined}
               />
             )}
-            <div ref={endRef} />
+            {(activeMessages.length > 0 || (isResponding && respondingConvId === activeConvId)) && (
+              <div ref={endRef} />
+            )}
           </div>
 
-          {/* Sculpted Anchored Composer Bar with 240ms Cryo-Cyan Transmit Beam */}
+          {/* Pinned Bottom Composer Bar */}
           <form
+            data-testid="coach-composer-form"
             onSubmit={(e) => {
               e.preventDefault();
               runCoachTurn(input);
             }}
-            className="relative z-10 px-4 py-3 border-t border-[var(--border-subtle)] bg-[var(--surface-panel)]/55"
+            className="relative z-10 px-4 py-2.5 border-t border-[var(--border-subtle)] bg-[var(--surface-panel)]/55 shrink-0"
           >
             {composerTxKey > 0 && (
               <span
@@ -1272,7 +1262,7 @@ export const AICoachPage: React.FC = () => {
                 className="chat-composer-tx pointer-events-none absolute inset-x-0 top-0 h-[2px]"
               />
             )}
-            <div className="flex items-end gap-2.5 border border-[var(--border-strong)] bg-[var(--surface-canvas)]/90 px-3 py-2 focus-within:border-[var(--accent-primary)] transition-colors">
+            <div className="flex items-end gap-2.5 border border-[var(--border-strong)] bg-[var(--surface-canvas)]/90 px-3 py-1.5 focus-within:border-[var(--accent-primary)] transition-colors">
               <textarea
                 rows={2}
                 value={input}
@@ -1293,16 +1283,15 @@ export const AICoachPage: React.FC = () => {
                   Stop
                 </Button>
               ) : (
-                <Button
-                  size="sm"
+                <button
                   type="submit"
                   disabled={!input.trim() || isResponding}
                   title={isResponding ? 'A response is still generating in another conversation.' : undefined}
-                  className="shrink-0"
+                  className="vossan-focal-cta min-h-[34px] px-4 py-1 text-xs shrink-0 disabled:opacity-45 disabled:cursor-not-allowed"
                 >
                   <Send className="w-3.5 h-3.5" />
-                  Send
-                </Button>
+                  <span>Send</span>
+                </button>
               )}
             </div>
           </form>

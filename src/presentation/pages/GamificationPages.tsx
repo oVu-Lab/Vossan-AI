@@ -1,8 +1,9 @@
 import React, { useMemo, useState } from 'react';
-import { Award, CheckCircle2, Flame, Lock, Plus, RotateCcw, Sparkles, Target, Timer, Trash2, Trophy, Wind } from 'lucide-react';
+import { Award, Check, CheckCircle2, Flame, Lock, Plus, RotateCcw, Sparkles, Target, Timer, Trash2, Trophy, Wind } from 'lucide-react';
 import { toDateKey } from '../../domain/dates';
 import {
   ACHIEVEMENT_CATALOG,
+  XP_RULES,
   getUnlockedPalettes,
   validateChallengeSafety,
 } from '../../domain/gamification';
@@ -29,17 +30,17 @@ import { useHudIntensity } from '../design-system/useHudIntensity';
 import { useSyncedQueryParam } from '../hooks/useUrlSyncedState';
 
 const CHALLENGE_SCOPES = ['all', 'daily', 'weekly', 'personal', 'custom'] as const;
-const QUEST_TABS = ['active', 'starters'] as const;
+const QUEST_TABS = ['active', 'completed', 'starters'] as const;
 const ACHIEVEMENT_VIEWS = ['overview', 'activity', 'gallery', 'themes'] as const;
 const ACHIEVEMENT_CATS = ['all', 'consistency', 'focus', 'planning', 'reflection', 'goals', 'learning', 'exploration'] as const;
 
 /* -------------------------------------------------------------------------- */
-/* Screen 22: Challenges Page (Active Quest Deck)                             */
+/* Screen 22: Challenges Page (Pinned Cockpit & Architectural Strip Deck)     */
 /* -------------------------------------------------------------------------- */
 export const ChallengesPage: React.FC = () => {
   const { data, saveChallenge, incrementChallenge, deleteChallenge, pushToast } = useApp();
   const [scopeFilter, setScopeFilter] = useSyncedQueryParam<'all' | ChallengeScope>('scope', CHALLENGE_SCOPES, 'all');
-  const [questTab, setQuestTab] = useSyncedQueryParam<'active' | 'starters'>('tab', QUEST_TABS, 'active');
+  const [questTab, setQuestTab] = useSyncedQueryParam<'active' | 'completed' | 'starters'>('tab', QUEST_TABS, 'active');
   const [modalOpen, setModalOpen] = useState(false);
   const [confirmDeleteChallenge, setConfirmDeleteChallenge] = useState<Challenge | null>(null);
 
@@ -54,7 +55,10 @@ export const ChallengesPage: React.FC = () => {
 
   if (!data) return null;
 
-  const visible = data.challenges.filter((c) => scopeFilter === 'all' || c.scope === scopeFilter);
+  const activeChallenges = data.challenges.filter((c) => !c.completed);
+  const completedChallenges = data.challenges.filter((c) => c.completed);
+  const activeVisible = activeChallenges.filter((c) => scopeFilter === 'all' || c.scope === scopeFilter);
+  const completedVisible = completedChallenges.filter((c) => scopeFilter === 'all' || c.scope === scopeFilter);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -88,6 +92,7 @@ export const ChallengesPage: React.FC = () => {
         isCustom: true,
       });
       setModalOpen(false);
+      setQuestTab('active');
       setTitle('');
       setDescription('');
       triggerMicroHaptic('confirm');
@@ -99,18 +104,8 @@ export const ChallengesPage: React.FC = () => {
     }
   };
 
-  const activeCount = data.challenges.filter((c) => !c.completed).length;
-  const completedCount = data.challenges.filter((c) => c.completed).length;
-  const availableXpPool = data.challenges.filter((c) => !c.completed).reduce((sum, c) => sum + c.xpReward, 0);
-  const avgCompletionPct =
-    data.challenges.length > 0
-      ? Math.round(
-          data.challenges.reduce(
-            (sum, c) => sum + Math.min(100, (c.currentCount / Math.max(1, c.targetCount)) * 100),
-            0,
-          ) / data.challenges.length,
-        )
-      : 0;
+  const activeCount = activeChallenges.length;
+  const availableXpPool = activeChallenges.reduce((sum, c) => sum + c.xpReward, 0);
 
   const starterBlueprints: Array<{
     title: string;
@@ -176,8 +171,100 @@ export const ChallengesPage: React.FC = () => {
     }
   };
 
+  const renderChallengeStrip = (ch: Challenge) => {
+    const pct = Math.min(100, Math.round((ch.currentCount / Math.max(1, ch.targetCount)) * 100));
+    const accent = ch.completed ? 'var(--signal-emerald)' : 'var(--endfield-accent)';
+    const isFinalStep = !ch.completed && ch.currentCount + 1 >= ch.targetCount;
+
+    return (
+      <article
+        key={ch.id}
+        data-completed={ch.completed ? 'true' : 'false'}
+        style={{ '--habit-accent': accent } as React.CSSProperties}
+        className="vossan-habit-bay group px-4 py-3 flex flex-col md:flex-row md:items-center justify-between gap-3.5"
+      >
+        <div className="min-w-0 flex-1 space-y-0.5">
+          <div className="flex flex-wrap items-center gap-2 font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
+            <span>{ch.scope}</span>
+            <span aria-hidden="true">·</span>
+            <span>{ch.category}</span>
+            <span aria-hidden="true">·</span>
+            <span className="text-[var(--highlight-primary)] font-semibold vossan-tabular">
+              +{ch.xpReward} {ch.completed ? 'XP' : 'pending XP'}
+            </span>
+          </div>
+          <h3 className="font-display text-sm sm:text-[15px] font-bold text-[var(--ink-primary)] leading-snug">
+            {ch.title}
+          </h3>
+          {ch.description && (
+            <p className="text-xs text-[var(--ink-secondary)] leading-snug line-clamp-1">
+              {ch.description}
+            </p>
+          )}
+        </div>
+
+        <div className="flex items-center gap-3 md:w-[320px] shrink-0">
+          <div className="flex-1 min-w-[120px] space-y-1.5">
+            <div className="flex items-center justify-between font-mono text-[10.5px] vossan-tabular">
+              <span className="text-[var(--ink-secondary)]">
+                {ch.currentCount}/{ch.targetCount}
+              </span>
+              <span className="font-semibold text-[var(--ink-primary)]">{pct}%</span>
+            </div>
+            <div
+              role="progressbar"
+              aria-valuenow={pct}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-label={`${ch.title} progress ${pct}%`}
+              className="h-[3px] w-full bg-[var(--border-subtle)]/75"
+            >
+              <div
+                className="h-full transition-[width] duration-200"
+                style={{ width: `${pct}%`, backgroundColor: accent }}
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            {ch.completed ? (
+              <span className="inline-flex items-center gap-1 h-8 px-2.5 font-mono text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[var(--signal-emerald)]">
+                <Check className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
+                <span>Done</span>
+              </span>
+            ) : (
+              <button
+                type="button"
+                data-testid={`challenge-increment-${ch.id}`}
+                onClick={() => {
+                  playInterfaceSound('complete');
+                  triggerMicroHaptic('confirm');
+                  void incrementChallenge(ch);
+                }}
+                className="vossan-arm-latch h-8 px-3 text-[11px] cursor-pointer whitespace-nowrap"
+              >
+                {isFinalStep ? <Check className="w-3 h-3" /> : <Plus className="w-3 h-3" />}
+                <span>{isFinalStep ? 'Complete' : '+1 Step'}</span>
+              </button>
+            )}
+            {ch.isCustom && (
+              <button
+                type="button"
+                onClick={() => setConfirmDeleteChallenge(ch)}
+                aria-label={`Delete challenge ${ch.title}`}
+                className="mecha-hit-expand p-1.5 text-[var(--ink-muted)] hover:text-[var(--state-danger)] sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity cursor-pointer shrink-0"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+        </div>
+      </article>
+    );
+  };
+
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-3 lg:h-full lg:min-h-0">
       <CommandHeader
         code="CH-01"
         title="Challenges"
@@ -185,273 +272,198 @@ export const ChallengesPage: React.FC = () => {
         telemetryTestId="challenges-telemetry-ribbon"
         telemetry={[
           { label: 'Active', value: activeCount, accentColor: 'var(--endfield-accent)', active: activeCount > 0 },
-          { label: 'Done', value: `${completedCount}/${data.challenges.length}`, accentColor: 'var(--signal-emerald)', active: completedCount > 0 },
           { label: 'Pool', value: `+${availableXpPool} XP`, accentColor: 'var(--highlight-primary)', active: availableXpPool > 0 },
-          { label: 'Avg', value: `${avgCompletionPct}%`, accentColor: 'var(--signal-teal)', active: avgCompletionPct > 0 },
         ]}
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <SegmentedTabs<'active' | 'starters'>
-              ariaLabel="Challenges view"
-              active={questTab}
-              onChange={setQuestTab}
-              items={[
-                { id: 'active', label: `Active (${visible.length})` },
-                { id: 'starters', label: `Starters (${starterBlueprints.length})` },
-              ]}
-            />
-            <button
-              type="button"
-              onClick={() => {
-                setError(null);
-                setModalOpen(true);
-              }}
-              className="vossan-focal-cta min-h-[30px] px-3.5 py-1 text-[11px]"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>New Challenge</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            data-testid="challenges-new-cta"
+            onClick={() => {
+              setError(null);
+              setModalOpen(true);
+            }}
+            className="vossan-focal-cta min-h-[28px] px-3.5 py-1 text-[11px]"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>New Challenge</span>
+          </button>
         }
       />
 
-      {/* Open Scope Filter Strip (URL-synced, inertial horizontal scroll on mobile) */}
-      {questTab === 'active' && (
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[var(--endfield-hairline)]">
-          <div className="mecha-snap-x flex items-center gap-1.5 overflow-x-auto pb-0.5">
+      {/* Single Pinned Toolbar Line: Active / Completed / Starters Tabs + Quiet Inline Scope Filter */}
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--border-subtle)] shrink-0">
+        <SegmentedTabs<'active' | 'completed' | 'starters'>
+          ariaLabel="Challenges view"
+          active={questTab}
+          onChange={setQuestTab}
+          items={[
+            { id: 'active', label: 'Active' },
+            { id: 'completed', label: 'Completed' },
+            { id: 'starters', label: 'Starters' },
+          ]}
+        />
+
+        {questTab !== 'starters' && data.challenges.length > 0 && (
+          <div
+            className="flex flex-nowrap sm:flex-wrap items-center gap-3 overflow-x-auto max-w-full [scrollbar-width:none]"
+            role="group"
+            aria-label="Filter challenges by scope"
+          >
             {CHALLENGE_SCOPES.map((sc) => {
               const active = scopeFilter === sc;
               return (
                 <button
                   key={sc}
                   type="button"
+                  aria-pressed={active}
                   onClick={() => {
                     triggerMicroHaptic('tap');
                     setScopeFilter(sc);
                   }}
-                  className={`mecha-detent-node shrink-0 px-2.5 py-1 font-mono text-[10.5px] uppercase tracking-[0.08em] cursor-pointer transition-colors border ${
+                  className={`shrink-0 whitespace-nowrap pb-1 font-mono text-[10.5px] uppercase tracking-[0.08em] border-b-2 transition-colors cursor-pointer ${
                     active
-                      ? 'border-[var(--endfield-accent)] bg-[var(--accent-soft)] text-[var(--ink-primary)] font-semibold'
-                      : 'border-[var(--endfield-hairline)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                      ? 'border-[var(--endfield-accent)] text-[var(--ink-primary)] font-semibold'
+                      : 'border-transparent text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
                   }`}
                 >
-                  {sc === 'all' ? 'All Scopes' : sc}
+                  {sc === 'all' ? 'All' : sc}
                 </button>
               );
             })}
           </div>
-          {scopeFilter !== 'all' && (
-            <button
-              type="button"
-              onClick={() => setScopeFilter('all')}
-              className="inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--endfield-accent)] hover:underline cursor-pointer"
-            >
-              <RotateCcw className="w-3 h-3" />
-              Reset filter
-            </button>
-          )}
-        </div>
-      )}
+        )}
+      </div>
 
-      {/* Main Open Quest Stage (Zero HudPanel / ChamferPanel Box Walls) */}
-      {questTab === 'starters' ? (
-        <section aria-label="Starter quests" className="space-y-3">
-          <p className="text-xs text-[var(--ink-secondary)]">
-            Pick a balanced starter sprint to deploy straight to your active deck.
-          </p>
-          <div className="divide-y divide-[var(--endfield-hairline)] border-t border-b border-[var(--endfield-hairline)]">
-            {starterBlueprints.map((bp, idx) => (
+      {/* Single Scrollable Primary Deck */}
+      <section
+        aria-label="Challenges deck"
+        data-testid="challenges-primary-stage"
+        className="flex-1 min-h-0 overflow-y-auto overscroll-contain pr-1 space-y-2.5"
+      >
+        {questTab === 'starters' ? (
+          <div className="space-y-2.5">
+            <p className="text-xs text-[var(--ink-muted)]">
+              Pick a balanced starter sprint to deploy straight to your active deck.
+            </p>
+            {starterBlueprints.map((bp) => (
               <div
                 key={bp.title}
-                className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[var(--surface-subtle)]/40 px-2 transition-colors"
+                style={{ '--habit-accent': 'var(--endfield-accent)' } as React.CSSProperties}
+                className="vossan-habit-bay px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
               >
-                <div className="flex items-start gap-3 min-w-0">
-                  <span className="font-mono text-[11px] font-bold vossan-tabular text-[var(--ink-muted)] pt-0.5 shrink-0">
-                    0{idx + 1}
-                  </span>
-                  <div className="min-w-0 space-y-0.5">
-                    <div className="flex flex-wrap items-center gap-2 font-mono text-[10px] uppercase tracking-[0.08em]">
-                      <span className="text-[var(--endfield-accent)]">{bp.scope}</span>
-                      <span className="text-[var(--ink-muted)]">·</span>
-                      <span className="text-[var(--ink-secondary)]">{bp.category}</span>
-                      <span className="text-[var(--ink-muted)]">·</span>
-                      <span className="text-[var(--highlight-primary)] font-semibold vossan-tabular">+{bp.xpReward} XP</span>
-                    </div>
-                    <h2 className="font-display text-sm sm:text-base font-bold text-[var(--ink-primary)] leading-snug">
-                      {bp.title}
-                    </h2>
-                    <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">{bp.description}</p>
+                <div className="min-w-0 space-y-0.5">
+                  <div className="flex flex-wrap items-center gap-2 font-mono text-[10px] uppercase tracking-[0.08em]">
+                    <span className="text-[var(--endfield-accent)]">{bp.scope}</span>
+                    <span className="text-[var(--ink-muted)]">·</span>
+                    <span className="text-[var(--ink-secondary)]">{bp.category}</span>
+                    <span className="text-[var(--ink-muted)]">·</span>
+                    <span className="text-[var(--highlight-primary)] font-semibold vossan-tabular">+{bp.xpReward} pending XP</span>
                   </div>
+                  <h2 className="font-display text-sm sm:text-[15px] font-bold text-[var(--ink-primary)] leading-snug">
+                    {bp.title}
+                  </h2>
+                  <p className="text-xs text-[var(--ink-secondary)] leading-snug">{bp.description}</p>
                 </div>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  className="shrink-0"
+                <button
+                  type="button"
                   onClick={() => {
                     void handleAddBlueprint(bp);
                     setQuestTab('active');
                   }}
+                  className="vossan-arm-latch h-8 px-3.5 text-[11px] shrink-0 cursor-pointer"
                 >
-                  <Plus className="w-3.5 h-3.5" />
-                  Deploy ({bp.targetCount}×)
-                </Button>
+                  <Plus className="w-3 h-3" />
+                  <span>Deploy ({bp.targetCount}×)</span>
+                </button>
               </div>
             ))}
           </div>
-        </section>
-      ) : visible.length === 0 ? (
-        <section aria-label="Empty quest deck" className="py-8 flex flex-col items-center text-center gap-4">
-          {data.challenges.length > 0 && scopeFilter !== 'all' ? (
-            <>
+        ) : questTab === 'completed' ? (
+          completedVisible.length === 0 ? (
+            <div className="py-12 text-center space-y-2">
               <p className="font-display text-base font-bold text-[var(--ink-primary)]">
-                No {scopeFilter} challenges active
+                No completed challenges yet
               </p>
-              <p className="text-xs text-[var(--ink-secondary)] max-w-md">
-                You have {data.challenges.length} challenge{data.challenges.length === 1 ? '' : 's'} in other scopes.
+              <p className="text-xs text-[var(--ink-muted)] max-w-md mx-auto">
+                Finish an active sprint to lock in its XP reward and archive it here.
               </p>
-              <div className="flex flex-wrap items-center justify-center gap-2">
-                <Button size="sm" variant="primary" onClick={() => setScopeFilter('all')}>
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  Show All Scopes
-                </Button>
-                <Button size="sm" variant="secondary" onClick={() => { setScope(scopeFilter); setModalOpen(true); }}>
-                  <Plus className="w-3.5 h-3.5" />
-                  Create {scopeFilter} Challenge
-                </Button>
-              </div>
-            </>
+              {scopeFilter !== 'all' && (
+                <button
+                  type="button"
+                  onClick={() => setScopeFilter('all')}
+                  className="inline-flex items-center gap-1 font-mono text-[10.5px] uppercase tracking-[0.08em] text-[var(--endfield-accent)] hover:underline cursor-pointer pt-1"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  Show all scopes
+                </button>
+              )}
+            </div>
           ) : (
-            <>
-              <svg viewBox="0 0 360 72" className="w-full max-w-[360px] h-16 text-[var(--ink-muted)]" aria-hidden="true">
-                <line x1="16" y1="36" x2="344" y2="36" stroke="currentColor" strokeOpacity="0.2" strokeDasharray="4 5" />
-                <polygon points="180,10 206,36 180,62 154,36" fill="none" stroke="var(--endfield-accent)" strokeWidth="1.4" />
-                <polygon points="180,20 196,36 180,52 164,36" fill="none" stroke="var(--highlight-primary)" strokeOpacity="0.85" strokeWidth="1.2" />
-                <circle cx="180" cy="36" r="3.5" fill="var(--endfield-accent)" />
-              </svg>
-              <div className="space-y-1">
-                <h2 className="font-display text-lg font-bold text-[var(--ink-primary)]">
-                  No active challenges yet
-                </h2>
-                <p className="text-xs text-[var(--ink-secondary)] max-w-md">
-                  Launch a 1-click starter sprint below or define your own sustainable habit target.
+            <div className="space-y-2.5 pb-1">{completedVisible.map(renderChallengeStrip)}</div>
+          )
+        ) : activeVisible.length === 0 ? (
+          <div className="py-4 max-w-3xl mx-auto space-y-4">
+            {activeChallenges.length > 0 && scopeFilter !== 'all' ? (
+              <div className="py-8 text-center space-y-2.5">
+                <p className="font-display text-base font-bold text-[var(--ink-primary)]">
+                  No {scopeFilter} challenges active
                 </p>
+                <p className="text-xs text-[var(--ink-secondary)]">
+                  You have {activeChallenges.length} active challenge{activeChallenges.length === 1 ? '' : 's'} in other scopes.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setScopeFilter('all')}
+                  className="vossan-arm-latch h-8 px-3.5 text-[11px] cursor-pointer"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  <span>Show All Scopes</span>
+                </button>
               </div>
-              <div className="w-full max-w-3xl pt-2 grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-left">
-                {starterBlueprints.slice(0, 2).map((bp) => (
-                  <button
-                    key={bp.title}
-                    type="button"
-                    onClick={() => void handleAddBlueprint(bp)}
-                    style={{ '--strip-accent': 'var(--endfield-accent)' } as React.CSSProperties}
-                    className="vossan-sortie-strip px-3.5 py-2.5 flex items-center justify-between gap-3 cursor-pointer"
-                  >
-                    <div className="min-w-0">
-                      <span className="block font-mono text-[9.5px] uppercase tracking-[0.1em] text-[var(--highlight-primary)]">
-                        {bp.scope} · +{bp.xpReward} XP
-                      </span>
-                      <span className="block font-display text-sm font-semibold text-[var(--ink-primary)] truncate">
-                        {bp.title}
-                      </span>
-                    </div>
-                    <Plus className="w-4 h-4 text-[var(--endfield-accent)] shrink-0" />
-                  </button>
-                ))}
-              </div>
-              <button
-                type="button"
-                onClick={() => setQuestTab('starters')}
-                className="font-mono text-[10.5px] uppercase tracking-[0.1em] text-[var(--endfield-accent)] hover:underline cursor-pointer"
-              >
-                Browse all {starterBlueprints.length} starter quests →
-              </button>
-            </>
-          )}
-        </section>
-      ) : (
-        <section aria-label="Active challenges" className="mecha-anchor-stream space-y-2.5">
-          {visible.map((ch) => {
-            const pct = Math.min(100, Math.round((ch.currentCount / Math.max(1, ch.targetCount)) * 100));
-            const accent = ch.completed ? 'var(--signal-emerald)' : 'var(--endfield-accent)';
-            return (
-              <article
-                key={ch.id}
-                style={{ '--strip-accent': accent } as React.CSSProperties}
-                className="vossan-sortie-strip px-4 py-3.5 flex flex-col md:flex-row md:items-center justify-between gap-4"
-              >
-                <div className="min-w-0 flex-1 space-y-1">
-                  <div className="flex flex-wrap items-center gap-2 font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
-                    <span>{ch.scope}</span>
-                    <span>·</span>
-                    <span>{ch.category}</span>
-                    <span>·</span>
-                    <span className="text-[var(--highlight-primary)] font-semibold vossan-tabular">
-                      +{ch.xpReward} {ch.completed ? 'XP' : 'pending XP'}
-                    </span>
-                  </div>
-                  <h3 className="font-display text-base font-bold text-[var(--ink-primary)] leading-snug">
-                    {ch.title}
-                  </h3>
-                  {ch.description && (
-                    <p className="text-xs text-[var(--ink-secondary)] leading-relaxed line-clamp-2">
-                      {ch.description}
-                    </p>
-                  )}
+            ) : (
+              <>
+                <div className="space-y-1">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--endfield-accent)]">
+                    Starter Sprints
+                  </p>
+                  <h2 className="font-display text-lg font-bold text-[var(--ink-primary)]">
+                    Deploy a starter challenge or create your own
+                  </h2>
                 </div>
-
-                <div className="flex flex-col sm:flex-row sm:items-center gap-3 md:w-[340px] shrink-0">
-                  <div className="flex-1 space-y-1 min-w-[140px]">
-                    <div className="flex items-center justify-between font-mono text-[10.5px] vossan-tabular">
-                      <span className="text-[var(--ink-secondary)]">
-                        {ch.currentCount}/{ch.targetCount}
-                      </span>
-                      <span className="font-semibold text-[var(--ink-primary)]">{pct}%</span>
-                    </div>
-                    <SegmentedGauge
-                      percent={pct}
-                      segments={12}
-                      height={5}
-                      color={accent}
-                      label={`${ch.title} progress`}
-                    />
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    {ch.completed ? (
-                      <span className="inline-flex items-center gap-1 font-mono text-[10.5px] uppercase tracking-[0.06em] text-[var(--signal-emerald)]">
-                        <CheckCircle2 className="w-3.5 h-3.5" />
-                        Done
-                      </span>
-                    ) : (
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        onClick={() => {
-                          playInterfaceSound('complete');
-                          triggerMicroHaptic('confirm');
-                          void incrementChallenge(ch);
-                        }}
-                      >
-                        Log +1
-                      </Button>
-                    )}
-                    {ch.isCustom && (
-                      <button
-                        type="button"
-                        onClick={() => setConfirmDeleteChallenge(ch)}
-                        aria-label={`Delete challenge ${ch.title}`}
-                        className="mecha-hit-expand p-1.5 text-[var(--ink-muted)] hover:text-[var(--state-danger)] cursor-pointer shrink-0"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                  </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {starterBlueprints.map((bp, idx) => (
+                    <button
+                      key={bp.title}
+                      type="button"
+                      data-testid={`challenge-starter-${idx}`}
+                      onClick={() => void handleAddBlueprint(bp)}
+                      style={{ '--habit-accent': 'var(--endfield-accent)' } as React.CSSProperties}
+                      className="vossan-habit-bay text-left px-3.5 py-3 flex items-center justify-between gap-3 cursor-pointer"
+                    >
+                      <div className="min-w-0 space-y-0.5">
+                        <span className="block font-mono text-[9.5px] uppercase tracking-[0.1em] text-[var(--highlight-primary)]">
+                          {bp.scope} · +{bp.xpReward} pending XP
+                        </span>
+                        <span className="block font-display text-sm font-semibold text-[var(--ink-primary)] truncate">
+                          {bp.title}
+                        </span>
+                        <span className="block text-[11px] text-[var(--ink-muted)] line-clamp-1">
+                          {bp.description}
+                        </span>
+                      </div>
+                      <Plus className="w-4 h-4 text-[var(--endfield-accent)] shrink-0" />
+                    </button>
+                  ))}
                 </div>
-              </article>
-            );
-          })}
-        </section>
-      )}
+              </>
+            )}
+          </div>
+        ) : (
+          <div className="space-y-2.5 pb-1">{activeVisible.map(renderChallengeStrip)}</div>
+        )}
 
-      <AdSenseSlot placementId="challenges_banner" />
+        <AdSenseSlot placementId="challenges_banner" />
+      </section>
 
       <Dialog open={modalOpen} onClose={() => setModalOpen(false)} title="Create Custom Challenge">
         <form onSubmit={handleCreate} className="space-y-4">
@@ -592,330 +604,366 @@ export const AchievementsPage: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-3 lg:h-full lg:min-h-0">
       <CommandHeader
         code="PR-01"
         title="Progression"
-        subtitle={`LV ${levelInfo.level} · ${levelInfo.title} · ${data.userAchievements.length}/${ACHIEVEMENT_CATALOG.length} badges`}
-        actions={
-          <SegmentedTabs<'overview' | 'activity' | 'gallery' | 'themes'>
-            ariaLabel="Progression section"
-            active={view}
-            onChange={setView}
-            items={[
-              { id: 'overview', label: 'Standing' },
-              { id: 'activity', label: 'XP Ledger' },
-              { id: 'gallery', label: 'Gallery' },
-              { id: 'themes', label: 'Palettes' },
-            ]}
-          />
-        }
+        subtitle="Levels, XP ledger & milestone unlocks"
+        telemetryTestId="achievements-telemetry-ribbon"
+        telemetry={[
+          {
+            label: 'Unlocked',
+            value: `${data.userAchievements.length}/${ACHIEVEMENT_CATALOG.length}`,
+            accentColor: 'var(--signal-emerald)',
+            active: data.userAchievements.length > 0,
+          },
+          {
+            label: 'Palettes',
+            value: `${unlockedPalettes.length}/4`,
+            accentColor: 'var(--endfield-accent)',
+            active: unlockedPalettes.length > 1,
+          },
+        ]}
       />
 
-      {/* Standing Overview */}
-      {view === 'overview' && (
-        <div className="flex flex-col gap-5">
-          <ExperienceCommandDeck view="overview" />
+      {/* Single Pinned View & Category Filter Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--border-subtle)] shrink-0">
+        <SegmentedTabs<'overview' | 'activity' | 'gallery' | 'themes'>
+          ariaLabel="Progression section"
+          active={view}
+          onChange={setView}
+          items={[
+            { id: 'overview', label: 'Standing' },
+            { id: 'activity', label: 'XP Ledger' },
+            { id: 'gallery', label: 'Gallery' },
+            { id: 'themes', label: 'Palettes' },
+          ]}
+        />
 
-          {/* Open 2-Zone Standing Deck (Zero ChamferPanel Walls) */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start pt-2 border-t border-[var(--endfield-hairline)]">
-            <section className="lg:col-span-7 space-y-3 min-w-0">
-              <div className="flex items-baseline justify-between gap-2 pb-2 border-b border-[var(--endfield-hairline)]">
-                <div>
+        {view === 'gallery' && (
+          <div
+            className="flex flex-nowrap sm:flex-wrap items-center gap-3 overflow-x-auto max-w-full [scrollbar-width:none]"
+            role="group"
+            aria-label="Filter milestones by category"
+          >
+            {ACHIEVEMENT_CATS.map((c) => {
+              const selected = catFilter === c;
+              return (
+                <button
+                  key={c}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => {
+                    triggerMicroHaptic('tap');
+                    setCatFilter(c);
+                  }}
+                  className={`shrink-0 whitespace-nowrap pb-1 font-mono text-[10px] uppercase tracking-[0.08em] border-b-2 transition-colors cursor-pointer ${
+                    selected
+                      ? 'border-[var(--endfield-accent)] text-[var(--ink-primary)] font-semibold'
+                      : 'border-transparent text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
+                  }`}
+                >
+                  {c === 'all' ? 'All' : c}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Single Scrollable Main Stage */}
+      <section
+        aria-label="Progression workspace"
+        data-testid="achievements-primary-stage"
+        className="flex-1 min-h-0 overflow-y-auto overscroll-contain pr-1"
+      >
+        {/* Standing Overview */}
+        {view === 'overview' && (
+          <div className="flex flex-col gap-4 pb-2">
+            <ExperienceCommandDeck view="overview" />
+
+            {/* Asymmetric 7:5 Standing Deck */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start pt-2 border-t border-[var(--border-subtle)]">
+              <section className="lg:col-span-7 space-y-2.5 min-w-0">
+                <div className="flex items-baseline justify-between gap-2 pb-2 border-b border-[var(--border-subtle)]">
                   <h2 className="font-display text-sm font-bold uppercase tracking-[0.08em] text-[var(--ink-primary)]">
                     Next Unlockable Badges
                   </h2>
-                  <p className="font-mono text-[10px] text-[var(--ink-muted)] vossan-tabular">
-                    {data.userAchievements.length}/{ACHIEVEMENT_CATALOG.length} unlocked
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setView('gallery')}
-                  className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--endfield-accent)] hover:underline cursor-pointer"
-                >
-                  Open Gallery →
-                </button>
-              </div>
-              <div className="divide-y divide-[var(--endfield-hairline)]/80">
-                {ACHIEVEMENT_CATALOG.filter((a) => !unlockedMap.has(a.id))
-                  .slice(0, 4)
-                  .map((ach) => {
-                    let current = 0;
-                    let target = 1;
-                    if (ach.id === 'first-habit' || ach.id === 'habit-ten') {
-                      current = data.habitLogs.filter((log) => log.completed).length;
-                      target = ach.id === 'habit-ten' ? 10 : 1;
-                    } else if (ach.id === 'first-focus' || ach.id === 'focus-hour') {
-                      const sessions = data.focusSessions.filter((session) => session.completed && session.mode !== 'break');
-                      current = ach.id === 'focus-hour'
-                        ? sessions.reduce((sum, session) => sum + session.durationMinutes, 0)
-                        : sessions.length;
-                      target = ach.id === 'focus-hour' ? 60 : 1;
-                    } else if (ach.id === 'planner-five') {
-                      current = data.tasks.filter((task) => task.completed).length;
-                      target = 5;
-                    } else if (ach.id === 'first-reflection') current = data.reflections.length;
-                    else if (ach.id === 'goal-finisher') current = data.goals.filter((goal) => goal.status === 'completed').length;
-                    else if (ach.id === 'social-practice') current = data.socialSessions.length;
-                    else if (ach.id === 'calm-breath') current = data.breathingSessions.length;
-                    else if (ach.id === 'movement-mover') {
-                      current = data.workoutSessions.length;
-                      target = 3;
-                    } else if (ach.id === 'challenge-champion') current = data.challenges.filter((challenge) => challenge.completed).length;
-                    const progress = Math.min(100, Math.round((current / target) * 100));
-                    return (
-                      <div key={ach.id} className="py-3 flex items-center justify-between gap-3">
-                        <div className="flex items-start gap-2.5 min-w-0 flex-1">
-                          <HexBadge size={30} active={false} color="var(--endfield-accent)">
-                            <Award className="w-3.5 h-3.5" />
-                          </HexBadge>
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-baseline gap-2">
-                              <p className="font-display text-sm font-semibold text-[var(--ink-primary)] truncate">
-                                {ach.title}
-                              </p>
-                              <span className="font-mono text-[10px] font-semibold vossan-tabular text-[var(--highlight-primary)] shrink-0">
-                                +{ach.xpReward} XP
-                              </span>
-                            </div>
-                            <p className="text-xs text-[var(--ink-secondary)] line-clamp-1 mt-0.5">
-                              {ach.unlockConditionText}
-                            </p>
-                          </div>
-                        </div>
-                        <div className="w-28 shrink-0 space-y-1">
-                          <div className="flex items-center justify-between font-mono text-[9.5px] vossan-tabular text-[var(--ink-muted)]">
-                            <span>{Math.min(current, target)}/{target}</span>
-                            <span>{progress}%</span>
-                          </div>
-                          <SegmentedGauge percent={progress} segments={8} height={5} label={`${ach.title} progress ${progress}%`} />
-                        </div>
-                      </div>
-                    );
-                  })}
-              </div>
-            </section>
-
-            <aside className="lg:col-span-5 lg:border-l lg:border-[var(--endfield-hairline)] lg:pl-6 space-y-3 min-w-0">
-              <div className="flex items-baseline justify-between gap-2 pb-2 border-b border-[var(--endfield-hairline)]">
-                <h2 className="font-display text-sm font-bold uppercase tracking-[0.08em] text-[var(--ink-primary)]">
-                  XP Rewards
-                </h2>
-                <button
-                  type="button"
-                  onClick={() => setView('activity')}
-                  className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--endfield-accent)] hover:underline cursor-pointer"
-                >
-                  Full Ledger →
-                </button>
-              </div>
-              <ul className="divide-y divide-[var(--endfield-hairline)]/70">
-                {[
-                  { source: 'Focus Session', reward: '+25 XP', icon: Timer, accent: '#2CE8FF' },
-                  { source: 'Movement', reward: '+30 XP', icon: Flame, accent: '#FF4D1F' },
-                  { source: 'Habit Check-In', reward: '+15 XP', icon: CheckCircle2, accent: '#0EE89A' },
-                  { source: 'Planner Task', reward: '+10 XP', icon: Target, accent: '#2575FF' },
-                  { source: 'Reflection', reward: '+20 XP', icon: Sparkles, accent: '#10E89A' },
-                  { source: 'Breathing Reset', reward: '+15 XP', icon: Wind, accent: '#67D9FF' },
-                ].map(({ source, reward, icon: ActionIcon, accent }) => (
-                  <li key={source} className="py-2 flex items-center justify-between gap-2">
-                    <span className="flex items-center gap-2 min-w-0">
-                      <ActionIcon className="w-3.5 h-3.5 shrink-0" style={{ color: accent }} aria-hidden="true" />
-                      <span className="text-xs font-medium text-[var(--ink-primary)] truncate">{source}</span>
-                    </span>
-                    <span className="font-mono text-[11px] font-semibold vossan-tabular text-[var(--highlight-primary)] shrink-0">
-                      {reward}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </aside>
-          </div>
-        </div>
-      )}
-
-      {view === 'activity' && <ExperienceCommandDeck view="activity" />}
-
-      {/* Signal Palettes Vault */}
-      {view === 'themes' && (
-        <div className="space-y-6">
-          <section className="space-y-3">
-            <div className="flex items-baseline justify-between gap-2 pb-2 border-b border-[var(--endfield-hairline)]">
-              <h2 className="font-display text-sm font-bold uppercase tracking-[0.08em] text-[var(--ink-primary)]">
-                Signal Palettes
-              </h2>
-              <span className="font-mono text-[10.5px] vossan-tabular text-[var(--ink-muted)]">
-                {unlockedPalettes.length}/4 unlocked
-              </span>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-              {PALETTE_META.map((pal) => {
-                const unlocked = unlockedPalettes.includes(pal.id);
-                const active = data.preferences.accent === pal.id;
-                return (
                   <button
-                    key={pal.id}
                     type="button"
-                    disabled={!unlocked}
-                    onClick={() => {
-                      playInterfaceSound('toggle');
-                      triggerMicroHaptic('detent');
-                      setAccent(pal.id);
-                    }}
-                    className={`mecha-detent-node text-left p-3.5 border transition-colors flex flex-col justify-between gap-2.5 ${
-                      active
-                        ? 'border-[var(--endfield-accent)] bg-[var(--accent-soft)]'
-                        : unlocked
-                          ? 'border-[var(--endfield-hairline-strong)] bg-[var(--surface-panel)]/50 hover:border-[var(--endfield-accent)] cursor-pointer'
-                          : 'border-[var(--endfield-hairline)] opacity-55 cursor-not-allowed'
-                    }`}
+                    onClick={() => setView('gallery')}
+                    className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--endfield-accent)] hover:underline cursor-pointer"
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span className="w-4 h-4 border border-white/20 shrink-0" style={{ backgroundColor: pal.swatch }} />
-                        <p className="font-display text-sm font-semibold text-[var(--ink-primary)] truncate">{pal.name}</p>
-                      </div>
-                      {!unlocked ? (
-                        <Lock className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0" />
-                      ) : active ? (
-                        <CheckCircle2 className="w-3.5 h-3.5 text-[var(--endfield-accent)] shrink-0" />
-                      ) : null}
-                    </div>
-                    <p className="text-[11px] text-[var(--ink-secondary)] leading-snug">{pal.unlockHint}</p>
-                    <div className="h-1 w-full bg-[var(--surface-subtle)] overflow-hidden">
-                      <div
-                        className="h-full"
-                        style={{ width: unlocked ? '100%' : '28%', backgroundColor: pal.swatch, opacity: unlocked ? 1 : 0.45 }}
-                      />
-                    </div>
+                    Open Gallery →
                   </button>
-                );
-              })}
-            </div>
-          </section>
+                </div>
+                <div className="space-y-2">
+                  {ACHIEVEMENT_CATALOG.filter((a) => !unlockedMap.has(a.id))
+                    .slice(0, 4)
+                    .map((ach) => {
+                      let current = 0;
+                      let target = 1;
+                      if (ach.id === 'first-habit' || ach.id === 'habit-ten') {
+                        current = data.habitLogs.filter((log) => log.completed).length;
+                        target = ach.id === 'habit-ten' ? 10 : 1;
+                      } else if (ach.id === 'first-focus' || ach.id === 'focus-hour') {
+                        const sessions = data.focusSessions.filter((session) => session.completed && session.mode !== 'break');
+                        current = ach.id === 'focus-hour'
+                          ? sessions.reduce((sum, session) => sum + session.durationMinutes, 0)
+                          : sessions.length;
+                        target = ach.id === 'focus-hour' ? 60 : 1;
+                      } else if (ach.id === 'planner-five') {
+                        current = data.tasks.filter((task) => task.completed).length;
+                        target = 5;
+                      } else if (ach.id === 'first-reflection') current = data.reflections.length;
+                      else if (ach.id === 'goal-finisher') current = data.goals.filter((goal) => goal.status === 'completed').length;
+                      else if (ach.id === 'social-practice') current = data.socialSessions.length;
+                      else if (ach.id === 'calm-breath') current = data.breathingSessions.length;
+                      else if (ach.id === 'movement-mover') {
+                        current = data.workoutSessions.length;
+                        target = 3;
+                      } else if (ach.id === 'challenge-champion') current = data.challenges.filter((challenge) => challenge.completed).length;
+                      const progress = Math.min(100, Math.round((current / target) * 100));
+                      return (
+                        <div
+                          key={ach.id}
+                          style={{ '--habit-accent': 'var(--endfield-accent)' } as React.CSSProperties}
+                          className="vossan-habit-bay px-3.5 py-2.5 flex items-center justify-between gap-3"
+                        >
+                          <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                            <HexBadge size={28} active={false} color="var(--endfield-accent)">
+                              <Award className="w-3.5 h-3.5" />
+                            </HexBadge>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-baseline gap-2">
+                                <p className="font-display text-sm font-semibold text-[var(--ink-primary)] truncate">
+                                  {ach.title}
+                                </p>
+                                <span className="font-mono text-[10px] font-semibold vossan-tabular text-[var(--highlight-primary)] shrink-0">
+                                  +{ach.xpReward} XP
+                                </span>
+                              </div>
+                              <p className="text-xs text-[var(--ink-secondary)] line-clamp-1 mt-0.5">
+                                {ach.unlockConditionText}
+                              </p>
+                            </div>
+                          </div>
+                          <div className="w-24 shrink-0 space-y-1">
+                            <div className="flex items-center justify-between font-mono text-[9.5px] vossan-tabular text-[var(--ink-muted)]">
+                              <span>{Math.min(current, target)}/{target}</span>
+                              <span>{progress}%</span>
+                            </div>
+                            <div className="h-[3px] w-full bg-[var(--border-subtle)]/75" aria-hidden="true">
+                              <div
+                                className="h-full bg-[var(--endfield-accent)]"
+                                style={{ width: `${progress}%` }}
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                </div>
+              </section>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start pt-2 border-t border-[var(--endfield-hairline)]">
-            <section className="lg:col-span-7 space-y-3">
-              <div className="flex items-baseline justify-between gap-2">
+              <aside className="lg:col-span-5 lg:border-l lg:border-[var(--border-subtle)]/75 lg:pl-5 space-y-2.5 min-w-0">
+                <div className="flex items-baseline justify-between gap-2 pb-2 border-b border-[var(--border-subtle)]">
+                  <h2 className="font-display text-sm font-bold uppercase tracking-[0.08em] text-[var(--ink-primary)]">
+                    XP Rewards
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() => setView('activity')}
+                    className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--endfield-accent)] hover:underline cursor-pointer"
+                  >
+                    Full Ledger →
+                  </button>
+                </div>
+                <ul className="divide-y divide-[var(--border-subtle)]/70">
+                  {[
+                    { source: 'Focus Session', reward: `+${XP_RULES.focusSessionComplete} XP`, icon: Timer, accent: '#2CE8FF' },
+                    { source: 'Movement', reward: `+${XP_RULES.workoutComplete} XP`, icon: Flame, accent: '#FF4D1F' },
+                    { source: 'Habit Check-In', reward: `+${XP_RULES.habitComplete} XP`, icon: CheckCircle2, accent: '#0EE89A' },
+                    { source: 'Planner Task', reward: `+${XP_RULES.taskComplete} XP`, icon: Target, accent: '#2575FF' },
+                    { source: 'Reflection', reward: `+${XP_RULES.reflectionWritten} XP`, icon: Sparkles, accent: '#10E89A' },
+                    { source: 'Breathing Reset', reward: `+${XP_RULES.breathingSessionComplete} XP`, icon: Wind, accent: '#67D9FF' },
+                  ].map(({ source, reward, icon: ActionIcon, accent }) => (
+                    <li key={source} className="py-2 flex items-center justify-between gap-2">
+                      <span className="flex items-center gap-2 min-w-0">
+                        <ActionIcon className="w-3.5 h-3.5 shrink-0" style={{ color: accent }} aria-hidden="true" />
+                        <span className="text-xs font-medium text-[var(--ink-primary)] truncate">{source}</span>
+                      </span>
+                      <span className="font-mono text-[11px] font-semibold vossan-tabular text-[var(--highlight-primary)] shrink-0">
+                        {reward}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </aside>
+            </div>
+          </div>
+        )}
+
+        {view === 'activity' && (
+          <div className="pb-2">
+            <ExperienceCommandDeck view="activity" />
+          </div>
+        )}
+
+        {/* Signal Palettes Vault */}
+        {view === 'themes' && (
+          <div className="space-y-5 pb-2">
+            <section className="space-y-2.5">
+              <div className="flex items-baseline justify-between gap-2 pb-2 border-b border-[var(--border-subtle)]">
                 <h2 className="font-display text-sm font-bold uppercase tracking-[0.08em] text-[var(--ink-primary)]">
-                  Live Signal Preview
+                  Signal Palettes
                 </h2>
-                <span className="font-mono text-[10.5px] text-[var(--endfield-accent)]">
-                  {PALETTE_META.find((p) => p.id === data.preferences.accent)?.name ?? 'Aerospace Cobalt'}
+                <span className="font-mono text-[10.5px] vossan-tabular text-[var(--ink-muted)]">
+                  {unlockedPalettes.length}/4 unlocked
                 </span>
               </div>
-              <div className="grid grid-cols-3 gap-4 py-2 border-y border-[var(--endfield-hairline)]/80">
-                <div>
-                  <span className="block font-mono text-[9.5px] uppercase text-[var(--ink-muted)]">Signal</span>
-                  <span className="font-display text-lg font-bold text-[var(--endfield-accent)]">Active</span>
-                </div>
-                <div>
-                  <span className="block font-mono text-[9.5px] uppercase text-[var(--ink-muted)]">Standing</span>
-                  <span className="font-display text-lg font-bold vossan-tabular text-[var(--ink-primary)]">LV {levelInfo.level}</span>
-                </div>
-                <div>
-                  <span className="block font-mono text-[9.5px] uppercase text-[var(--ink-muted)]">Owned</span>
-                  <span className="font-display text-lg font-bold vossan-tabular text-[var(--ink-primary)]">{unlockedPalettes.length}/4</span>
-                </div>
-              </div>
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between font-mono text-[10px] vossan-tabular text-[var(--ink-muted)]">
-                  <span>CALIBRATED ENERGY GAUGE</span>
-                  <span>{levelInfo.progressPercent}%</span>
-                </div>
-                <SegmentedGauge percent={Math.max(35, levelInfo.progressPercent)} segments={20} height={8} label="Active palette gauge preview" />
-              </div>
-            </section>
-
-            <aside className="lg:col-span-5 lg:border-l lg:border-[var(--endfield-hairline)] lg:pl-6 space-y-2.5">
-              <h2 className="font-display text-sm font-bold uppercase tracking-[0.08em] text-[var(--ink-primary)]">
-                Unlock Roadmap
-              </h2>
-              <div className="divide-y divide-[var(--endfield-hairline)]/80">
-                {[
-                  { name: 'Cryo Vector', targetLevel: 3, swatch: '#2CE8FF', alt: 'Or unlock Deep Work Hour' },
-                  { name: 'Bio-Jade Signal', targetLevel: 5, swatch: '#10E89A', alt: 'Or unlock Steady Cadence' },
-                  { name: 'Titanium White', targetLevel: 7, swatch: '#F0F6FF', alt: 'Or unlock Summit Reached' },
-                ].map((tier) => {
-                  const pct = Math.min(100, Math.round((levelInfo.level / tier.targetLevel) * 100));
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                {PALETTE_META.map((pal) => {
+                  const unlocked = unlockedPalettes.includes(pal.id);
+                  const active = data.preferences.accent === pal.id;
                   return (
-                    <div key={tier.name} className="py-2.5 space-y-1.5">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="inline-flex items-center gap-2 font-medium text-[var(--ink-primary)]">
-                          <span className="w-2.5 h-2.5" style={{ backgroundColor: tier.swatch }} />
-                          {tier.name}
-                        </span>
-                        <span className="font-mono text-[10px] vossan-tabular text-[var(--ink-muted)]">
-                          LV {Math.min(levelInfo.level, tier.targetLevel)}/{tier.targetLevel}
-                        </span>
+                    <button
+                      key={pal.id}
+                      type="button"
+                      disabled={!unlocked}
+                      onClick={() => {
+                        playInterfaceSound('toggle');
+                        triggerMicroHaptic('detent');
+                        setAccent(pal.id);
+                      }}
+                      style={{ '--habit-accent': unlocked ? pal.swatch : 'var(--border-strong)' } as React.CSSProperties}
+                      data-completed={active ? 'true' : 'false'}
+                      className={`vossan-habit-bay text-left p-3.5 flex flex-col justify-between gap-2.5 ${
+                        unlocked ? 'cursor-pointer' : 'opacity-55 cursor-not-allowed'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="w-3.5 h-3.5 border border-[var(--border-strong)] shrink-0" style={{ backgroundColor: pal.swatch }} />
+                          <p className="font-display text-sm font-semibold text-[var(--ink-primary)] truncate">{pal.name}</p>
+                        </div>
+                        {!unlocked ? (
+                          <Lock className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0" />
+                        ) : active ? (
+                          <CheckCircle2 className="w-3.5 h-3.5 text-[var(--signal-emerald)] shrink-0" />
+                        ) : null}
                       </div>
-                      <SegmentedGauge percent={pct} segments={12} height={4} color={tier.swatch} label={`${tier.name} unlock progress`} />
-                      <p className="text-[10.5px] text-[var(--ink-muted)]">{tier.alt}</p>
-                    </div>
+                      <p className="text-[11px] text-[var(--ink-secondary)] leading-snug">{pal.unlockHint}</p>
+                      <div className="h-[3px] w-full bg-[var(--border-subtle)]/75 overflow-hidden">
+                        <div
+                          className="h-full"
+                          style={{ width: unlocked ? '100%' : '28%', backgroundColor: pal.swatch, opacity: unlocked ? 1 : 0.45 }}
+                        />
+                      </div>
+                    </button>
                   );
                 })}
               </div>
-            </aside>
-          </div>
-        </div>
-      )}
+            </section>
 
-      {/* Achievement Gallery */}
-      {view === 'gallery' && (
-        <section className="space-y-3">
-          <div className="mecha-snap-x flex items-center gap-1.5 overflow-x-auto pb-2 border-b border-[var(--endfield-hairline)]">
-            {ACHIEVEMENT_CATS.map((c) => (
-              <button
-                key={c}
-                type="button"
-                onClick={() => {
-                  triggerMicroHaptic('tap');
-                  setCatFilter(c);
-                }}
-                className={`mecha-detent-node shrink-0 px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.06em] cursor-pointer transition-colors border ${
-                  catFilter === c
-                    ? 'border-[var(--endfield-accent)] bg-[var(--accent-soft)] text-[var(--ink-primary)] font-semibold'
-                    : 'border-[var(--endfield-hairline)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
-                }`}
-              >
-                {c === 'all' ? 'All' : c}
-              </button>
-            ))}
-          </div>
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start pt-2 border-t border-[var(--border-subtle)]">
+              <section className="lg:col-span-7 space-y-3">
+                <div className="flex items-baseline justify-between gap-2">
+                  <h2 className="font-display text-sm font-bold uppercase tracking-[0.08em] text-[var(--ink-primary)]">
+                    Live Signal Preview
+                  </h2>
+                  <span className="font-mono text-[10.5px] text-[var(--endfield-accent)]">
+                    {PALETTE_META.find((p) => p.id === data.preferences.accent)?.name ?? 'Aerospace Cobalt'}
+                  </span>
+                </div>
+                <div className="space-y-1.5 pt-1">
+                  <div className="flex items-center justify-between font-mono text-[10px] vossan-tabular text-[var(--ink-muted)]">
+                    <span>LEVEL PROGRESS</span>
+                    <span>{levelInfo.progressPercent}%</span>
+                  </div>
+                  <SegmentedGauge percent={Math.max(35, levelInfo.progressPercent)} segments={20} height={6} label="Active palette gauge preview" />
+                </div>
+              </section>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-5 gap-y-0">
+              <aside className="lg:col-span-5 lg:border-l lg:border-[var(--border-subtle)]/75 lg:pl-5 space-y-2.5">
+                <h2 className="font-display text-sm font-bold uppercase tracking-[0.08em] text-[var(--ink-primary)]">
+                  Unlock Roadmap
+                </h2>
+                <div className="divide-y divide-[var(--border-subtle)]/75">
+                  {[
+                    { name: 'Cryo Vector', targetLevel: 3, swatch: '#2CE8FF', alt: 'Or unlock Deep Work Hour' },
+                    { name: 'Bio-Jade Signal', targetLevel: 5, swatch: '#10E89A', alt: 'Or unlock Steady Cadence' },
+                    { name: 'Titanium White', targetLevel: 7, swatch: '#F0F6FF', alt: 'Or unlock Summit Reached' },
+                  ].map((tier) => {
+                    const pct = Math.min(100, Math.round((levelInfo.level / tier.targetLevel) * 100));
+                    return (
+                      <div key={tier.name} className="py-2.5 space-y-1.5">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="inline-flex items-center gap-2 font-medium text-[var(--ink-primary)]">
+                            <span className="w-2.5 h-2.5 border border-[var(--border-strong)]" style={{ backgroundColor: tier.swatch }} />
+                            {tier.name}
+                          </span>
+                          <span className="font-mono text-[10px] vossan-tabular text-[var(--ink-muted)]">
+                            LV {Math.min(levelInfo.level, tier.targetLevel)}/{tier.targetLevel}
+                          </span>
+                        </div>
+                        <div className="h-[3px] w-full bg-[var(--border-subtle)]/75" aria-hidden="true">
+                          <div className="h-full" style={{ width: `${pct}%`, backgroundColor: tier.swatch }} />
+                        </div>
+                        <p className="text-[10.5px] text-[var(--ink-muted)]">{tier.alt}</p>
+                      </div>
+                    );
+                  })}
+                </div>
+              </aside>
+            </div>
+          </div>
+        )}
+
+        {/* Achievement Gallery — Sharp Unlocked vs Calm Locked Matte Grid */}
+        {view === 'gallery' && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 pb-2" data-testid="achievements-milestone-grid">
             {filtered.map((ach) => {
               const unlockedAt = unlockedMap.get(ach.id);
               const isEquipped = data.profile.equippedBadgeId === ach.id;
               return (
                 <article
                   key={ach.id}
-                  className={`py-3.5 border-b border-[var(--endfield-hairline)]/75 flex flex-col justify-between gap-2 ${unlockedAt ? '' : 'opacity-65'}`}
+                  data-completed={unlockedAt ? 'true' : 'false'}
+                  style={{ '--habit-accent': unlockedAt ? 'var(--signal-emerald)' : 'var(--border-strong)' } as React.CSSProperties}
+                  className="vossan-habit-bay px-3.5 py-3 flex flex-col justify-between gap-2.5"
                 >
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between font-mono text-[9.5px] uppercase tracking-[0.08em]">
                       <span className="text-[var(--ink-muted)]">{ach.category}</span>
-                      <span className="font-semibold vossan-tabular text-[var(--highlight-primary)]">
+                      <span
+                        className={`font-semibold vossan-tabular ${
+                          unlockedAt ? 'text-[var(--signal-emerald)]' : 'text-[var(--ink-muted)]'
+                        }`}
+                      >
                         +{ach.xpReward} XP
                       </span>
                     </div>
                     <div className="flex items-center gap-2.5">
                       <HexBadge
-                        size={30}
+                        size={28}
                         active={Boolean(unlockedAt)}
-                        color="var(--highlight-primary)"
+                        color={unlockedAt ? 'var(--signal-emerald)' : 'var(--border-strong)'}
                         className={unlockedAt && firstAchievementsView && hudIntensity.level !== 'minimal' ? 'hud-badge-sheen' : ''}
                       >
-                        {unlockedAt ? <Trophy className="w-3.5 h-3.5" /> : <Award className="w-3.5 h-3.5" />}
+                        {unlockedAt ? <Trophy className="w-3.5 h-3.5" /> : <Lock className="w-3 h-3 text-[var(--ink-muted)]" />}
                       </HexBadge>
-                      <h3 className="font-display text-sm font-semibold text-[var(--ink-primary)] leading-snug">
+                      <h3
+                        className={`font-display text-sm font-semibold leading-snug ${
+                          unlockedAt ? 'text-[var(--ink-primary)]' : 'text-[var(--ink-secondary)]'
+                        }`}
+                      >
                         {ach.title}
                       </h3>
                     </div>
                     <p className="text-xs text-[var(--ink-secondary)] leading-snug line-clamp-2">{ach.description}</p>
                   </div>
-                  <div className="flex items-center justify-between text-[11px] gap-2 pt-1">
+                  <div className="flex items-center justify-between text-[11px] gap-2 pt-1.5 border-t border-[var(--border-subtle)]/60">
                     <span className="font-mono text-[10px] text-[var(--ink-muted)] truncate">
                       {unlockedAt ? `Unlocked ${unlockedAt.slice(0, 10)}` : ach.unlockConditionText}
                     </span>
@@ -923,7 +971,11 @@ export const AchievementsPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => void equipBadge(ach.id)}
-                        className="font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--endfield-accent)] hover:underline cursor-pointer shrink-0"
+                        className={`font-mono text-[10px] uppercase tracking-[0.08em] cursor-pointer shrink-0 ${
+                          isEquipped
+                            ? 'text-[var(--signal-emerald)] font-semibold'
+                            : 'text-[var(--endfield-accent)] hover:underline'
+                        }`}
                       >
                         {isEquipped ? 'Equipped' : 'Equip'}
                       </button>
@@ -933,8 +985,8 @@ export const AchievementsPage: React.FC = () => {
               );
             })}
           </div>
-        </section>
-      )}
+        )}
+      </section>
     </div>
   );
 };

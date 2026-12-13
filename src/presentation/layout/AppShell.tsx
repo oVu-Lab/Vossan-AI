@@ -615,6 +615,10 @@ export const AppShell: React.FC = () => {
     location.pathname === '/focus' ||
     location.pathname === '/workouts' ||
     location.pathname === '/nutrition' ||
+    location.pathname === '/wellness' ||
+    location.pathname === '/style' ||
+    location.pathname === '/challenges' ||
+    location.pathname === '/achievements' ||
     location.pathname === '/coach' ||
     location.pathname === '/breathing';
   const isInstallableNative = !isInstalled && offer.kind === 'native_prompt';
