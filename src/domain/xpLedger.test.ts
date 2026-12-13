@@ -99,7 +99,7 @@ function makeTestHabit(id: string, name: string): Habit {
 }
 
 test('XP_SOURCE_CATALOG defines metadata for every source type and deterministic keys are stable', () => {
-  assert.equal(Object.keys(XP_SOURCE_CATALOG).length, 15);
+  assert.equal(Object.keys(XP_SOURCE_CATALOG).length, 16);
   const key = buildRewardIdempotencyKey('planner_task', 'task-42');
   assert.equal(key, 'planner_task:task-42');
   assert.equal(buildRewardId(key), 'rew:planner_task:task-42');

@@ -612,6 +612,7 @@ export type RewardSourceType =
   | 'social_practice'
   | 'breathing_session'
   | 'meal_logged'
+  | 'daily_debrief'
   | 'streak_milestone'
   | 'achievement_unlock'
   | 'legacy_migration'
