@@ -709,15 +709,15 @@ export const CommandHeader: React.FC<CommandHeaderProps> = ({
   <header className={`endfield-command-header shrink-0 ${className}`}>
     <span
       aria-hidden="true"
-      className="pointer-events-none absolute left-0 -bottom-px flex items-center gap-[3px] h-[2px] w-24"
+      className="pointer-events-none absolute left-0 -bottom-px flex items-center gap-[3px] h-[3px] w-28"
     >
-      <span className="h-full w-5 bg-[var(--endfield-signal)]" />
+      <span className="h-full w-6 bg-[var(--endfield-signal)]" />
       <span className="h-full flex-1 bg-[var(--endfield-accent)]" />
     </span>
     <div className="flex items-center gap-2.5 min-w-0">
       <span className="endfield-invert-plate shrink-0">{code}</span>
       <div className="min-w-0">
-        <h1 className="font-display text-base sm:text-[18px] font-bold tracking-tight text-[var(--ink-primary)] leading-tight truncate">
+        <h1 className="font-display text-base sm:text-[18px] font-extrabold uppercase tracking-[0.02em] text-[var(--ink-primary)] leading-tight truncate">
           {title}
         </h1>
         {subtitle && (
