@@ -649,7 +649,7 @@ export const AppShell: React.FC = () => {
       <title>{`${routeLabel} · Vossan`}</title>
       <meta name="robots" content="noindex" />
       <div
-        className="relative h-[100dvh] overflow-hidden flex flex-col bg-[var(--surface-canvas)] text-[var(--ink-primary)]"
+        className="relative h-[100dvh] overflow-hidden flex flex-col bg-[var(--vossan-l0-void)] text-[var(--ink-primary)]"
         style={{ '--hud-dock-h': `${dockHeight}px` } as React.CSSProperties}
       >
       {/* Atmospheric Technical Environment (suppressed on serene Breathing module) */}
