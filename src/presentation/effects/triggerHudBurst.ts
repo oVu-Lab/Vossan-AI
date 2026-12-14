@@ -1,5 +1,9 @@
 import type { ParticleBurstOptions } from './ParticleBurst';
 
-export function triggerHudBurst(options: ParticleBurstOptions): void {
-  void import('./ParticleBurst').then(({ burst }) => burst(options));
+/**
+ * Legacy particle burst hook retained as a zero-overhead no-op.
+ * Completion feedback is rendered via geometric reticle lock-on choreography in MechaVfxLayer.
+ */
+export function triggerHudBurst(_options: ParticleBurstOptions): void {
+  // Zero scattered particle bursts.
 }

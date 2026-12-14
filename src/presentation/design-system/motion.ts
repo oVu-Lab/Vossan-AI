@@ -3,16 +3,16 @@ import { useEffect, useState } from 'react';
 /**
  * Centralized Meridian Motion System
  * Mechanical, instrument-like long-tail ease-out curves. Never bouncy springs.
- * Strictly animates compositor-only properties (transform, opacity).
+ * Strictly animates compositor-only properties (transform, opacity, clip-path).
  */
 export const INSTRUMENT_EASE = [0.16, 1, 0.3, 1] as const;
 
 export const MOTION_DURATIONS = {
   fast: 0.12,
-  standard: 0.22,
-  panel: 0.28,
-  progress: 0.55,
-  reward: 0.62,
+  standard: 0.18,
+  panel: 0.2,
+  progress: 0.45,
+  reward: 0.42,
   sweep: 7.4,
 } as const;
 
@@ -25,7 +25,7 @@ export const MOTION_TRANSITIONS = {
 } as const;
 
 export const PAGE_TRANSITION_VARIANTS = {
-  initial: { opacity: 0, y: 6 },
+  initial: { opacity: 0, y: 5 },
   animate: { opacity: 1, y: 0, transition: MOTION_TRANSITIONS.standard },
   exit: { opacity: 0, y: -4, transition: MOTION_TRANSITIONS.fast },
 };
@@ -40,16 +40,34 @@ export const STAGGER_CONTAINER_VARIANTS = {
   visible: {
     opacity: 1,
     transition: {
-      staggerChildren: 0.045,
-      delayChildren: 0.02,
+      staggerChildren: 0.04,
+      delayChildren: 0.015,
     },
   },
 };
 
+/**
+ * Mechanical tactical shutter unfurl for Dialog & ConfirmDialog:
+ * sharp vertical clip-path reveal + 6px lift (180ms, cubic-bezier(0.16, 1, 0.3, 1)).
+ */
 export const DIALOG_VARIANTS = {
-  hidden: { opacity: 0, scale: 0.97, y: 8 },
-  visible: { opacity: 1, scale: 1, y: 0, transition: MOTION_TRANSITIONS.panel },
-  exit: { opacity: 0, scale: 0.98, y: 4, transition: MOTION_TRANSITIONS.fast },
+  hidden: {
+    opacity: 0,
+    y: 6,
+    clipPath: 'inset(0% 0% 18% 0%)',
+  },
+  visible: {
+    opacity: 1,
+    y: 0,
+    clipPath: 'inset(0% 0% 0% 0%)',
+    transition: { duration: 0.18, ease: INSTRUMENT_EASE },
+  },
+  exit: {
+    opacity: 0,
+    y: 4,
+    clipPath: 'inset(0% 0% 12% 0%)',
+    transition: { duration: 0.12, ease: INSTRUMENT_EASE },
+  },
 };
 
 export const TOAST_VARIANTS = {

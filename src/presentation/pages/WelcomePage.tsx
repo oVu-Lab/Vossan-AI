@@ -84,6 +84,7 @@ export const WelcomePage: React.FC = () => {
         <div className="vossan-visor-stage relative overflow-hidden px-4 sm:px-8 lg:px-10 py-5 sm:py-8 lg:py-9">
           {/* Top Optical Conduit Edge */}
           <div aria-hidden="true" className="endfield-optical-edge absolute top-0 left-0 right-0" />
+          <span aria-hidden="true" className="mecha-ghost-index pointer-events-none select-none absolute -right-4 -bottom-8 text-[140px] sm:text-[210px] z-0">01</span>
 
           {/* Pure-SVG Hangar Blueprint Framing Underlay */}
           <svg
@@ -219,7 +220,7 @@ export const WelcomePage: React.FC = () => {
       {/* Sticky bottom CTA (mobile only, after the hero) */}
       <div
         inert={!showStickyCta}
-        className={`sm:hidden fixed inset-x-0 bottom-0 z-30 px-4 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] bg-[#F5F8FC] dark:bg-[#05080F] border-t border-[var(--border-strong)]/60 transition-transform duration-200 ${
+        className={`sm:hidden fixed inset-x-0 bottom-0 z-30 px-4 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] bg-[var(--vossan-l0-void)] border-t border-[var(--border-strong)]/60 transition-transform duration-200 ${
           showStickyCta ? 'translate-y-0' : 'translate-y-full'
         }`}
         data-testid="welcome-sticky-cta"

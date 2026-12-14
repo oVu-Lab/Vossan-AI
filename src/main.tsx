@@ -5,6 +5,7 @@ import { trackMarketingEvent } from './presentation/marketing/analytics.ts';
 import './index.css';
 import './obsidian-mecha.css';
 import './aaa-mecha-redesign.css';
+import './aaa-mecha-flagship-v2.css';
 
 installVitePreloadErrorRecovery();
 window.addEventListener('appinstalled', () => trackMarketingEvent('pwa_installed'));

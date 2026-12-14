@@ -50,7 +50,7 @@ export const LegalAcceptanceGate: React.FC = () => {
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="relative w-full max-w-xl max-h-[92vh] overflow-y-auto overscroll-contain hud-surface chamfer-md p-6 shadow-[var(--shadow-elevated)] space-y-5"
+        className="relative w-full max-w-xl max-h-[92vh] overflow-y-auto overscroll-contain bg-[var(--vossan-l2-chassis)] border border-[var(--border-strong)] chamfer-md p-6 shadow-[var(--shadow-elevated)] space-y-5"
       >
         <CornerBrackets />
         <span

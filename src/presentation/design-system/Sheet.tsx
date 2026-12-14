@@ -72,12 +72,11 @@ export const Sheet: React.FC<SheetProps> = ({ open, onClose, title, side = 'righ
                 ? `top-0 right-0 h-full border-l ${maxWidthClass ?? 'w-[min(86vw,360px)]'} pt-safe pb-safe`
                 : 'left-0 right-0 bottom-0 border-t max-h-[85dvh] pb-safe-bottom'
             }`}
-            style={{ position: 'absolute', backgroundColor: 'var(--surface-panel)', borderRadius: 0 }}
+            style={{ position: 'absolute', backgroundColor: 'var(--vossan-l2-chassis)', borderRadius: 0 }}
           >
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute top-0 left-0 right-0 h-[2px]"
-              style={{ background: 'linear-gradient(90deg, var(--accent-primary) 0%, transparent 78%)' }}
+              className="mecha-dialog-blade pointer-events-none absolute top-0 left-0 right-0 h-[2px]"
             />
             <div
               onPointerDown={(e) => {
