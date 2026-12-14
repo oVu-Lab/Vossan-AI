@@ -166,9 +166,9 @@ const MicroInstrument: React.FC<{ icon: FeatureIconKey; accent: string }> = ({ i
   if (icon === 'focus') {
     return (
       <div aria-hidden="true" className="flex items-center gap-2 font-mono text-[10px] text-[var(--endfield-accent)]">
-        <span className="h-2 w-2 bg-[#0EE89A] shadow-[0_0_6px_#0EE89A]" />
+        <span className="h-2 w-2 bg-[var(--signal-emerald)]" />
         <span className="h-[3px] flex-1 bg-[var(--surface-subtle)] overflow-hidden">
-          <span className="block h-full w-3/4 bg-gradient-to-r from-[#2CF6FF] to-[#0EE89A]" />
+          <span className="block h-full w-3/4 bg-gradient-to-r from-[var(--endfield-accent)] to-[var(--signal-emerald)]" />
         </span>
         <span>25:00</span>
       </div>
@@ -722,7 +722,7 @@ export const PricingTeaserSection: React.FC = () => (
                   {p.tag}
                 </span>
                 {isFlagship && (
-                  <span className="px-2 py-0.5 font-mono text-[9.5px] font-bold uppercase tracking-[0.12em] bg-[var(--endfield-accent)]/15 text-[var(--accent-strong)] dark:text-[var(--endfield-accent)] border border-[#2CF6FF]/35">
+                  <span className="px-2 py-0.5 font-mono text-[9.5px] font-bold uppercase tracking-[0.12em] bg-[var(--endfield-accent)]/15 text-[var(--accent-strong)] dark:text-[var(--endfield-accent)] border border-[var(--endfield-accent)]/35">
                     DEFAULT
                   </span>
                 )}
