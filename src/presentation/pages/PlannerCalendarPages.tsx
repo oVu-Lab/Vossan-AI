@@ -858,10 +858,10 @@ export const DailyPlannerPage: React.FC = () => {
         style={{ '--habit-accent': task.completed ? 'var(--signal-emerald)' : PRIORITY_STRIPE[task.priority] } as React.CSSProperties}
         className={`group relative vossan-habit-bay px-3.5 py-2.5 flex items-center gap-3 ${menuOpen ? 'z-30' : ''}`}
       >
-        {/* Orthographic Spine Node Pip + Hairline Tick (adjusted -2px for 2px left rail border) */}
+        {/* Orthographic Spine Node Pip + Hairline Tick (centered at 5.5px on spine; flush to row edge) */}
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute -left-[19px] top-1/2 -translate-y-1/2 h-[5px] w-[5px]"
+          className="pointer-events-none absolute -left-[17px] top-1/2 -translate-y-1/2 h-[5px] w-[5px]"
           style={
             task.completed
               ? { backgroundColor: 'var(--signal-emerald)' }
@@ -870,7 +870,7 @@ export const DailyPlannerPage: React.FC = () => {
         />
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute -left-[14px] top-1/2 -translate-y-1/2 w-[12px] h-px bg-[var(--border-subtle)]"
+          className="pointer-events-none absolute -left-[12px] top-1/2 -translate-y-1/2 w-[12px] h-px bg-[var(--border-subtle)]"
         />
         {/* 1. Completion Toggle */}
         <button
@@ -1416,11 +1416,11 @@ export const DailyPlannerPage: React.FC = () => {
                         >
                           <span
                             aria-hidden="true"
-                            className="pointer-events-none absolute -left-[19px] top-1/2 -translate-y-1/2 h-[5px] w-[5px] border border-[var(--border-strong)] bg-[var(--surface-canvas)]"
+                            className="pointer-events-none absolute -left-[17px] top-1/2 -translate-y-1/2 h-[5px] w-[5px] border border-[var(--border-strong)] bg-[var(--surface-canvas)]"
                           />
                           <span
                             aria-hidden="true"
-                            className="pointer-events-none absolute -left-[14px] top-1/2 -translate-y-1/2 w-[12px] h-px bg-[var(--border-subtle)]"
+                            className="pointer-events-none absolute -left-[12px] top-1/2 -translate-y-1/2 w-[12px] h-px bg-[var(--border-subtle)]"
                           />
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center gap-2 min-w-0">
