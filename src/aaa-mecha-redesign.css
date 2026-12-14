@@ -21,19 +21,24 @@
     transparent 9px
   );
 
-  /* sRGB Baseline Surface Luminance Ladder (Endfield White-Coated Mecha Armor) */
-  --vossan-l0-void: #EAEFF5;
-  --vossan-l1-well: #DCE3EE;
+  /* Industrial Endfield White-Coated Armor Luminance Ladder (L1 < L0 < L2) */
+  --vossan-l0-void: #E6EAEF;
+  --vossan-l1-well: #D6DCE4;
   --vossan-l2-chassis: #FFFFFF;
-  --vossan-l3-focal: #1456C6;
-  --vossan-l3-focal-hi: #0E6CE0;
-  --surface-canvas: #F8FAFD;
+  --vossan-l3-focal: #0A0B0E;
+  --vossan-l3-focal-hi: #1456C6;
+  --surface-canvas: #F8FAFC;
+  --surface-panel: #FFFFFF;
+  --surface-elevated: #F1F4F8;
+  --surface-subtle: #E6EAEF;
+  --border-subtle: rgba(10, 11, 14, 0.13);
+  --border-strong: rgba(10, 11, 14, 0.28);
 
   /* Whisper-Subtle Diagonal Micro-Hatch (exclusively for recessed command & active accents) */
   --vossan-mecha-hatch: repeating-linear-gradient(
     -45deg,
-    rgba(10, 16, 29, 0.045) 0px,
-    rgba(10, 16, 29, 0.045) 1px,
+    rgba(10, 11, 14, 0.04) 0px,
+    rgba(10, 11, 14, 0.04) 1px,
     transparent 1px,
     transparent 7px
   );
@@ -45,154 +50,129 @@
   --vossan-core-cyan: #1456C6;
   --vossan-core-cyan-bright: #0284C7;
   --vossan-core-signal: #EA580C;
-  --vossan-core-bevel-hi: #0A101D;
+  --vossan-core-bevel-hi: #0A0B0E;
 
-  /* Bold Pitch-Black Inverted Graphic Plates in Light Mode */
-  --mecha-plate-invert-bg: #0A101D;
+  /* Bold Solid Jet-Black Inverted Graphic Plates in Light Mode */
+  --mecha-plate-invert-bg: #0A0B0E;
   --mecha-plate-invert-ink: #FFFFFF;
-  --endfield-hairline: rgba(15, 23, 42, 0.12);
-  --endfield-hairline-strong: rgba(15, 23, 42, 0.24);
-  --endfield-surface: rgba(250, 251, 253, 0.92);
+  --endfield-hairline: rgba(10, 11, 14, 0.13);
+  --endfield-hairline-strong: rgba(10, 11, 14, 0.26);
+  --endfield-surface: rgba(255, 255, 255, 0.94);
   --endfield-surface-elevated: #FFFFFF;
-  --endfield-stage-glow: rgba(20, 86, 198, 0.085);
+  --endfield-stage-glow: rgba(20, 86, 198, 0.06);
 
-  /* Machined Aerospace Ceramic Hardware Surface Tokens */
+  /* Machined Industrial White-Armor Surface Tokens */
   --vossan-bay-bg:
     var(--vossan-micro-grain),
-    linear-gradient(128deg, rgba(255, 255, 255, 0.94) 0%, rgba(255, 255, 255, 0) 36%),
-    linear-gradient(160deg, var(--vossan-l2-chassis) 0%, #F2F5FA 56%, #E8EDF6 100%);
+    linear-gradient(160deg, var(--vossan-l2-chassis) 0%, #F4F6F9 100%);
   --vossan-bay-shadow:
-    0 18px 38px -20px rgba(10, 18, 36, 0.22),
-    0 2px 8px -2px rgba(10, 18, 36, 0.08),
-    inset 0 1.5px 0 #FFFFFF,
-    inset 1px 0 0 rgba(255, 255, 255, 0.92),
-    inset 0 -1px 0 rgba(15, 23, 42, 0.11);
-  --vossan-bay-border: rgba(15, 23, 42, 0.18);
-  --vossan-well-bg: linear-gradient(180deg, var(--vossan-l1-well) 0%, #ECEFF6 100%);
-  --vossan-well-border: rgba(15, 23, 42, 0.16);
+    0 12px 28px -18px rgba(10, 11, 14, 0.18),
+    inset 0 1px 0 #FFFFFF,
+    inset 0 -1px 0 rgba(10, 11, 14, 0.10);
+  --vossan-bay-border: rgba(10, 11, 14, 0.18);
+  --vossan-well-bg: linear-gradient(180deg, var(--vossan-l1-well) 0%, #E1E6ED 100%);
+  --vossan-well-border: rgba(10, 11, 14, 0.16);
   --vossan-well-shadow:
-    inset 0 2px 7px rgba(15, 23, 42, 0.11),
-    inset 0 1px 0 rgba(15, 23, 42, 0.07),
+    inset 0 1px 4px rgba(10, 11, 14, 0.10),
     0 1px 0 rgba(255, 255, 255, 0.92);
   --vossan-switch-bg:
     var(--vossan-micro-grain),
-    linear-gradient(180deg, #FFFFFF 0%, #EDF1F8 100%);
+    linear-gradient(180deg, #FFFFFF 0%, #ECEFF4 100%);
   --vossan-switch-active-bg:
-    radial-gradient(220px circle at 18% 0%, rgba(20, 86, 198, 0.12) 0%, transparent 70%),
-    linear-gradient(160deg, #FFFFFF 0%, #E4EEFC 100%);
+    linear-gradient(160deg, #FFFFFF 0%, #E6EAEF 100%);
 }
 
 .dark {
-  --vossan-micro-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='0.042'/%3E%3C/svg%3E");
+  --vossan-micro-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='0.036'/%3E%3C/svg%3E");
   --vossan-carbon-hatch: repeating-linear-gradient(
     -45deg,
-    rgba(255, 255, 255, 0.018) 0px,
-    rgba(255, 255, 255, 0.018) 1px,
+    rgba(255, 255, 255, 0.016) 0px,
+    rgba(255, 255, 255, 0.016) 1px,
     transparent 1px,
     transparent 9px
   );
 
-  /* Jet-Obsidian / Carbon-Titanium Luminance Ladder (L1 Recessed < L0 Void < L2 Armor Plate) */
-  --vossan-l0-void: #0B0F17;
-  --vossan-l1-well: #04060A;
-  --vossan-l2-chassis: #161D2B;
+  /* True Neutral Matte Pitch-Carbon Ladder (L1 #030305 < L0 #08080A < L2 #131418, Hover #1A1C22) */
+  --vossan-l0-void: #08080A;
+  --vossan-l1-well: #030305;
+  --vossan-l2-chassis: #131418;
+  --vossan-l2-hover: #1A1C22;
   --vossan-l3-focal: #00F0FF;
   --vossan-l3-focal-hi: #7DF9FF;
-  --surface-canvas: var(--vossan-l0-void);
+  --surface-canvas: #08080A;
+  --surface-panel: #101115;
+  --surface-elevated: #131418;
+  --surface-subtle: #18191F;
+  --surface-scrim: #0D0E12;
+  --border-subtle: rgba(255, 255, 255, 0.11);
+  --border-strong: rgba(255, 255, 255, 0.22);
 
   --vossan-mecha-hatch: repeating-linear-gradient(
     -45deg,
-    rgba(226, 248, 255, 0.048) 0px,
-    rgba(226, 248, 255, 0.048) 1px,
+    rgba(255, 255, 255, 0.038) 0px,
+    rgba(255, 255, 255, 0.038) 1px,
     transparent 1px,
     transparent 7px
   );
 
-  /* Tri-Signal Anime-Mecha Energy Palette (Cryo-Cyan · Ignition Orange · Volt-Lime) */
+  /* Crisp Neutral Carbon Tri-Signal Palette (Zero Muddy Navy/Neon Fog) */
   --endfield-accent: #00F0FF;
-  --endfield-signal: #FF5A1F;
-  --mecha-acid-lime: #C8FF00;
+  --endfield-signal: #FF4D00;
+  --mecha-acid-lime: #D8FF00;
   --vossan-core-cyan: #00F0FF;
   --vossan-core-cyan-bright: #D6FAFF;
-  --vossan-core-signal: #FF5A1F;
-  --vossan-core-bevel-hi: #E2F8FF;
+  --vossan-core-signal: #FF4D00;
+  --vossan-core-bevel-hi: #F4F7FA;
 
-  --mecha-plate-invert-bg: #E8F5FF;
-  --mecha-plate-invert-ink: #060910;
-  --endfield-hairline: rgba(186, 210, 236, 0.12);
-  --endfield-hairline-strong: rgba(186, 210, 236, 0.25);
-  --endfield-surface: rgba(14, 17, 25, 0.88);
-  --endfield-surface-elevated: rgba(19, 23, 34, 0.96);
-  --endfield-stage-glow: rgba(0, 240, 255, 0.14);
+  /* Stark Cold-White Inverted Plates on Pitch-Carbon */
+  --mecha-plate-invert-bg: #F4F7FA;
+  --mecha-plate-invert-ink: #08080A;
+  --endfield-hairline: rgba(255, 255, 255, 0.11);
+  --endfield-hairline-strong: rgba(255, 255, 255, 0.22);
+  --endfield-surface: rgba(16, 17, 21, 0.92);
+  --endfield-surface-elevated: rgba(19, 20, 24, 0.98);
+  --endfield-stage-glow: rgba(0, 240, 255, 0.08);
 
-  /* Dual-Rim Carbon-Titanium Armor Surfaces */
+  /* Matte Pitch-Carbon Armor Surfaces (Zero Blue/Navy Tint) */
   --vossan-bay-bg:
     var(--vossan-micro-grain),
-    var(--vossan-carbon-hatch),
-    linear-gradient(126deg, rgba(226, 248, 255, 0.065) 0%, transparent 32%, rgba(0, 240, 255, 0.03) 100%),
-    linear-gradient(164deg, var(--vossan-l2-chassis) 0%, #0D1018 58%, #090B11 100%);
+    linear-gradient(164deg, #131418 0%, #0D0E11 100%);
   --vossan-bay-shadow:
-    0 24px 54px -20px rgba(0, 0, 0, 0.96),
-    0 4px 14px -4px rgba(0, 0, 0, 0.78),
-    inset 0 1px 0 rgba(226, 248, 255, 0.15),
-    inset 1px 0 0 rgba(214, 240, 255, 0.08),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.75);
-  --vossan-bay-border: rgba(186, 214, 242, 0.20);
-  --vossan-well-bg: linear-gradient(180deg, var(--vossan-l1-well) 0%, #05080D 100%);
-  --vossan-well-border: rgba(186, 214, 242, 0.14);
+    0 20px 44px -20px rgba(0, 0, 0, 0.94),
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.80);
+  --vossan-bay-border: rgba(255, 255, 255, 0.13);
+  --vossan-well-bg: linear-gradient(180deg, #030305 0%, #070709 100%);
+  --vossan-well-border: rgba(255, 255, 255, 0.10);
   --vossan-well-shadow:
-    inset 0 2px 6px rgba(0, 0, 0, 0.90),
-    inset 0 -1px 0 rgba(186, 222, 248, 0.14);
+    inset 0 2px 6px rgba(0, 0, 0, 0.92),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.08);
   --vossan-switch-bg:
     var(--vossan-micro-grain),
-    linear-gradient(130deg, rgba(226, 248, 255, 0.05) 0%, transparent 38%),
-    linear-gradient(180deg, #171B26 0%, #0E1119 100%);
+    linear-gradient(180deg, #15161B 0%, #0E0F13 100%);
   --vossan-switch-active-bg:
-    radial-gradient(240px circle at 18% 0%, rgba(0, 240, 255, 0.22) 0%, transparent 66%),
-    linear-gradient(170deg, #162332 0%, #0D131D 100%);
+    linear-gradient(170deg, #1C1E25 0%, #121318 100%);
 
   --mecha-border-grad: linear-gradient(
     140deg,
-    rgba(218, 242, 255, 0.24) 0%,
-    rgba(0, 240, 255, 0.22) 36%,
-    rgba(110, 124, 148, 0.10) 70%,
-    rgba(255, 90, 31, 0.24) 100%
+    rgba(255, 255, 255, 0.20) 0%,
+    rgba(255, 255, 255, 0.10) 46%,
+    rgba(255, 255, 255, 0.07) 74%,
+    color-mix(in srgb, var(--endfield-signal) 34%, transparent) 100%
   );
   --mecha-border-hero: linear-gradient(
     136deg,
-    rgba(226, 248, 255, 0.44) 0%,
-    rgba(0, 240, 255, 0.40) 34%,
-    rgba(110, 124, 148, 0.12) 68%,
-    rgba(255, 90, 31, 0.40) 100%
+    rgba(255, 255, 255, 0.34) 0%,
+    color-mix(in srgb, var(--endfield-accent) 36%, transparent) 38%,
+    rgba(255, 255, 255, 0.10) 70%,
+    color-mix(in srgb, var(--endfield-signal) 36%, transparent) 100%
   );
   --mecha-plate-bg: linear-gradient(
     160deg,
-    #141822 0%,
-    #0D1018 58%,
-    #080A10 100%
+    #131418 0%,
+    #0C0D10 58%,
+    #08080A 100%
   );
-}
-
-/* Perceptually Uniform OKLCH Surface & Tri-Signal Calibration (actively wired via tokens above) */
-@supports (color: oklch(0.5 0.1 200)) {
-  :root {
-    --vossan-l3-focal: oklch(0.475 0.185 258);
-    --vossan-l3-focal-hi: oklch(0.545 0.178 252);
-    --vossan-bay-border: oklch(0.20 0.024 255 / 0.19);
-    --vossan-well-border: oklch(0.20 0.024 255 / 0.18);
-    --endfield-accent: oklch(0.475 0.185 258);
-    --endfield-signal: oklch(0.61 0.205 38);
-  }
-
-  .dark {
-    --vossan-l3-focal: oklch(0.875 0.155 198);
-    --vossan-l3-focal-hi: oklch(0.925 0.115 196);
-    --vossan-bay-border: oklch(0.84 0.030 238 / 0.22);
-    --vossan-well-border: oklch(0.76 0.028 240 / 0.18);
-    --endfield-accent: oklch(0.875 0.155 198);
-    --endfield-signal: oklch(0.68 0.215 38);
-    --mecha-acid-lime: oklch(0.92 0.22 122);
-  }
 }
 
 /* -------------------------------------------------------------------------- */
@@ -227,20 +207,18 @@
 
 .dark .hud-plate-fill,
 .dark .vossan-cockpit-stage {
-  background-color: rgba(7, 10, 17, 0.80);
+  background-color: #08080A;
   background-image:
-    radial-gradient(940px ellipse at 16% 12%, rgba(0, 240, 255, 0.105) 0%, rgba(0, 160, 220, 0.035) 40%, transparent 66%),
-    radial-gradient(760px ellipse at 88% 84%, rgba(255, 90, 31, 0.085) 0%, transparent 56%),
-    linear-gradient(158deg, rgba(20, 27, 42, 0.62) 0%, rgba(7, 10, 17, 0.78) 54%, rgba(5, 6, 10, 0.84) 100%);
+    var(--vossan-micro-grain),
+    linear-gradient(180deg, rgba(19, 20, 24, 0.86) 0%, rgba(8, 8, 10, 0.96) 100%);
 }
 
 :root:not(.dark) .hud-plate-fill,
 :root:not(.dark) .vossan-cockpit-stage {
-  background-color: rgba(246, 249, 253, 0.84);
+  background-color: #F8FAFC;
   background-image:
-    radial-gradient(920px ellipse at 18% 12%, rgba(20, 86, 198, 0.075) 0%, transparent 60%),
-    radial-gradient(720px ellipse at 86% 84%, rgba(234, 88, 12, 0.055) 0%, transparent 56%),
-    linear-gradient(160deg, rgba(248, 250, 254, 0.86) 0%, rgba(242, 246, 252, 0.80) 100%);
+    var(--vossan-micro-grain),
+    linear-gradient(180deg, #FFFFFF 0%, #F1F4F8 100%);
 }
 
 .vossan-mecha-visor-underlay {
@@ -957,34 +935,30 @@
 /* -------------------------------------------------------------------------- */
 .vossan-visor-stage {
   position: relative;
-  background-color: var(--vossan-l1-well);
+  background-color: #0D0E12;
   background-image:
     var(--vossan-micro-grain),
     var(--vossan-carbon-hatch),
-    radial-gradient(880px ellipse at 18% 22%, rgba(0, 240, 255, 0.13) 0%, rgba(0, 140, 220, 0.04) 42%, transparent 66%),
-    radial-gradient(720px ellipse at 84% 48%, rgba(255, 90, 31, 0.10) 0%, transparent 56%),
-    linear-gradient(164deg, #141824 0%, #0B0D14 58%, #07080D 100%);
-  border: 1px solid rgba(186, 218, 246, 0.22);
+    linear-gradient(164deg, #131418 0%, #0B0B0E 60%, #08080A 100%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   clip-path: polygon(22px 0, calc(100% - 22px) 0, 100% 22px, 100% calc(100% - 22px), calc(100% - 22px) 100%, 22px 100%, 0 calc(100% - 22px), 0 22px);
   box-shadow:
-    0 32px 80px -28px rgba(0, 0, 0, 0.96),
-    inset 0 1px 0 rgba(226, 248, 255, 0.20),
-    inset 0 -1px 0 rgba(0, 240, 255, 0.16);
+    0 28px 64px -28px rgba(0, 0, 0, 0.96),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    inset 0 -1px 0 color-mix(in srgb, var(--endfield-accent) 22%, transparent);
 }
 
 :root:not(.dark) .vossan-visor-stage {
-  background-color: var(--vossan-l2-chassis);
+  background-color: #FFFFFF;
   background-image:
     var(--vossan-micro-grain),
     var(--vossan-carbon-hatch),
-    radial-gradient(820px ellipse at 20% 24%, rgba(20, 86, 198, 0.09) 0%, transparent 64%),
-    radial-gradient(640px ellipse at 82% 46%, rgba(234, 88, 12, 0.07) 0%, transparent 58%),
-    linear-gradient(164deg, #FFFFFF 0%, #F3F6FB 58%, #E9EEF6 100%);
-  border: 1px solid rgba(15, 23, 42, 0.16);
+    linear-gradient(164deg, #FFFFFF 0%, #F6F8FB 62%, #ECEFF4 100%);
+  border: 1px solid rgba(10, 11, 14, 0.18);
   box-shadow:
-    0 26px 60px -28px rgba(10, 18, 36, 0.20),
+    0 22px 52px -28px rgba(10, 11, 14, 0.18),
     inset 0 1px 0 #FFFFFF,
-    inset 0 -1px 0 rgba(20, 86, 198, 0.14);
+    inset 0 -1px 0 rgba(10, 11, 14, 0.12);
 }
 
 .dark .mecha-frame-hero {
@@ -1480,14 +1454,14 @@
 
 /* Tactile Mechanical Rating Nodes */
 .dark .mecha-rating-node[aria-checked='true'] {
-  border-color: rgba(186, 247, 255, 0.88);
-  background: linear-gradient(135deg, var(--endfield-accent) 0%, #00B8D4 100%);
-  color: #05080F;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  border-color: color-mix(in srgb, var(--endfield-accent) 88%, #FFFFFF);
+  background: linear-gradient(135deg, var(--endfield-accent) 0%, var(--endfield-accent-strong) 100%);
+  color: var(--accent-ink);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
 }
 
 .dark .mecha-rating-node[aria-checked='true'] span {
-  color: #05080F;
+  color: var(--accent-ink);
 }
 
 /* -------------------------------------------------------------------------- */
@@ -2082,7 +2056,7 @@ p {
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.1em;
-  color: #05080F;
+  color: var(--accent-ink);
   background: linear-gradient(120deg, var(--mecha-acid-lime) 0%, var(--endfield-accent) 100%);
   clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%);
   box-shadow: 0 6px 18px rgba(0, 240, 255, 0.35);
@@ -2955,7 +2929,7 @@ html[data-hud-intensity="minimal"] .vossan-optical-field {
       CRITICAL: Outer container keeps overflow: visible & clip-path: none so absolute
       dropdown menus and -left-[17px] timeline spine pips are NEVER clipped. */
 .vossan-habit-bay {
-  --_hb-border: rgba(186, 222, 248, 0.20);
+  --_hb-border: rgba(255, 255, 255, 0.12);
   position: relative;
   isolation: isolate;
   overflow: visible;
@@ -2973,33 +2947,32 @@ html[data-hud-intensity="minimal"] .vossan-optical-field {
   background-color: var(--vossan-l2-chassis);
   background-origin: border-box;
   background-image:
-    linear-gradient(225deg, var(--_hb-border) 0px, var(--_hb-border) 8.3px, transparent 8.6px),
-    linear-gradient(180deg, rgba(226, 248, 255, 0.04) 0%, transparent 40%);
+    linear-gradient(225deg, var(--_hb-border) 0px, var(--_hb-border) 8.3px, transparent 8.6px);
   border: 1px solid var(--_hb-border);
   border-left: 3px solid var(--habit-accent, var(--endfield-accent));
-  box-shadow: inset 0 1px 0 rgba(226, 248, 255, 0.15);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
   clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
-  transition: background-color 140ms ease;
+  transition: background-color 140ms ease, box-shadow 140ms ease, border-color 140ms ease;
 }
 
 .vossan-habit-bay[data-completed='true'] {
-  --_hb-border: rgba(16, 232, 154, 0.34);
+  --_hb-border: rgba(34, 197, 94, 0.34);
 }
 
 .vossan-habit-bay[data-completed='true']::before {
   border-left-color: var(--signal-emerald);
-  background-color: #122021;
+  background-color: #101915;
 }
 
 :root:not(.dark) .vossan-habit-bay {
-  --_hb-border: rgba(10, 16, 29, 0.18);
+  --_hb-border: rgba(10, 11, 14, 0.16);
 }
 
 :root:not(.dark) .vossan-habit-bay::before {
   background-color: var(--vossan-l2-chassis);
   background-image:
     linear-gradient(225deg, var(--_hb-border) 0px, var(--_hb-border) 8.3px, transparent 8.6px);
-  box-shadow: inset 0 1px 0 #FFFFFF, inset 0 -1px 0 rgba(10, 16, 29, 0.08);
+  box-shadow: inset 0 1px 0 #FFFFFF, inset 0 -1px 0 rgba(10, 11, 14, 0.06);
 }
 
 :root:not(.dark) .vossan-habit-bay[data-completed='true'] {
@@ -3008,36 +2981,48 @@ html[data-hud-intensity="minimal"] .vossan-optical-field {
 
 :root:not(.dark) .vossan-habit-bay[data-completed='true']::before {
   border-left-color: #059669;
-  background-color: #F4FBF8;
+  background-color: #F2FAF6;
 }
 
 @media (hover: hover) {
   .vossan-habit-bay:hover {
-    --_hb-border: rgba(0, 240, 255, 0.44);
+    --_hb-border: color-mix(in srgb, var(--endfield-accent) 56%, rgba(255, 255, 255, 0.18));
   }
   .vossan-habit-bay:hover::before {
-    background-color: #182030;
+    background-color: #1A1C22;
     border-left-color: var(--habit-accent, var(--endfield-accent));
+    box-shadow:
+      inset 5px 0 0 var(--habit-accent, var(--endfield-accent)),
+      inset 0 1px 0 rgba(255, 255, 255, 0.12);
   }
   .vossan-habit-bay[data-completed='true']:hover {
-    --_hb-border: rgba(16, 232, 154, 0.56);
+    --_hb-border: rgba(34, 197, 94, 0.56);
   }
   .vossan-habit-bay[data-completed='true']:hover::before {
-    background-color: #17292A;
+    background-color: #13211B;
     border-left-color: var(--signal-emerald);
+    box-shadow:
+      inset 5px 0 0 var(--signal-emerald),
+      inset 0 1px 0 rgba(255, 255, 255, 0.10);
   }
   :root:not(.dark) .vossan-habit-bay:hover {
-    --_hb-border: rgba(20, 86, 198, 0.48);
+    --_hb-border: color-mix(in srgb, var(--endfield-accent) 62%, #0A0B0E);
   }
   :root:not(.dark) .vossan-habit-bay:hover::before {
-    background-color: #F7FAFF;
+    background-color: #F7F9FC;
+    box-shadow:
+      inset 5px 0 0 var(--habit-accent, var(--endfield-accent)),
+      inset 0 1px 0 #FFFFFF;
   }
   :root:not(.dark) .vossan-habit-bay[data-completed='true']:hover {
-    --_hb-border: rgba(5, 150, 105, 0.54);
+    --_hb-border: rgba(5, 150, 105, 0.56);
   }
   :root:not(.dark) .vossan-habit-bay[data-completed='true']:hover::before {
-    background-color: #E9F8F1;
+    background-color: #E7F7EE;
     border-left-color: #059669;
+    box-shadow:
+      inset 5px 0 0 #059669,
+      inset 0 1px 0 #FFFFFF;
   }
 }
 
@@ -3481,138 +3466,71 @@ html[data-hud-intensity='minimal'] .vossan-wave-echo {
 }
 
 /* ==========================================================================
-   Vossan AI — Flagship Mecha-OS V2 Theme & Kinetic Choreography Layer
-   Consolidated at the end of aaa-mecha-redesign.css to keep base L0/L1/L2 + contrast
-   invariants intact while enabling bold Dark/Light personalities, true
-   4-palette [data-accent] chassis reskinning, and zero-particle choreography.
+   Vossan AI — Flagship Mecha-OS V2.5 Consolidated Chassis, Shell & Kinetics
+   Single consolidated block: 4 distinct [data-accent] chassis palettes,
+   neutral matte carbon / white-armor shell overhaul (Top Visor + Bottom Dock),
+   zero-hodgepodge demo terminal, and bug-free mechanical choreography.
    ========================================================================== */
 
-:root {
-  --vossan-l0-void: #E8EEF5;
-  --vossan-l1-well: #D7E0EC;
-  --vossan-l2-chassis: #FFFFFF;
-  --mecha-plate-invert-bg: #080D18;
-  --mecha-plate-invert-ink: #FFFFFF;
-}
+/* 1. Four Truly Distinct Full-Chassis Palettes (Dark & Light, WCAG AA >= 4.5:1) */
 
-.dark {
-  --vossan-l0-void: #0A0E17;
-  --vossan-l1-well: #04060A;
-  --vossan-l2-chassis: #151C2B;
-  --mecha-plate-invert-bg: #EDF7FF;
-  --mecha-plate-invert-ink: #050810;
-}
-
-@media (hover: hover) {
-  .vossan-focal-cta:hover:not(:disabled) {
-    --_cta-border: var(--vossan-l3-focal);
-    background-image:
-      linear-gradient(225deg, var(--_cta-border) 0px, var(--_cta-border) 8.3px, transparent 8.6px),
-      linear-gradient(45deg, var(--_cta-border) 0px, var(--_cta-border) 6.9px, transparent 7.2px),
-      linear-gradient(135deg, var(--vossan-l3-focal) 0%, var(--vossan-l3-focal-hi) 100%);
-    border-color: var(--vossan-l3-focal);
-  }
-}
-
-.dark .vossan-focal-cta {
-  --_cta-border: rgba(235, 253, 255, 0.85);
-  color: var(--accent-ink, #04070E);
-  background-color: var(--vossan-l3-focal);
-  background-origin: border-box;
-  background-image:
-    linear-gradient(225deg, var(--_cta-border) 0px, var(--_cta-border) 8.3px, transparent 8.6px),
-    linear-gradient(45deg, var(--_cta-border) 0px, var(--_cta-border) 6.9px, transparent 7.2px),
-    linear-gradient(135deg, var(--vossan-l3-focal) 0%, var(--vossan-l3-focal-hi) 100%);
-  border: 1px solid var(--_cta-border);
-  box-shadow:
-    inset 4px 0 0 var(--endfield-signal),
-    inset 0 1px 0 rgba(255, 255, 255, 0.72),
-    inset 0 -2px 0 rgba(4, 16, 30, 0.28);
-}
-
-@media (hover: hover) {
-  .dark .vossan-focal-cta:hover:not(:disabled) {
-    --_cta-border: #FFFFFF;
-    background-image:
-      linear-gradient(225deg, var(--_cta-border) 0px, var(--_cta-border) 8.3px, transparent 8.6px),
-      linear-gradient(45deg, var(--_cta-border) 0px, var(--_cta-border) 6.9px, transparent 7.2px),
-      linear-gradient(135deg, var(--vossan-l3-focal-hi) 0%, var(--vossan-l3-focal) 100%);
-    border-color: #FFFFFF;
-  }
-}
-
-:root:not(.dark) .vossan-chrono-switch[data-active='true'] {
-  border-top-color: var(--endfield-accent);
-  border-bottom-color: var(--endfield-accent);
-  background: color-mix(in srgb, var(--endfield-accent) 10%, transparent);
-}
-
-:root:not(.dark) .vossan-chrono-zone[data-active='true'] {
-  border-top-color: var(--endfield-accent);
-  background: color-mix(in srgb, var(--endfield-accent) 8%, transparent);
-}
-
-/* ========================================================================== */
-/* FLAGSHIP MECHA-OS v2 — MULTI-CHASSIS PALETTES, GRAPHIC FRAMING & KINETICS  */
-/* ========================================================================== */
-
-/* 1. True Multi-Chassis Signal Palette Reskinning (All 4 [data-accent] Palettes)
-      Placed after @supports (oklch) so every palette drives the entire Game-OS chassis
-      while maintaining WCAG AA (>= 4.5:1) contrast on all text and primary buttons. */
+/* DEFAULT: pine -> Cryo Carbon */
 [data-accent='pine'] {
   --endfield-accent: #1456C6;
-  --vossan-l3-focal: #1456C6;
-  --vossan-l3-focal-hi: #0E6CE0;
+  --vossan-l3-focal: #0A0B0E;
+  --vossan-l3-focal-hi: #1456C6;
   --vossan-core-cyan: #1456C6;
   --vossan-core-cyan-bright: #0284C7;
   --endfield-signal: #EA580C;
   --vossan-core-signal: #EA580C;
   --accent-primary: #1456C6;
   --accent-ink: #FFFFFF;
-  --endfield-stage-glow: rgba(20, 86, 198, 0.09);
+  --endfield-stage-glow: rgba(20, 86, 198, 0.08);
   --vossan-chassis-tint: rgba(20, 86, 198, 0.10);
 }
 .dark[data-accent='pine'] {
-  --endfield-accent: #00E5FF;
-  --vossan-l3-focal: #00E5FF;
+  --endfield-accent: #00F0FF;
+  --vossan-l3-focal: #00F0FF;
   --vossan-l3-focal-hi: #7DF9FF;
-  --vossan-core-cyan: #00E5FF;
+  --vossan-core-cyan: #00F0FF;
   --vossan-core-cyan-bright: #D6FAFF;
-  --endfield-signal: #FF5A1F;
-  --vossan-core-signal: #FF5A1F;
-  --accent-primary: #00E5FF;
-  --accent-ink: #04070D;
-  --endfield-stage-glow: rgba(0, 229, 255, 0.14);
-  --vossan-chassis-tint: rgba(0, 229, 255, 0.14);
+  --endfield-signal: #FF4D00;
+  --vossan-core-signal: #FF4D00;
+  --accent-primary: #00F0FF;
+  --accent-ink: #08080A;
+  --endfield-stage-glow: rgba(0, 240, 255, 0.10);
+  --vossan-chassis-tint: rgba(0, 240, 255, 0.12);
 }
 
+/* cobalt -> Endfield Volt (High-Voltage Acid-Volt #D8FF00 on Neutral Carbon) */
 [data-accent='cobalt'] {
-  --endfield-accent: #254EDB;
-  --vossan-l3-focal: #254EDB;
-  --vossan-l3-focal-hi: #3B66F5;
-  --vossan-core-cyan: #254EDB;
-  --vossan-core-cyan-bright: #4F7BFF;
-  --endfield-signal: #D97706;
-  --vossan-core-signal: #D97706;
-  --accent-primary: #254EDB;
+  --endfield-accent: #3F6212;
+  --vossan-l3-focal: #1A2E05;
+  --vossan-l3-focal-hi: #3F6212;
+  --vossan-core-cyan: #3F6212;
+  --vossan-core-cyan-bright: #4D7C0F;
+  --endfield-signal: #EA580C;
+  --vossan-core-signal: #EA580C;
+  --accent-primary: #3F6212;
   --accent-ink: #FFFFFF;
-  --endfield-stage-glow: rgba(37, 78, 219, 0.095);
-  --vossan-chassis-tint: rgba(37, 78, 219, 0.11);
+  --endfield-stage-glow: rgba(63, 98, 18, 0.09);
+  --vossan-chassis-tint: rgba(63, 98, 18, 0.11);
 }
 .dark[data-accent='cobalt'] {
-  --endfield-accent: #5C95FF;
-  --vossan-l3-focal: #5C95FF;
-  --vossan-l3-focal-hi: #93B8FF;
-  --vossan-core-cyan: #5C95FF;
-  --vossan-core-cyan-bright: #CFE0FF;
-  --endfield-signal: #F59E0B;
-  --vossan-core-signal: #F59E0B;
-  --accent-primary: #5C95FF;
-  --accent-ink: #04070D;
-  --endfield-stage-glow: rgba(92, 149, 255, 0.15);
-  --vossan-chassis-tint: rgba(92, 149, 255, 0.15);
+  --endfield-accent: #D8FF00;
+  --vossan-l3-focal: #D8FF00;
+  --vossan-l3-focal-hi: #ECFF70;
+  --vossan-core-cyan: #D8FF00;
+  --vossan-core-cyan-bright: #F4FFAB;
+  --endfield-signal: #FF4D00;
+  --vossan-core-signal: #FF4D00;
+  --accent-primary: #D8FF00;
+  --accent-ink: #08090B;
+  --endfield-stage-glow: rgba(216, 255, 0, 0.11);
+  --vossan-chassis-tint: rgba(216, 255, 0, 0.12);
 }
 
+/* sage -> Bio-Jade (#14F1B2 distinct from #22C55E task completion + Amber signal) */
 [data-accent='sage'] {
   --endfield-accent: #046C4E;
   --vossan-l3-focal: #046C4E;
@@ -3627,47 +3545,96 @@ html[data-hud-intensity='minimal'] .vossan-wave-echo {
   --vossan-chassis-tint: rgba(4, 108, 78, 0.10);
 }
 .dark[data-accent='sage'] {
-  --endfield-accent: #10E89A;
-  --vossan-l3-focal: #10E89A;
-  --vossan-l3-focal-hi: #6EF5C4;
-  --vossan-core-cyan: #10E89A;
+  --endfield-accent: #14F1B2;
+  --vossan-l3-focal: #14F1B2;
+  --vossan-l3-focal-hi: #76F8D3;
+  --vossan-core-cyan: #14F1B2;
   --vossan-core-cyan-bright: #C6FCE8;
-  --endfield-signal: #FF6B1A;
-  --vossan-core-signal: #FF6B1A;
-  --accent-primary: #10E89A;
-  --accent-ink: #030A07;
-  --endfield-stage-glow: rgba(16, 232, 154, 0.14);
-  --vossan-chassis-tint: rgba(16, 232, 154, 0.14);
+  --endfield-signal: #F59E0B;
+  --vossan-core-signal: #F59E0B;
+  --accent-primary: #14F1B2;
+  --accent-ink: #040D0A;
+  --endfield-stage-glow: rgba(20, 241, 178, 0.11);
+  --vossan-chassis-tint: rgba(20, 241, 178, 0.12);
 }
 
+/* slate -> Zero-G Monolith (High-Fashion Monochrome White/Black + Crimson Strike) */
 [data-accent='slate'] {
-  --endfield-accent: #0F172A;
-  --vossan-l3-focal: #0F172A;
-  --vossan-l3-focal-hi: #1E293B;
-  --vossan-core-cyan: #0F172A;
-  --vossan-core-cyan-bright: #334155;
-  --endfield-signal: #EA580C;
-  --vossan-core-signal: #EA580C;
-  --accent-primary: #0F172A;
+  --endfield-accent: #09090B;
+  --vossan-l3-focal: #09090B;
+  --vossan-l3-focal-hi: #27272A;
+  --vossan-core-cyan: #09090B;
+  --vossan-core-cyan-bright: #3F3F46;
+  --endfield-signal: #DC2626;
+  --vossan-core-signal: #DC2626;
+  --accent-primary: #09090B;
   --accent-ink: #FFFFFF;
-  --endfield-stage-glow: rgba(15, 23, 42, 0.075);
-  --vossan-chassis-tint: rgba(15, 23, 42, 0.08);
+  --endfield-stage-glow: rgba(9, 9, 11, 0.07);
+  --vossan-chassis-tint: rgba(9, 9, 11, 0.08);
 }
 .dark[data-accent='slate'] {
-  --endfield-accent: #E8F0FC;
-  --vossan-l3-focal: #E8F0FC;
-  --vossan-l3-focal-hi: #FFFFFF;
-  --vossan-core-cyan: #E8F0FC;
-  --vossan-core-cyan-bright: #FFFFFF;
-  --endfield-signal: #FF5A1F;
-  --vossan-core-signal: #FF5A1F;
-  --accent-primary: #E8F0FC;
-  --accent-ink: #05080F;
-  --endfield-stage-glow: rgba(232, 240, 252, 0.12);
-  --vossan-chassis-tint: rgba(232, 240, 252, 0.12);
+  --endfield-accent: #FFFFFF;
+  --vossan-l3-focal: #FFFFFF;
+  --vossan-l3-focal-hi: #E4E4E7;
+  --vossan-core-cyan: #FFFFFF;
+  --vossan-core-cyan-bright: #F4F4F5;
+  --endfield-signal: #FF2E4C;
+  --vossan-core-signal: #FF2E4C;
+  --accent-primary: #FFFFFF;
+  --accent-ink: #08080A;
+  --endfield-stage-glow: rgba(255, 255, 255, 0.09);
+  --vossan-chassis-tint: rgba(255, 255, 255, 0.10);
 }
 
-/* Wire primary CTA buttons & cockpit surfaces to active chassis palette (preserving continuous 45deg bevels & :disabled/:focus-visible) */
+/* 2. Focal CTAs & Primary Buttons Wired to Active Chassis Palette (Continuous 45deg Bevels) */
+.dark .vossan-focal-cta {
+  --_cta-border: color-mix(in srgb, var(--vossan-l3-focal-hi) 80%, #FFFFFF);
+  color: var(--accent-ink, #08080A);
+  background-color: var(--vossan-l3-focal);
+  background-origin: border-box;
+  background-image:
+    linear-gradient(225deg, var(--_cta-border) 0px, var(--_cta-border) 8.3px, transparent 8.6px),
+    linear-gradient(45deg, var(--_cta-border) 0px, var(--_cta-border) 6.9px, transparent 7.2px),
+    linear-gradient(135deg, var(--vossan-l3-focal) 0%, var(--vossan-l3-focal-hi) 100%);
+  border: 1px solid var(--_cta-border);
+  box-shadow:
+    inset 4px 0 0 var(--endfield-signal),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+
+:root:not(.dark) .vossan-focal-cta {
+  --_cta-border: #0A0B0E;
+  color: #FFFFFF;
+  background-color: #0A0B0E;
+  background-origin: border-box;
+  background-image:
+    linear-gradient(225deg, var(--_cta-border) 0px, var(--_cta-border) 8.3px, transparent 8.6px),
+    linear-gradient(45deg, var(--_cta-border) 0px, var(--_cta-border) 6.9px, transparent 7.2px),
+    linear-gradient(135deg, #0A0B0E 0%, #1B1D24 100%);
+  border: 1px solid var(--_cta-border);
+  box-shadow: inset 4px 0 0 var(--endfield-signal);
+}
+
+@media (hover: hover) {
+  .dark .vossan-focal-cta:hover:not(:disabled) {
+    --_cta-border: #FFFFFF;
+    background-image:
+      linear-gradient(225deg, var(--_cta-border) 0px, var(--_cta-border) 8.3px, transparent 8.6px),
+      linear-gradient(45deg, var(--_cta-border) 0px, var(--_cta-border) 6.9px, transparent 7.2px),
+      linear-gradient(135deg, var(--vossan-l3-focal-hi) 0%, var(--vossan-l3-focal) 100%);
+    border-color: #FFFFFF;
+  }
+  :root:not(.dark) .vossan-focal-cta:hover:not(:disabled) {
+    --_cta-border: var(--endfield-accent);
+    background-color: var(--endfield-accent);
+    background-image:
+      linear-gradient(225deg, var(--_cta-border) 0px, var(--_cta-border) 8.3px, transparent 8.6px),
+      linear-gradient(45deg, var(--_cta-border) 0px, var(--_cta-border) 6.9px, transparent 7.2px),
+      linear-gradient(135deg, var(--endfield-accent) 0%, var(--vossan-l3-focal) 100%);
+    border-color: var(--endfield-accent);
+  }
+}
+
 .dark .mecha-btn-primary {
   --_btn-b: color-mix(in srgb, var(--vossan-l3-focal-hi) 75%, #FFFFFF);
   background-color: var(--vossan-l3-focal);
@@ -3676,17 +3643,17 @@ html[data-hud-intensity='minimal'] .vossan-wave-echo {
     linear-gradient(225deg, var(--_btn-b) 0px, var(--_btn-b) 9.7px, transparent 10px),
     linear-gradient(45deg, var(--_btn-b) 0px, var(--_btn-b) 9.7px, transparent 10px),
     linear-gradient(135deg, var(--vossan-l3-focal) 0%, var(--vossan-l3-focal-hi) 100%);
-  color: var(--accent-ink, #04070D);
+  color: var(--accent-ink, #08080A);
   border-color: var(--_btn-b);
 }
 :root:not(.dark) .mecha-btn-primary {
-  --_btn-b: #080D18;
-  background-color: #080D18;
+  --_btn-b: #0A0B0E;
+  background-color: #0A0B0E;
   background-origin: border-box;
   background-image:
     linear-gradient(225deg, var(--_btn-b) 0px, var(--_btn-b) 9.7px, transparent 10px),
     linear-gradient(45deg, var(--_btn-b) 0px, var(--_btn-b) 9.7px, transparent 10px),
-    linear-gradient(135deg, #080D18 0%, var(--vossan-l3-focal) 100%);
+    linear-gradient(135deg, #0A0B0E 0%, var(--vossan-l3-focal-hi) 100%);
   color: #FFFFFF;
   border-color: var(--_btn-b);
 }
@@ -3700,54 +3667,205 @@ html[data-hud-intensity='minimal'] .vossan-wave-echo {
     border-color: #FFFFFF;
   }
   :root:not(.dark) .mecha-btn-primary:hover:not(:disabled) {
-    --_btn-b: var(--vossan-l3-focal);
+    --_btn-b: var(--endfield-accent);
     background-image:
       linear-gradient(225deg, var(--_btn-b) 0px, var(--_btn-b) 9.7px, transparent 10px),
       linear-gradient(45deg, var(--_btn-b) 0px, var(--_btn-b) 9.7px, transparent 10px),
-      linear-gradient(135deg, var(--vossan-l3-focal) 0%, var(--vossan-l3-focal-hi) 100%);
-    border-color: var(--vossan-l3-focal);
+      linear-gradient(135deg, var(--endfield-accent) 0%, var(--vossan-l3-focal) 100%);
+    border-color: var(--endfield-accent);
   }
 }
 
-/* 2. Bold Anime-Mecha Graphic Framing & Asymmetric Registration Rulers */
+/* 3. Macro Workspace Shell Overhaul: Integrated Top Visor + Architectural Bottom Dock */
+.mecha-brand-plate {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 100%;
+  padding: 0 18px 0 12px;
+  background-color: var(--mecha-plate-invert-bg);
+  color: var(--mecha-plate-invert-ink);
+  border-left: 3px solid var(--endfield-signal);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+  transition: opacity 120ms ease;
+}
+
+.mecha-visor-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  background-color: transparent;
+  border: 1px solid transparent;
+  color: var(--ink-secondary);
+  clip-path: polygon(0 0, calc(100% - 5px) 0, 100% 5px, 100% 100%, 0 100%);
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+@media (hover: hover) {
+  .mecha-visor-btn:hover:not(:disabled) {
+    background-color: var(--vossan-l2-hover, #1A1C22);
+    border-color: var(--endfield-hairline-strong);
+    color: var(--ink-primary);
+  }
+  :root:not(.dark) .mecha-visor-btn:hover:not(:disabled) {
+    background-color: var(--vossan-l0-void);
+    border-color: var(--endfield-hairline-strong);
+    color: #0A0B0E;
+  }
+}
+
+.mecha-visor-btn:focus-visible {
+  outline: 2px solid var(--endfield-accent);
+  outline-offset: 1px;
+}
+
+/* Razor-Sharp Flat-Matte Architectural Bottom Tactical Dock (Replaces Legacy Blue Keycaps) */
+.hud-console-shell .hud-console-frame {
+  background: var(--endfield-hairline-strong) !important;
+  opacity: 1 !important;
+}
+
+.dark .hud-console-shell .hud-console-fill {
+  background: #0D0E12 !important;
+  box-shadow: 0 -10px 30px -12px rgba(0, 0, 0, 0.92), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+}
+
+:root:not(.dark) .hud-console-shell .hud-console-fill {
+  background: #FFFFFF !important;
+  box-shadow: 0 -8px 24px -12px rgba(10, 11, 14, 0.16), inset 0 1px 0 #FFFFFF !important;
+}
+
+.hud-dock-icon-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--ink-secondary);
+  cursor: pointer;
+  transition: color 130ms ease, background-color 130ms ease;
+}
+
+@media (hover: hover) {
+  .hud-dock-icon-btn:hover:not([data-active='true']) {
+    color: var(--ink-primary);
+    background-color: rgba(255, 255, 255, 0.06);
+  }
+  :root:not(.dark) .hud-dock-icon-btn:hover:not([data-active='true']) {
+    color: #0A0B0E;
+    background-color: rgba(10, 11, 14, 0.06);
+  }
+}
+
+.hud-dock-icon-btn[data-active='true'] {
+  color: var(--accent-ink, #08080A);
+}
+
+:root:not(.dark) .hud-dock-icon-btn[data-active='true'] {
+  color: #FFFFFF;
+}
+
+.hud-dock-icon-btn:focus-visible {
+  outline: 2px solid var(--endfield-accent);
+  outline-offset: 1px;
+}
+
+.hud-dock-active-plate {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-color: var(--vossan-l3-focal);
+  clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 0 100%);
+}
+
+:root:not(.dark) .hud-dock-active-plate {
+  background-color: #0A0B0E;
+  box-shadow: inset 0 2px 0 var(--endfield-accent);
+}
+
+.hud-dock-latch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background-color: var(--vossan-l2-chassis);
+  border: 1px solid var(--endfield-hairline-strong);
+  color: var(--ink-secondary);
+  clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 0 100%);
+  cursor: pointer;
+  transition: background-color 130ms ease, color 130ms ease, border-color 130ms ease;
+}
+
+@media (hover: hover) {
+  .hud-dock-latch:hover {
+    background-color: var(--vossan-l2-hover, #1A1C22);
+    border-color: var(--endfield-accent);
+    color: var(--ink-primary);
+  }
+  :root:not(.dark) .hud-dock-latch:hover {
+    background-color: var(--vossan-l0-void);
+    border-color: #0A0B0E;
+    color: #0A0B0E;
+  }
+}
+
+.hud-dock-latch[data-active='true'] {
+  background-color: var(--vossan-l3-focal);
+  border-color: var(--vossan-l3-focal);
+  color: var(--accent-ink, #08080A);
+}
+
+:root:not(.dark) .hud-dock-latch[data-active='true'] {
+  background-color: #0A0B0E;
+  border-color: #0A0B0E;
+  color: #FFFFFF;
+}
+
+.dark .hud-info-display {
+  background: #030305 !important;
+  border: 1px solid rgba(255, 255, 255, 0.11) !important;
+  border-left: 3px solid var(--endfield-signal) !important;
+  box-shadow: none !important;
+}
+
+:root:not(.dark) .hud-info-display {
+  background: #E6EAEF !important;
+  border: 1px solid rgba(10, 11, 14, 0.16) !important;
+  border-left: 3px solid var(--endfield-signal) !important;
+  box-shadow: none !important;
+}
+
+/* 4. Editorial CommandHeader & Inverted Plates */
 .endfield-command-header {
-  background-image: repeating-linear-gradient(
-    90deg,
-    color-mix(in srgb, var(--endfield-accent) 26%, transparent) 0 1px,
-    transparent 1px 12px
-  );
-  background-repeat: no-repeat;
-  background-size: 100% 4px;
-  background-position: bottom left;
-  border-bottom: 1px solid color-mix(in srgb, var(--endfield-accent) 22%, var(--endfield-hairline));
+  border-bottom: 1px solid var(--endfield-hairline);
 }
 
 :root:not(.dark) .endfield-command-header {
-  background-image: repeating-linear-gradient(
-    90deg,
-    rgba(8, 13, 24, 0.22) 0 1px,
-    transparent 1px 12px
-  );
-  border-bottom: 1.5px solid rgba(8, 13, 24, 0.20);
+  border-bottom: 1.5px solid rgba(10, 11, 14, 0.18);
 }
 
-/* Bold graphic inverted plates with high-contrast chamfered presence */
 .endfield-invert-plate,
 .vossan-index-tag {
   padding: 3px 12px 3px 9px;
   letter-spacing: 0.15em;
-  border-left: 3.5px solid var(--endfield-signal);
+  background: var(--mecha-plate-invert-bg);
+  color: var(--mecha-plate-invert-ink);
+  border-left: 3px solid var(--endfield-signal);
 }
 
 :root:not(.dark) .endfield-invert-plate,
 :root:not(.dark) .vossan-index-tag {
-  background: #080D18;
+  background: #0A0B0E;
   color: #FFFFFF;
-  border-color: #080D18;
+  border-color: #0A0B0E;
   border-left-color: var(--endfield-signal);
 }
 
-/* Restrained Architectural Ghost Index Watermark (strictly non-interfering) */
 .mecha-ghost-index {
   pointer-events: none;
   user-select: none;
@@ -3756,40 +3874,31 @@ html[data-hud-intensity='minimal'] .vossan-wave-echo {
   line-height: 0.85;
   letter-spacing: -0.04em;
   color: var(--endfield-accent);
-  opacity: 0.04;
+  opacity: 0.035;
 }
 
 :root:not(.dark) .mecha-ghost-index {
-  color: #080D18;
-  opacity: 0.042;
+  color: #0A0B0E;
+  opacity: 0.04;
 }
 
-/* Palette-reactive active borders on habit bays & cockpit panels */
-@media (hover: hover) {
-  .vossan-habit-bay:hover {
-    --_hb-border: color-mix(in srgb, var(--endfield-accent) 52%, transparent);
-  }
-  :root:not(.dark) .vossan-habit-bay:hover {
-    --_hb-border: color-mix(in srgb, var(--endfield-accent) 56%, transparent);
-  }
-}
-
+/* Palette-reactive framing on cockpit viewport & dialogs */
 .dark .hud-plate-frame {
   background: linear-gradient(
     138deg,
-    color-mix(in srgb, var(--endfield-accent) 48%, transparent) 0%,
-    rgba(186, 222, 248, 0.14) 44%,
-    rgba(186, 222, 248, 0.10) 68%,
-    color-mix(in srgb, var(--endfield-signal) 42%, transparent) 100%
+    color-mix(in srgb, var(--endfield-accent) 44%, transparent) 0%,
+    rgba(255, 255, 255, 0.12) 44%,
+    rgba(255, 255, 255, 0.08) 68%,
+    color-mix(in srgb, var(--endfield-signal) 38%, transparent) 100%
   );
 }
 
 :root:not(.dark) .hud-plate-frame {
   background: linear-gradient(
     138deg,
-    #080D18 0%,
-    color-mix(in srgb, var(--endfield-accent) 52%, transparent) 46%,
-    rgba(8, 13, 24, 0.24) 76%,
+    #0A0B0E 0%,
+    color-mix(in srgb, var(--endfield-accent) 48%, transparent) 48%,
+    rgba(10, 11, 14, 0.22) 78%,
     var(--endfield-signal) 100%
   );
 }
@@ -3797,37 +3906,97 @@ html[data-hud-intensity='minimal'] .vossan-wave-echo {
 .dark .mecha-dialog-chassis {
   --mecha-border: linear-gradient(
     135deg,
-    color-mix(in srgb, var(--endfield-accent) 62%, transparent) 0%,
-    rgba(186, 222, 248, 0.24) 48%,
-    color-mix(in srgb, var(--endfield-signal) 48%, transparent) 100%
+    color-mix(in srgb, var(--endfield-accent) 56%, transparent) 0%,
+    rgba(255, 255, 255, 0.18) 48%,
+    color-mix(in srgb, var(--endfield-signal) 44%, transparent) 100%
   );
 }
 
 :root:not(.dark) .mecha-dialog-chassis {
   --mecha-border: linear-gradient(
     135deg,
-    #080D18 0%,
-    color-mix(in srgb, var(--endfield-accent) 62%, transparent) 55%,
-    rgba(8, 13, 24, 0.35) 100%
+    #0A0B0E 0%,
+    color-mix(in srgb, var(--endfield-accent) 58%, transparent) 55%,
+    rgba(10, 11, 14, 0.30) 100%
   );
 }
 
-/* 3. Signature Kinetic Mechanical & Optical Transitions (Zero Cheap Particles) */
+:root:not(.dark) .vossan-chrono-switch[data-active='true'] {
+  border-top-color: var(--endfield-accent);
+  border-bottom-color: var(--endfield-accent);
+  background: color-mix(in srgb, var(--endfield-accent) 10%, transparent);
+}
 
-/* A. Route Navigation 1.5px Optical Scan-Bar Sweep (240ms, pointer-events: none) */
+:root:not(.dark) .vossan-chrono-zone[data-active='true'] {
+  border-top-color: var(--endfield-accent);
+  background: color-mix(in srgb, var(--endfield-accent) 8%, transparent);
+}
+
+/* 5. Unified Zero-Hodgepodge WelcomeLiveDemo Chassis & Controls */
+.mecha-demo-terminal {
+  position: relative;
+  background-color: var(--vossan-l2-chassis);
+  border: 1px solid var(--endfield-hairline-strong);
+  clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 18px 100%, 0 calc(100% - 18px));
+}
+
+.dark .mecha-demo-terminal {
+  background-color: #0D0E12;
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+.mecha-demo-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background-color: var(--vossan-l1-well);
+  border: 1px solid var(--endfield-hairline-strong);
+  color: var(--ink-secondary);
+  clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 0 100%);
+  cursor: pointer;
+  transition: background-color 130ms ease, border-color 130ms ease, color 130ms ease;
+}
+
+@media (hover: hover) {
+  .mecha-demo-btn:hover:not(:disabled) {
+    background-color: var(--vossan-l2-hover, #1A1C22);
+    border-color: var(--endfield-accent);
+    color: var(--ink-primary);
+  }
+  :root:not(.dark) .mecha-demo-btn:hover:not(:disabled) {
+    background-color: var(--vossan-l0-void);
+    border-color: #0A0B0E;
+    color: #0A0B0E;
+  }
+}
+
+.mecha-demo-btn[data-active='true'] {
+  background-color: var(--vossan-l3-focal);
+  border-color: var(--vossan-l3-focal);
+  color: var(--accent-ink, #08080A);
+}
+
+:root:not(.dark) .mecha-demo-btn[data-active='true'] {
+  background-color: #0A0B0E;
+  border-color: #0A0B0E;
+  color: #FFFFFF;
+}
+
+/* 6. Bug-Free Mechanical & Optical Transitions (Zero Cheap Particles) */
+
+/* A. Top-Edge 2px Horizontal Optical Calibration Pulse (200ms, scaleX 0 -> 1, NO 100vh sweep) */
 @keyframes mecha-route-scan-sweep {
   0% {
-    transform: translate3d(0, -100%, 0) scaleX(0.92);
-    opacity: 0;
+    transform: scaleX(0);
+    opacity: 0.95;
   }
-  18% {
-    opacity: 0.92;
-  }
-  85% {
-    opacity: 0.45;
+  65% {
+    transform: scaleX(1);
+    opacity: 0.95;
   }
   100% {
-    transform: translate3d(0, 100vh, 0) scaleX(1);
+    transform: scaleX(1);
     opacity: 0;
   }
 }
@@ -3837,17 +4006,17 @@ html[data-hud-intensity='minimal'] .vossan-wave-echo {
   top: 0;
   left: 0;
   right: 0;
-  height: 1.5px;
+  height: 2px;
+  transform-origin: left center;
   pointer-events: none;
   background: linear-gradient(
     90deg,
-    transparent 0%,
-    var(--endfield-signal) 14%,
+    var(--endfield-signal) 0%,
     var(--endfield-accent) 52%,
-    var(--vossan-l3-focal-hi) 86%,
+    var(--vossan-l3-focal-hi) 88%,
     transparent 100%
   );
-  animation: mecha-route-scan-sweep 240ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: mecha-route-scan-sweep 200ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
   will-change: transform, opacity;
 }
 
@@ -3865,7 +4034,7 @@ html[data-hud-intensity='minimal'] .vossan-wave-echo {
 
 .mecha-dialog-blade {
   transform-origin: left center;
-  animation: mecha-blade-deploy 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: mecha-blade-deploy 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
   will-change: transform, opacity;
 }
 
@@ -3975,7 +4144,7 @@ html[data-hud-intensity='minimal'] .vossan-wave-echo {
   will-change: transform, opacity;
 }
 
-/* F. One-Shot Emerald Optical Wipe on Task/Habit Completion (Zero Outer Clipping) */
+/* F. Ephemeral One-Shot Emerald Confirmation Wipe (ONLY on active click via data-just-completed, NEVER on mount!) */
 @keyframes mecha-complete-wipe {
   0% {
     transform: scaleX(0);
@@ -3983,7 +4152,7 @@ html[data-hud-intensity='minimal'] .vossan-wave-echo {
   }
   65% {
     transform: scaleX(1);
-    opacity: 0.32;
+    opacity: 0.30;
   }
   100% {
     transform: scaleX(1);
@@ -3991,7 +4160,7 @@ html[data-hud-intensity='minimal'] .vossan-wave-echo {
   }
 }
 
-.vossan-habit-bay[data-completed='true']::after {
+.vossan-habit-bay[data-just-completed='true']::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -4001,15 +4170,15 @@ html[data-hud-intensity='minimal'] .vossan-wave-echo {
   clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
   background: linear-gradient(
     90deg,
-    rgba(16, 232, 154, 0.24) 0%,
-    rgba(16, 232, 154, 0.10) 78%,
+    rgba(34, 197, 94, 0.24) 0%,
+    rgba(34, 197, 94, 0.10) 78%,
     transparent 100%
   );
   animation: mecha-complete-wipe 280ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
   will-change: transform, opacity;
 }
 
-:root:not(.dark) .vossan-habit-bay[data-completed='true']::after {
+:root:not(.dark) .vossan-habit-bay[data-just-completed='true']::after {
   background: linear-gradient(
     90deg,
     rgba(5, 150, 105, 0.20) 0%,
@@ -4028,7 +4197,7 @@ html[data-hud-intensity='minimal'] .vossan-wave-echo {
 }
 
 [data-hud-intensity='minimal'] .mecha-dialog-blade,
-[data-hud-intensity='minimal'] .vossan-habit-bay[data-completed='true']::after {
+[data-hud-intensity='minimal'] .vossan-habit-bay[data-just-completed='true']::after {
   animation: none !important;
 }
 
@@ -4041,7 +4210,7 @@ html[data-hud-intensity='minimal'] .vossan-wave-echo {
     animation: none !important;
   }
   .mecha-dialog-blade,
-  .vossan-habit-bay[data-completed='true']::after {
+  .vossan-habit-bay[data-just-completed='true']::after {
     animation: none !important;
     transition: none !important;
   }
