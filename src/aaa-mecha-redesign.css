@@ -1178,6 +1178,11 @@
   transform: translateY(1px);
 }
 
+.dark .mecha-btn-primary:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px #FFFFFF;
+}
+
 .dark .mecha-btn-primary:disabled {
   --_btn-b: rgba(186, 214, 242, 0.28);
   opacity: 0.45;
@@ -1220,6 +1225,11 @@
 
 :root:not(.dark) .mecha-btn-primary:active:not(:disabled) {
   transform: translateY(1px);
+}
+
+:root:not(.dark) .mecha-btn-primary:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px #1456C6;
 }
 
 :root:not(.dark) .mecha-btn-primary:disabled {
@@ -1322,6 +1332,11 @@
     background-color: #B91C1C;
     filter: none !important;
   }
+}
+
+.mecha-btn-danger:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px #FFFFFF;
 }
 
 /* Visibly quiet secondary hardware control (never competes with focal CTA) */
@@ -1427,7 +1442,7 @@
     linear-gradient(45deg, var(--_sl-b) 0px, var(--_sl-b) 5.5px, transparent 5.8px),
     var(--vossan-mecha-hatch);
   border: 1px solid var(--_sl-b);
-  box-shadow: 0 1px 2px rgba(10, 16, 29, 0.10);
+  box-shadow: inset 0 1px 0 #FFFFFF, inset 0 -1px 0 rgba(10, 16, 29, 0.08);
 }
 
 /* Sharp Mecha Modal Chassis (Dialog & ConfirmDialog) */
@@ -2938,7 +2953,7 @@ html[data-hud-intensity="minimal"] .vossan-optical-field {
 
 /* 3. Elevated L2 Mecha Armor Strip Row (/planner, /habits, /nutrition, /challenges)
       CRITICAL: Outer container keeps overflow: visible & clip-path: none so absolute
-      dropdown menus and -left-[19px] timeline spine pips are NEVER clipped. */
+      dropdown menus and -left-[17px] timeline spine pips are NEVER clipped. */
 .vossan-habit-bay {
   --_hb-border: rgba(186, 222, 248, 0.20);
   position: relative;
@@ -2967,8 +2982,11 @@ html[data-hud-intensity="minimal"] .vossan-optical-field {
   transition: background-color 140ms ease;
 }
 
-.vossan-habit-bay[data-completed='true']::before {
+.vossan-habit-bay[data-completed='true'] {
   --_hb-border: rgba(16, 232, 154, 0.34);
+}
+
+.vossan-habit-bay[data-completed='true']::before {
   border-left-color: var(--signal-emerald);
   background-color: #122021;
 }
@@ -2981,11 +2999,14 @@ html[data-hud-intensity="minimal"] .vossan-optical-field {
   background-color: var(--vossan-l2-chassis);
   background-image:
     linear-gradient(225deg, var(--_hb-border) 0px, var(--_hb-border) 8.3px, transparent 8.6px);
-  box-shadow: 0 1px 2px rgba(10, 16, 29, 0.05);
+  box-shadow: inset 0 1px 0 #FFFFFF, inset 0 -1px 0 rgba(10, 16, 29, 0.08);
+}
+
+:root:not(.dark) .vossan-habit-bay[data-completed='true'] {
+  --_hb-border: rgba(5, 150, 105, 0.36);
 }
 
 :root:not(.dark) .vossan-habit-bay[data-completed='true']::before {
-  --_hb-border: rgba(5, 150, 105, 0.36);
   border-left-color: #059669;
   background-color: #F4FBF8;
 }
@@ -3002,6 +3023,7 @@ html[data-hud-intensity="minimal"] .vossan-optical-field {
     --_hb-border: rgba(16, 232, 154, 0.56);
   }
   .vossan-habit-bay[data-completed='true']:hover::before {
+    background-color: #17292A;
     border-left-color: var(--signal-emerald);
   }
   :root:not(.dark) .vossan-habit-bay:hover {
@@ -3012,6 +3034,10 @@ html[data-hud-intensity="minimal"] .vossan-optical-field {
   }
   :root:not(.dark) .vossan-habit-bay[data-completed='true']:hover {
     --_hb-border: rgba(5, 150, 105, 0.54);
+  }
+  :root:not(.dark) .vossan-habit-bay[data-completed='true']:hover::before {
+    background-color: #E9F8F1;
+    border-left-color: #059669;
   }
 }
 
@@ -3310,7 +3336,7 @@ html[data-hud-intensity='minimal'] .vossan-wave-echo {
     linear-gradient(225deg, var(--_cc-border) 0px, var(--_cc-border) 9.7px, transparent 10px);
   border-color: var(--_cc-border);
   border-top-color: #1456C6;
-  box-shadow: 0 1px 3px rgba(10, 16, 29, 0.06);
+  box-shadow: inset 0 1px 0 #FFFFFF, inset 0 -1px 0 rgba(10, 16, 29, 0.08);
 }
 
 .vossan-chrono-lockon {
@@ -3334,7 +3360,7 @@ html[data-hud-intensity='minimal'] .vossan-wave-echo {
   background-image:
     linear-gradient(225deg, var(--_cl-border) 0px, var(--_cl-border) 8.3px, transparent 8.6px);
   border-color: var(--_cl-border);
-  box-shadow: 0 1px 3px rgba(10, 16, 29, 0.06);
+  box-shadow: inset 0 1px 0 #FFFFFF, inset 0 -1px 0 rgba(10, 16, 29, 0.08);
 }
 
 .vossan-chrono-switch {
