@@ -55,6 +55,7 @@ import {
   scheduleIdleWorkspacePreload,
 } from '../routing/workspacePreload';
 import { MechaVfxLayer } from '../design-system/MechaVfxLayer';
+import { KineticNumber } from '../design-system/KineticNumber';
 import { Sheet } from '../design-system/Sheet';
 import {
   HudCommandDock,
@@ -658,40 +659,37 @@ export const AppShell: React.FC = () => {
         <AmbientCommandBackdrop pathname={location.pathname} reducedMotion={reducedMotion} />
       )}
 
-      {/* HUD Status Strip */}
+      {/* Integrated Top Visor Bar — Matte Carbon / White-Armor */}
       <header
         aria-label="HUD status strip"
-        className="relative z-20 flex min-h-[44px] shrink-0 items-center justify-between gap-1 border-b border-[var(--border-subtle)] bg-[var(--surface-elevated)]/95 pl-safe pr-safe pt-safe sm:h-[34px] sm:min-h-0 overflow-x-clip"
+        className="relative z-20 flex min-h-[44px] shrink-0 items-center justify-between gap-2 border-b border-[var(--endfield-hairline)] bg-[var(--vossan-l1-well)]/95 dark:bg-[#0B0C0F]/95 pl-safe pr-safe pt-safe sm:h-[34px] sm:min-h-0 overflow-x-clip"
       >
-        {/* Subtle machined top specular hairline */}
+        {/* Crisp top split optical registration hairline */}
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute top-0 inset-x-0 h-[1px] opacity-30"
+          className="pointer-events-none absolute top-0 inset-x-0 h-[1.5px]"
           style={{
-            background: 'linear-gradient(90deg, var(--endfield-signal) 0%, var(--endfield-signal) 44px, var(--endfield-accent) 44px, var(--endfield-accent) 180px, color-mix(in srgb, var(--endfield-accent) 32%, transparent) 55%, transparent 100%)',
+            background: 'linear-gradient(90deg, var(--endfield-signal) 0%, var(--endfield-signal) 48px, var(--endfield-accent) 48px, var(--endfield-accent) 180px, transparent 62%)',
           }}
         />
-        <div className="flex min-w-0 shrink-0 items-center gap-1.5 pl-2 sm:pl-3">
-          <Link to="/" className="group flex shrink-0 items-center gap-1.5" aria-label={`${APP_CONFIG.name} home`}>
-            <MeridianMark className="h-4 w-4 shrink-0 transition-transform duration-150 group-hover:scale-105" />
-            <span className="hidden font-display text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--ink-primary)] sm:inline">
+        <div className="flex h-full min-w-0 shrink-0 items-center gap-2.5">
+          <Link to="/" className="mecha-brand-plate group shrink-0" aria-label={`${APP_CONFIG.name} home`}>
+            <MeridianMark className="h-3.5 w-3.5 shrink-0 transition-transform duration-150 group-hover:scale-105" />
+            <span className="hidden font-display text-[11px] font-black uppercase tracking-[0.18em] sm:inline">
               {APP_CONFIG.name}
             </span>
           </Link>
-          <span className="hidden h-3 w-px bg-[var(--border-strong)]/55 select-none sm:inline-block" aria-hidden="true" />
           <span
             key={location.pathname}
-            className={`hidden min-w-0 items-center gap-1.5 truncate font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)] sm:inline-flex ${
+            className={`hidden min-w-0 items-center gap-1.5 truncate font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--ink-secondary)] sm:inline-flex ${
               hudIntensity.effects.glitchRoute ? 'hud-route-glitch' : ''
             }`}
             aria-label="Active module"
-            data-glitch-text={`${routeCode} / ${routeLabel}`}
+            data-glitch-text={`${routeCode} · ${routeLabel}`}
           >
-            <span className="endfield-invert-plate !py-[1px] !px-1.5 !text-[9px] shrink-0">
-              {routeCode}
-            </span>
-            <span className="text-[var(--ink-muted)]">/</span>
-            <span className="truncate text-[var(--ink-primary)]">{routeLabel}</span>
+            <span className="font-bold text-[var(--endfield-accent)] shrink-0">{routeCode}</span>
+            <span className="text-[var(--ink-muted)]" aria-hidden="true">·</span>
+            <span className="truncate font-semibold text-[var(--ink-primary)]">{routeLabel}</span>
           </span>
           <TelemetryChip
             compact
@@ -708,35 +706,51 @@ export const AppShell: React.FC = () => {
               testId={isCompact ? 'sidebar-xp-card' : undefined}
               compact
               label="LV"
-              value={`${String(levelInfo.level).padStart(2, '0')} · ${xpSummary.displayedXp} XP`}
+              value={<>{String(levelInfo.level).padStart(2, '0')} · <KineticNumber value={xpSummary.displayedXp} /> XP</>}
               ariaLabel={`Operator rank clearance: ${levelInfo.title}, level ${levelInfo.level}, ${xpSummary.displayedXp} XP`}
               animateChange={hudIntensity.level !== 'minimal'}
             />
           </span>
         </div>
 
-        <div className="hidden min-w-0 flex-1 items-center justify-center gap-1.5 overflow-hidden px-1 sm:flex">
-          <span data-vfx-xp-target="true" className="inline-flex">
-            <TelemetryChip
-              to="/achievements"
-              testId={isCompact ? undefined : 'sidebar-xp-card'}
-              compact
-              label="RANK"
-              tone="accent"
-              value={`LV ${String(levelInfo.level).padStart(2, '0')} · ${xpSummary.displayedXp} XP`}
-              ariaLabel={`Operator rank clearance: ${levelInfo.title}, level ${levelInfo.level}, ${xpSummary.displayedXp} XP`}
-              animateChange={hudIntensity.level !== 'minimal'}
-            />
+        <div className="hidden min-w-0 flex-1 items-center justify-center gap-2.5 overflow-hidden px-2 sm:flex">
+          <Link
+            to="/achievements"
+            data-vfx-xp-target="true"
+            data-testid={isCompact ? undefined : 'sidebar-xp-card'}
+            aria-label={`Operator rank clearance: ${levelInfo.title}, level ${levelInfo.level}, ${xpSummary.displayedXp} XP`}
+            className="group inline-flex h-[24px] items-center gap-2 border border-[var(--endfield-hairline)] bg-[var(--vossan-l2-chassis)] px-2.5 transition-colors hover:border-[var(--endfield-accent)]"
+            style={{ clipPath: 'polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 0 100%)' }}
+          >
+            <span className="font-mono text-[9.5px] font-bold uppercase tracking-[0.14em] text-[var(--endfield-accent)] tabular-nums">
+              LV {String(levelInfo.level).padStart(2, '0')}
+            </span>
+            <span aria-hidden="true" className="h-2.5 w-px bg-[var(--endfield-hairline-strong)]" />
+            <span className="font-mono text-[10.5px] font-bold tabular-nums text-[var(--ink-primary)]">
+              <KineticNumber value={xpSummary.displayedXp} /> XP
+            </span>
+            <span className="hidden md:block w-14 h-[4px] bg-[var(--vossan-l1-well)] overflow-hidden" aria-hidden="true">
+              <span
+                className="block h-full bg-[var(--endfield-accent)] transition-[width] duration-300"
+                style={{ width: `${Math.max(4, Math.min(100, levelInfo.progressPercent))}%` }}
+              />
+            </span>
+          </Link>
+
+          <span className="hidden h-2.5 w-px bg-[var(--endfield-hairline-strong)] select-none md:inline-block" aria-hidden="true" />
+          <span
+            aria-label={`Current streak ${streak}`}
+            className="hidden md:inline-flex items-center gap-1 font-mono text-[10.5px] font-bold uppercase tracking-[0.1em] text-[var(--ink-primary)] tabular-nums"
+          >
+            <Flame className="h-3 w-3 text-[var(--endfield-signal)]" aria-hidden="true" />
+            <span>{streak}</span>
           </span>
-          <span className="hidden h-2.5 w-px bg-[var(--border-strong)]/45 select-none md:inline-block" aria-hidden="true" />
-          <div className="hidden md:block">
-            <TelemetryChip compact label="Streak" value={streak} tone="amber" ariaLabel={`Current streak ${streak}`} animateChange={hudIntensity.level !== 'minimal'} />
-          </div>
-          <span className="hidden h-2.5 w-px bg-[var(--border-strong)]/45 select-none xl:inline-block" aria-hidden="true" />
+
+          <span className="hidden h-2.5 w-px bg-[var(--endfield-hairline-strong)] select-none xl:inline-block" aria-hidden="true" />
           <div className="hidden xl:block">
-            <TelemetryChip compact label="Local Time" value={localTime} tone="neutral" animateChange={hudIntensity.level !== 'minimal'} />
+            <TelemetryChip compact label="Local" value={localTime} tone="neutral" animateChange={hudIntensity.level !== 'minimal'} />
           </div>
-          <span className="hidden h-2.5 w-px bg-[var(--border-strong)]/45 select-none xl:inline-block" aria-hidden="true" />
+          <span className="hidden h-2.5 w-px bg-[var(--endfield-hairline-strong)] select-none xl:inline-block" aria-hidden="true" />
           <div className="hidden xl:flex items-center gap-1.5">
             <TelemetryChip
               compact
@@ -746,7 +760,7 @@ export const AppShell: React.FC = () => {
               animateChange={hudIntensity.level !== 'minimal'}
             />
           </div>
-          <span className="hidden h-2.5 w-px bg-[var(--border-strong)]/45 select-none 2xl:inline-block" aria-hidden="true" />
+          <span className="hidden h-2.5 w-px bg-[var(--endfield-hairline-strong)] select-none 2xl:inline-block" aria-hidden="true" />
           <div className="hidden 2xl:block">
             <TelemetryChip
               compact
@@ -758,7 +772,7 @@ export const AppShell: React.FC = () => {
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-1 pr-1.5 sm:gap-1.5 sm:pr-3">
+        <div className="flex shrink-0 items-center gap-1 pr-1.5 sm:gap-1 sm:pr-2.5">
           <ContextualUtilityHeaderTrigger
             reducedMotion={reducedMotion}
             showOnDesktop={isLegacyNav}
@@ -766,8 +780,8 @@ export const AppShell: React.FC = () => {
           />
           {(isInstallableNative || isInstallableIOS) && (
             <div className="hidden shrink-0 items-center gap-1 2xl:flex">
-              {isInstallableNative && <Button variant="secondary" size="sm" className="!min-h-[26px] !py-0 !px-2 !text-[10px]" onClick={() => void promptInstall()}><Download className="h-3 w-3" />Install</Button>}
-              {isInstallableIOS && <Button variant="secondary" size="sm" className="!min-h-[26px] !py-0 !px-2 !text-[10px]" onClick={openGuide}><Download className="h-3 w-3" />iOS</Button>}
+              {isInstallableNative && <Button variant="secondary" size="sm" className="!min-h-[24px] !py-0 !px-2 !text-[10px]" onClick={() => void promptInstall()}><Download className="h-3 w-3" />Install</Button>}
+              {isInstallableIOS && <Button variant="secondary" size="sm" className="!min-h-[24px] !py-0 !px-2 !text-[10px]" onClick={openGuide}><Download className="h-3 w-3" />iOS</Button>}
             </div>
           )}
           <button
@@ -777,11 +791,11 @@ export const AppShell: React.FC = () => {
             onFocus={() => void preloadCommandPalette()}
             onTouchStart={() => void preloadCommandPalette()}
             aria-label="Search or command… ⌘K"
-            className="mecha-keycap hidden h-[26px] min-h-0 items-center gap-1.5 px-2.5 text-[10px] sm:inline-flex cursor-pointer"
+            className="mecha-visor-btn hidden h-[24px] min-h-0 px-2 font-mono text-[10px] sm:inline-flex cursor-pointer"
           >
-            <Command className="h-3.5 w-3.5" aria-hidden="true" />
-            <span className="hidden xl:inline">Search…</span>
-            <kbd className="font-mono text-[10.5px] text-[var(--ink-primary)]">⌘K</kbd>
+            <Command className="h-3 w-3" aria-hidden="true" />
+            <span className="hidden xl:inline">Search</span>
+            <kbd className="font-mono text-[10px] font-bold text-[var(--ink-primary)]">⌘K</kbd>
           </button>
           <button
             type="button"
@@ -790,21 +804,21 @@ export const AppShell: React.FC = () => {
             onFocus={() => void preloadCommandPalette()}
             onTouchStart={() => void preloadCommandPalette()}
             aria-label="Open command palette"
-            className="mecha-keycap inline-flex min-h-[38px] min-w-[38px] items-center justify-center text-[var(--ink-primary)] sm:hidden cursor-pointer"
+            className="mecha-visor-btn inline-flex min-h-[38px] min-w-[38px] text-[var(--ink-primary)] sm:hidden cursor-pointer"
           >
             <Command className="h-4 w-4" aria-hidden="true" />
           </button>
-          <div className="hidden items-center gap-1 lg:flex">
-            <button type="button" onClick={toggleSound} aria-pressed={soundEnabled} aria-label={soundEnabled ? 'Mute interface sound effects' : 'Enable interface sound effects'} className="mecha-keycap inline-flex h-[26px] min-h-0 w-[28px] items-center justify-center cursor-pointer">
+          <div className="hidden items-center gap-0.5 lg:flex">
+            <button type="button" onClick={toggleSound} aria-pressed={soundEnabled} aria-label={soundEnabled ? 'Mute interface sound effects' : 'Enable interface sound effects'} className="mecha-visor-btn h-[24px] min-h-0 w-[26px] cursor-pointer">
               {soundEnabled ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
             </button>
-            <button type="button" onClick={toggleTheme} aria-label={currentTheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'} className="mecha-keycap inline-flex h-[26px] min-h-0 w-[28px] items-center justify-center cursor-pointer">
+            <button type="button" onClick={toggleTheme} aria-label={currentTheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'} className="mecha-visor-btn h-[24px] min-h-0 w-[26px] cursor-pointer">
               {currentTheme === 'dark' ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
             </button>
-            <Link to="/coach" onPointerEnter={() => void preloadWorkspaceRoute('/coach')} onFocus={() => void preloadWorkspaceRoute('/coach')} onTouchStart={() => void preloadWorkspaceRoute('/coach')} className="mecha-keycap inline-flex h-[26px] min-h-0 items-center gap-1.5 px-2.5 text-[10px] font-medium text-[var(--ink-primary)]">
-              <MessageSquare className="h-3 w-3 text-[var(--signal-emerald)]" />Ask Coach
+            <Link to="/coach" onPointerEnter={() => void preloadWorkspaceRoute('/coach')} onFocus={() => void preloadWorkspaceRoute('/coach')} onTouchStart={() => void preloadWorkspaceRoute('/coach')} className="mecha-visor-btn h-[24px] min-h-0 px-2 font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--ink-primary)]">
+              <MessageSquare className="h-3 w-3 text-[var(--endfield-accent)]" />Ask Coach
             </Link>
-            <button type="button" data-testid={isMobileControls ? undefined : 'navigation-mode-toggle'} onClick={() => { playInterfaceSound('toggle'); void updatePreferences({ navigationMode: isLegacyNav ? 'hud' : 'legacy' }); }} aria-pressed={isLegacyNav} aria-label={isLegacyNav ? 'Switch to HUD navigation' : 'Switch to legacy navigation'} className="mecha-keycap inline-flex h-[26px] min-h-0 items-center gap-1 px-2 font-mono text-[10px] uppercase tracking-wide cursor-pointer">
+            <button type="button" data-testid={isMobileControls ? undefined : 'navigation-mode-toggle'} onClick={() => { playInterfaceSound('toggle'); void updatePreferences({ navigationMode: isLegacyNav ? 'hud' : 'legacy' }); }} aria-pressed={isLegacyNav} aria-label={isLegacyNav ? 'Switch to HUD navigation' : 'Switch to legacy navigation'} className="mecha-visor-btn h-[24px] min-h-0 px-2 font-mono text-[10px] uppercase tracking-wide cursor-pointer">
               <PanelLeft className="h-3 w-3" aria-hidden="true" /><span className="hidden 2xl:inline">{isLegacyNav ? 'Legacy' : 'HUD'}</span>
             </button>
           </div>
@@ -815,7 +829,7 @@ export const AppShell: React.FC = () => {
               aria-expanded={intensityPopoverOpen}
               aria-haspopup="dialog"
               aria-label="System menu: sound, theme, HUD intensity, navigation mode"
-              className="mecha-keycap inline-flex h-[26px] min-h-0 w-[28px] items-center justify-center cursor-pointer"
+              className="mecha-visor-btn h-[24px] min-h-0 w-[26px] cursor-pointer"
             >
               <Settings className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -823,15 +837,15 @@ export const AppShell: React.FC = () => {
               <div role="dialog" aria-label="System menu" className="mecha-frame mecha-cut-sm bg-[var(--vossan-l2-chassis)] absolute right-0 top-full z-50 mt-2 w-64 p-3 shadow-[var(--shadow-elevated)]">
                 <span aria-hidden="true" className="mecha-dialog-blade pointer-events-none absolute top-0 left-0 right-3 h-[2px]" />
                 <div className="mb-2 flex gap-1 border-b border-[var(--border-subtle)] pb-2 lg:hidden">
-                  <button type="button" onClick={toggleSound} aria-pressed={soundEnabled} aria-label={soundEnabled ? 'Mute interface sound effects' : 'Enable interface sound effects'} className="mecha-keycap inline-flex min-h-[36px] flex-1 items-center justify-center">
+                  <button type="button" onClick={toggleSound} aria-pressed={soundEnabled} aria-label={soundEnabled ? 'Mute interface sound effects' : 'Enable interface sound effects'} className="mecha-visor-btn border border-[var(--border-subtle)] inline-flex min-h-[36px] flex-1 items-center justify-center">
                     {soundEnabled ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
                   </button>
-                  <button type="button" onClick={toggleTheme} aria-label={currentTheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'} className="mecha-keycap inline-flex min-h-[36px] flex-1 items-center justify-center">
+                  <button type="button" onClick={toggleTheme} aria-label={currentTheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'} className="mecha-visor-btn border border-[var(--border-subtle)] inline-flex min-h-[36px] flex-1 items-center justify-center">
                     {currentTheme === 'dark' ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
                   </button>
                 </div>
                 {intensitySelector}
-                <button type="button" data-testid="navigation-mode-toggle-menu" onClick={() => { playInterfaceSound('toggle'); void updatePreferences({ navigationMode: isLegacyNav ? 'hud' : 'legacy' }); setIntensityPopoverOpen(false); }} className="mecha-keycap mt-2 flex min-h-[36px] w-full items-center gap-2 px-2.5 font-mono text-[10px] uppercase tracking-wide cursor-pointer">
+                <button type="button" data-testid="navigation-mode-toggle-menu" onClick={() => { playInterfaceSound('toggle'); void updatePreferences({ navigationMode: isLegacyNav ? 'hud' : 'legacy' }); setIntensityPopoverOpen(false); }} className="mecha-visor-btn border border-[var(--border-subtle)] mt-2 flex min-h-[36px] w-full items-center justify-start gap-2 px-2.5 font-mono text-[10px] uppercase tracking-wide cursor-pointer">
                   <PanelLeft className="h-3 w-3" aria-hidden="true" />{isLegacyNav ? 'HUD nav' : 'Legacy nav'}
                 </button>
                 <div className="mt-2 border-t border-[var(--border-subtle)] pt-2">
@@ -843,10 +857,10 @@ export const AppShell: React.FC = () => {
                       setIntensityPopoverOpen(false);
                       setLegalDrawerOpen(true);
                     }}
-                    className="mecha-keycap flex min-h-[36px] w-full items-center justify-between gap-2 px-2.5 font-mono text-[10px] uppercase tracking-wide cursor-pointer"
+                    className="mecha-visor-btn border border-[var(--border-subtle)] flex min-h-[36px] w-full items-center justify-between gap-2 px-2.5 font-mono text-[10px] uppercase tracking-wide cursor-pointer"
                   >
                     <span className="inline-flex items-center gap-2">
-                      <Shield className="h-3 w-3 text-[var(--accent-primary)]" aria-hidden="true" />
+                      <Shield className="h-3 w-3 text-[var(--endfield-accent)]" aria-hidden="true" />
                       <span>Legal &amp; Privacy</span>
                     </span>
                     <span className="text-[9px] text-[var(--ink-muted)]">POLICY</span>
@@ -860,7 +874,7 @@ export const AppShell: React.FC = () => {
             onClick={() => setMobileOverflowOpen(true)}
             aria-label="Open system controls"
             aria-haspopup="dialog"
-            className="mecha-keycap inline-flex min-h-[38px] min-w-[38px] items-center justify-center lg:hidden cursor-pointer"
+            className="mecha-visor-btn inline-flex min-h-[38px] min-w-[38px] lg:hidden cursor-pointer"
           >
             <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
           </button>
