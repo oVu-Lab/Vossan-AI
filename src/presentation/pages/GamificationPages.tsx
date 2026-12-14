@@ -513,10 +513,10 @@ export const ChallengesPage: React.FC = () => {
 /* Screen 23: Achievements, Levels & Signal Palette Rewards                   */
 /* -------------------------------------------------------------------------- */
 const PALETTE_META: Array<{ id: AccentPalette; name: string; swatch: string; unlockHint: string }> = [
-  { id: 'pine', name: 'Aerospace Cobalt', swatch: '#2E8BFF', unlockHint: 'Default Vossan AI aerospace cobalt' },
-  { id: 'cobalt', name: 'Cryo Vector', swatch: '#2CE8FF', unlockHint: 'Unlock via Deep Work Hour or Level 3' },
-  { id: 'sage', name: 'Bio-Jade Signal', swatch: '#10E89A', unlockHint: 'Unlock via Steady Cadence or Level 5' },
-  { id: 'slate', name: 'Titanium White', swatch: '#F0F6FF', unlockHint: 'Unlock via Summit Reached or Level 7' },
+  { id: 'pine', name: 'Cryo Carbon', swatch: '#00F0FF', unlockHint: 'Default neutral carbon & cryo-cyan chassis' },
+  { id: 'cobalt', name: 'Endfield Volt', swatch: '#D8FF00', unlockHint: 'Unlock via Deep Work Hour or Level 3' },
+  { id: 'sage', name: 'Bio-Jade', swatch: '#14F1B2', unlockHint: 'Unlock via Steady Cadence or Level 5' },
+  { id: 'slate', name: 'Zero-G Monolith', swatch: '#FFFFFF', unlockHint: 'Unlock via Summit Reached or Level 7' },
 ];
 
 export const AchievementsPage: React.FC = () => {
@@ -873,7 +873,7 @@ export const AchievementsPage: React.FC = () => {
                     Live Signal Preview
                   </h2>
                   <span className="font-mono text-[10.5px] text-[var(--endfield-accent)]">
-                    {PALETTE_META.find((p) => p.id === data.preferences.accent)?.name ?? 'Aerospace Cobalt'}
+                    {PALETTE_META.find((p) => p.id === data.preferences.accent)?.name ?? 'Cryo Carbon'}
                   </span>
                 </div>
                 <div className="space-y-1.5 pt-1">
@@ -891,9 +891,9 @@ export const AchievementsPage: React.FC = () => {
                 </h2>
                 <div className="divide-y divide-[var(--border-subtle)]/75">
                   {[
-                    { name: 'Cryo Vector', targetLevel: 3, swatch: '#2CE8FF', alt: 'Or unlock Deep Work Hour' },
-                    { name: 'Bio-Jade Signal', targetLevel: 5, swatch: '#10E89A', alt: 'Or unlock Steady Cadence' },
-                    { name: 'Titanium White', targetLevel: 7, swatch: '#F0F6FF', alt: 'Or unlock Summit Reached' },
+                    { name: 'Endfield Volt', targetLevel: 3, swatch: '#D8FF00', alt: 'Or unlock Deep Work Hour' },
+                    { name: 'Bio-Jade', targetLevel: 5, swatch: '#14F1B2', alt: 'Or unlock Steady Cadence' },
+                    { name: 'Zero-G Monolith', targetLevel: 7, swatch: '#FFFFFF', alt: 'Or unlock Summit Reached' },
                   ].map((tier) => {
                     const pct = Math.min(100, Math.round((levelInfo.level / tier.targetLevel) * 100));
                     return (

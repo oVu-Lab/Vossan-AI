@@ -13,6 +13,7 @@ import {
 import { motion } from 'motion/react';
 import { useReducedMotionSafe } from '../design-system/motion';
 import { MECHA_SPRING_SNAPPY, triggerMicroHaptic } from '../design-system/interactionCraft';
+import { KineticNumber } from '../design-system/KineticNumber';
 import { trackMarketingEvent } from './analytics';
 import { DEMO_HEATMAP } from './demoData';
 
@@ -108,13 +109,14 @@ const INITIAL_HABITS: readonly DemoHabit[] = [
   },
 ];
 
-const MODULE_TABS: ReadonlyArray<{ id: DemoModuleId; num: string; label: string }> = [
-  { id: 'planner', num: '01', label: 'PLANNER' },
-  { id: 'focus', num: '02', label: 'FOCUS' },
-  { id: 'habits', num: '03', label: 'HABITS' },
+const MODULE_TABS: ReadonlyArray<{ id: DemoModuleId; num: string; label: string; sub: string }> = [
+  { id: 'planner', num: '01', label: 'PLANNER', sub: 'Chrono-ruler + spine' },
+  { id: 'focus', num: '02', label: 'FOCUS', sub: 'Linked chrono-reactor' },
+  { id: 'habits', num: '03', label: 'HABITS', sub: 'Latches + 35D matrix' },
 ];
 
-const RULER_HOURS = [6, 9, 12, 15, 18, 21, 23] as const;
+// 18-tick integrated SVG 06:00–23:00 Aerospace Chrono-Ruler
+const CHRONO_HOURS = Array.from({ length: 18 }, (_, idx) => 6 + idx);
 
 const FOCUS_TICKS = Array.from({ length: 48 }, (_, i) => {
   const rad = ((i * 7.5 - 90) * Math.PI) / 180;
@@ -150,8 +152,9 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
   const [tasks, setTasks] = useState<DemoTask[]>(() => INITIAL_TASKS.map((t) => ({ ...t })));
   const [quickTaskTitle, setQuickTaskTitle] = useState('');
   const [habits, setHabits] = useState<DemoHabit[]>(() => INITIAL_HABITS.map((h) => ({ ...h })));
+  const [justCompletedId, setJustCompletedId] = useState<string | null>(null);
 
-  // Live Option B Real-Time XP state
+  // Live Real-Time XP state
   const [xp, setXp] = useState(40);
   const [lastXpDelta, setLastXpDelta] = useState<string | null>(null);
   const [reticles, setReticles] = useState<LocalReticle[]>([]);
@@ -177,7 +180,6 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
   );
   const activeStreak = 14 + (completedHabitsCount === habits.length ? 1 : 0);
 
-  // Focus countdown timer
   useEffect(() => {
     if (!focusRunning) return;
     const id = window.setInterval(() => {
@@ -194,6 +196,13 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
     }, 1000);
     return () => window.clearInterval(id);
   }, [focusRunning, focusPresetMin]);
+
+  const pulseJustCompleted = (id: string) => {
+    setJustCompletedId(id);
+    window.setTimeout(() => {
+      setJustCompletedId((curr) => (curr === id ? null : curr));
+    }, 320);
+  };
 
   const fireLocalLockOn = (event: React.MouseEvent<HTMLElement>, xpLabel: string) => {
     setLastXpDelta(xpLabel);
@@ -235,6 +244,7 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
     );
     if (nextCompleted) {
       setXp((curr) => curr + 15);
+      pulseJustCompleted(taskId);
       fireLocalLockOn(event, '+15 XP');
       triggerMicroHaptic('confirm', { reducedMotion });
     } else {
@@ -305,6 +315,7 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
     );
     if (!wasDone && isNowDone) {
       setXp((curr) => curr + 20);
+      pulseJustCompleted(habitId);
       fireLocalLockOn(event, '+20 XP');
       triggerMicroHaptic('confirm', { reducedMotion });
     } else if (wasDone && !isNowDone) {
@@ -326,6 +337,7 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
     setFocusPresetMin(25);
     setFocusRemainingSec(25 * 60);
     setFocusRunning(false);
+    setJustCompletedId(null);
   };
 
   const visibleTasks = useMemo(
@@ -346,57 +358,53 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
   const focusProgress = Math.max(0, Math.min(1, 1 - focusRemainingSec / focusTotalSec));
   const focusCircumference = 2 * Math.PI * 64;
   const focusDashOffset = focusCircumference * (1 - focusProgress);
-
   const todayHeatIntensity = Math.min(4, completedHabitsCount + 1);
+  const peripheralDim = focusRunning && activeTab === 'focus';
 
   return (
-    <div
-      ref={stageRef}
-      data-testid="welcome-live-demo"
-      className="relative"
-    >
-      {/* Precision-Machined Chamfered OS Terminal Chassis */}
-      <div className="vossan-bay-hero relative overflow-hidden">
+    <div ref={stageRef} data-testid="welcome-live-demo" className="relative">
+      {/* Unified Flat-Matte Chamfered Game-OS Terminal (Zero .mecha-keycap, Zero .vossan-well) */}
+      <div className="mecha-demo-terminal relative overflow-hidden">
         {/* Top split optical registration blade */}
-        <div aria-hidden="true" className="endfield-optical-edge absolute top-0 left-0 right-0 z-20" />
-
-        {/* Architectural Ghost Index Watermark */}
         <span
           aria-hidden="true"
-          className="mecha-ghost-index pointer-events-none select-none absolute -right-2 -bottom-6 text-[110px] sm:text-[156px] z-0"
-        >
-          {activeTab === 'planner' ? '01' : activeTab === 'focus' ? '02' : '03'}
-        </span>
+          className="pointer-events-none absolute top-0 left-0 right-0 z-20 h-[2px]"
+          style={{
+            background:
+              'linear-gradient(90deg, var(--endfield-signal) 0%, var(--endfield-signal) 56px, var(--endfield-accent) 56px, var(--endfield-accent) 260px, transparent 100%)',
+          }}
+        />
 
-        {/* Pinned Mini OS Status Header */}
+        {/* Pinned Top OS Header */}
         <div
-          className={`relative z-10 flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-3 border-b border-[var(--border-subtle)] bg-[var(--vossan-l1-well)]/80 transition-opacity duration-200 ${
-            focusRunning && activeTab === 'focus' ? 'opacity-55' : 'opacity-100'
+          className={`relative z-10 flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-3 border-b border-[var(--endfield-hairline)] bg-[var(--vossan-l1-well)]/85 transition-opacity duration-200 ${
+            peripheralDim ? 'opacity-45' : 'opacity-100'
           }`}
         >
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="endfield-invert-plate shrink-0">DEMO-OS</span>
             <span className="hidden sm:inline font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--ink-muted)] truncate">
-              INTERACTIVE SANDBOX · 100% LOCAL
+              LIVE SANDBOX · ZERO SERVER CALLS
             </span>
           </div>
 
-          {/* Live Option B Real-Time XP & Level Gauge + Streak + Reset */}
-          <div className="flex flex-wrap items-center gap-2.5 sm:gap-4 ml-auto">
+          {/* Rolling KineticNumber XP & Level Gauge + Streak + Chamfered Reset */}
+          <div className="flex flex-wrap items-center gap-2.5 sm:gap-3.5 ml-auto">
             <div
               data-testid="demo-xp-readout"
-              className="flex items-center gap-2.5 px-2.5 py-1 border border-[var(--border-subtle)] bg-[var(--vossan-l2-chassis)]"
+              className="inline-flex items-center gap-2.5 px-2.5 py-1 border border-[var(--endfield-hairline)] bg-[var(--vossan-l2-chassis)]"
+              style={{ clipPath: 'polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 0 100%)' }}
             >
               <span className="font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--endfield-accent)] tabular-nums">
-                RANK LV {String(level).padStart(2, '0')}
+                LV {String(level).padStart(2, '0')}
               </span>
-              <span aria-hidden="true" className="h-3 w-px bg-[var(--border-strong)]/40" />
-              <span className="font-mono text-[11px] font-bold tabular-nums text-[var(--ink-primary)]">
-                {xp} XP
+              <span aria-hidden="true" className="h-3 w-px bg-[var(--endfield-hairline-strong)]" />
+              <span className="font-mono text-[11px] font-bold text-[var(--ink-primary)]">
+                <KineticNumber value={xp} /> XP
               </span>
               <div className="hidden sm:block w-16 h-1.5 bg-[var(--vossan-l1-well)] overflow-hidden">
                 <div
-                  className="h-full bg-[var(--endfield-accent)] transition-all duration-300"
+                  className="h-full bg-[var(--endfield-accent)] transition-[width] duration-300"
                   style={{ width: `${xpPct}%` }}
                 />
               </div>
@@ -407,7 +415,7 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
               )}
             </div>
 
-            <div className="inline-flex items-center gap-1.5 font-mono text-[10.5px] font-bold uppercase tracking-[0.1em] text-[var(--ink-primary)] tabular-nums">
+            <div className="inline-flex items-center gap-1 font-mono text-[10.5px] font-bold uppercase tracking-[0.1em] text-[var(--ink-primary)] tabular-nums">
               <Flame className="w-3.5 h-3.5 text-[var(--endfield-signal)]" aria-hidden="true" />
               <span>{activeStreak}D</span>
             </div>
@@ -417,7 +425,7 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
               onClick={handleResetDemo}
               data-testid="demo-reset"
               aria-label="Reset interactive demo"
-              className="mecha-keycap inline-flex items-center gap-1.5 min-h-[36px] px-2.5 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer"
+              className="mecha-demo-btn min-h-[34px] px-2.5 font-mono text-[10px] font-bold uppercase tracking-[0.12em]"
             >
               <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
               <span className="hidden min-[420px]:inline">Reset</span>
@@ -425,16 +433,15 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
           </div>
         </div>
 
-        {/* Fluid FLIP layoutId Mecha Module Tabs (Zero AnimatePresence mode="wait") */}
-        <div
-          className={`relative z-10 flex items-center justify-between gap-2 px-4 sm:px-6 pt-3 pb-2.5 border-b border-[var(--border-subtle)]/70 transition-opacity duration-200 ${
-            focusRunning && activeTab === 'focus' ? 'opacity-50' : 'opacity-100'
-          }`}
-        >
+        {/* Asymmetric Split-Rail Body: Left Vertical Tactical Module Rail + Right Spacious Execution Stage */}
+        <div className="relative z-10 flex flex-col lg:flex-row">
+          {/* Left Vertical Tactical Module Rail (Horizontal Segmented Rail on < lg) */}
           <div
             role="tablist"
             aria-label="Interactive workspace modules"
-            className="mecha-trough inline-flex items-center gap-1 p-1 max-w-full overflow-x-auto"
+            className={`lg:w-[224px] shrink-0 grid grid-cols-3 lg:grid-cols-1 gap-1.5 p-3 lg:p-4 border-b lg:border-b-0 lg:border-r border-[var(--endfield-hairline)] bg-[var(--vossan-l1-well)]/55 transition-opacity duration-200 ${
+              peripheralDim ? 'opacity-45' : 'opacity-100'
+            }`}
           >
             {MODULE_TABS.map((tab) => {
               const selected = activeTab === tab.id;
@@ -446,468 +453,506 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
                   aria-selected={selected}
                   data-testid={`demo-tab-${tab.id}`}
                   onClick={() => selectModule(tab.id)}
-                  className={`relative inline-flex items-center gap-1.5 px-3.5 sm:px-4 min-h-[40px] sm:min-h-[34px] font-mono text-[11px] uppercase tracking-[0.12em] whitespace-nowrap cursor-pointer transition-colors ${
+                  className={`relative flex flex-col justify-center text-left px-3 py-2.5 lg:py-3.5 min-h-[44px] border transition-colors cursor-pointer ${
                     selected
-                      ? 'text-[var(--ink-primary)] font-bold'
-                      : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                      ? 'border-transparent text-[var(--accent-ink)] dark:text-[var(--accent-ink)]'
+                      : 'border-[var(--endfield-hairline)] bg-[var(--vossan-l2-chassis)]/65 text-[var(--ink-secondary)] hover:border-[var(--endfield-accent)] hover:text-[var(--ink-primary)]'
                   }`}
+                  style={{ clipPath: 'polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%)' }}
                 >
                   {selected && (
                     <motion.span
-                      layoutId={`welcome-demo-tab-${tabGroupId}`}
+                      layoutId={`welcome-demo-rail-${tabGroupId}`}
                       transition={reducedMotion ? { duration: 0 } : MECHA_SPRING_SNAPPY}
-                      className="mecha-trough-slider absolute inset-0"
                       aria-hidden="true"
-                    >
-                      <span className="pointer-events-none absolute top-0 left-0 right-[8px] h-[2px] bg-[var(--endfield-accent)]" />
-                    </motion.span>
+                      className="absolute inset-0 z-0 bg-[#0A0B0E] dark:bg-[var(--vossan-l3-focal)]"
+                      style={{
+                        clipPath: 'polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%)',
+                        boxShadow: 'inset 3px 0 0 var(--endfield-signal)',
+                      }}
+                    />
                   )}
-                  <span className="relative z-10 text-[var(--endfield-signal)] font-bold">{tab.num}</span>
-                  <span className="relative z-10">· {tab.label}</span>
+                  <span className="relative z-10 flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.12em]">
+                    <span className={selected ? 'opacity-80' : 'text-[var(--endfield-signal)]'}>
+                      {tab.num}
+                    </span>
+                    <span>· {tab.label}</span>
+                  </span>
+                  <span
+                    className={`relative z-10 hidden lg:block mt-0.5 font-mono text-[9.5px] uppercase tracking-[0.08em] ${
+                      selected ? 'opacity-80' : 'text-[var(--ink-muted)]'
+                    }`}
+                  >
+                    {tab.sub}
+                  </span>
                 </button>
               );
             })}
+            <div className="hidden lg:flex mt-auto pt-4 flex-col gap-1 border-t border-[var(--endfield-hairline)] font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
+              <span>STATE · IN-MEMORY</span>
+              <span className="text-[var(--endfield-accent)]">3 MODULES LINKED</span>
+            </div>
           </div>
-          <span className="hidden md:inline font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
-            {activeTab === 'planner'
-              ? 'CHRONO-RULER + TASK SPINE'
-              : activeTab === 'focus'
-                ? 'LINKED CHRONO-REACTOR'
-                : 'CADENCE ARMOR + LIVE MATRIX'}
-          </span>
-        </div>
 
-        {/* Active Module Stage — Snappy 160ms Directional Cross-Wipe (Never blocks rapid clicks) */}
-        <motion.div
-          key={activeTab}
-          initial={reducedMotion ? false : { opacity: 0, x: tabDir * 14 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={reducedMotion ? { duration: 0 } : { duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-          className="relative z-10 p-4 sm:p-6 min-h-[370px]"
-        >
-          {/* ============================================================== */}
-          {/* MODULE 01 · PLANNER (Aerospace Chrono-Ruler + Vertical Spine)  */}
-          {/* ============================================================== */}
-          {activeTab === 'planner' && (
-            <div className="space-y-4" data-testid="demo-panel-planner">
-              {/* Mini 06:00–23:00 Aerospace Chrono-Ruler with live NOW needle */}
-              <div className="vossan-well p-3 space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--ink-secondary)]">
-                    FLIGHT CHRONO-RULER · 06:00–23:00
-                  </span>
-                  <span className="font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--endfield-signal)] tabular-nums">
-                    NOW 14:20
-                  </span>
+          {/* Right Spacious Execution Stage */}
+          <motion.div
+            key={activeTab}
+            initial={reducedMotion ? false : { opacity: 0, x: tabDir * 12 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={reducedMotion ? { duration: 0 } : { duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+            className="flex-1 min-w-0 p-4 sm:p-6 min-h-[380px]"
+          >
+            {/* ============================================================ */}
+            {/* MODULE 01 · PLANNER (18-Tick SVG Chrono-Ruler + Task Spine)  */}
+            {/* ============================================================ */}
+            {activeTab === 'planner' && (
+              <div className="space-y-4" data-testid="demo-panel-planner">
+                {/* Integrated 18-Tick SVG 06:00–23:00 Chrono-Ruler (Zero .vossan-well box) */}
+                <div className="space-y-2 pb-3 border-b border-[var(--endfield-hairline)]">
+                  <div className="flex items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-[0.14em]">
+                    <span className="font-bold text-[var(--ink-secondary)]">
+                      CHRONO-RULER · 06:00–23:00
+                    </span>
+                    <span className="font-bold text-[var(--endfield-signal)] tabular-nums">
+                      NOW 14:20
+                    </span>
+                  </div>
+
+                  <svg
+                    viewBox="0 0 680 34"
+                    className="w-full h-9 overflow-visible"
+                    role="img"
+                    aria-label="06:00 to 23:00 daily flight chrono-ruler with live 14:20 indicator"
+                  >
+                    <line x1="8" y1="14" x2="672" y2="14" stroke="var(--endfield-hairline-strong)" strokeWidth="1" />
+                    {CHRONO_HOURS.map((hour, idx) => {
+                      const x = 8 + (idx / 17) * 664;
+                      const isMajor = idx % 3 === 0 || hour === 23;
+                      return (
+                        <g key={hour}>
+                          <line
+                            x1={x}
+                            y1={isMajor ? 4 : 9}
+                            x2={x}
+                            y2={14}
+                            stroke={isMajor ? 'var(--endfield-accent)' : 'var(--endfield-hairline-strong)'}
+                            strokeWidth={isMajor ? '1.5' : '1'}
+                          />
+                          {isMajor && (
+                            <text
+                              x={x}
+                              y="29"
+                              textAnchor={idx === 0 ? 'start' : hour === 23 ? 'end' : 'middle'}
+                              fontFamily="var(--font-mono)"
+                              fontSize="9"
+                              fill="var(--ink-muted)"
+                            >
+                              {String(hour).padStart(2, '0')}:00
+                            </text>
+                          )}
+                        </g>
+                      );
+                    })}
+                    {/* Live NOW 14:20 Needle (8.33h into 17h span) */}
+                    <line
+                      x1={8 + (8.33 / 17) * 664}
+                      y1="0"
+                      x2={8 + (8.33 / 17) * 664}
+                      y2="20"
+                      stroke="var(--endfield-signal)"
+                      strokeWidth="2"
+                    />
+                    <polygon
+                      points={`${8 + (8.33 / 17) * 664 - 4},0 ${8 + (8.33 / 17) * 664 + 4},0 ${8 + (8.33 / 17) * 664},5`}
+                      fill="var(--endfield-signal)"
+                    />
+                  </svg>
+
+                  {/* Hairline Phase Filter Strip */}
+                  <div className="grid grid-cols-3 border border-[var(--endfield-hairline)] divide-x divide-[var(--endfield-hairline)]">
+                    {(
+                      [
+                        { id: 'morning', label: 'Morning', span: '06–12', count: phaseCounts.morning },
+                        { id: 'afternoon', label: 'Afternoon', span: '12–18', count: phaseCounts.afternoon },
+                        { id: 'evening', label: 'Evening', span: '18–23', count: phaseCounts.evening },
+                      ] as const
+                    ).map((phase) => {
+                      const isActive = phaseFilter === phase.id;
+                      return (
+                        <button
+                          key={phase.id}
+                          type="button"
+                          onClick={() => setPhaseFilter(isActive ? 'all' : phase.id)}
+                          data-active={isActive ? 'true' : undefined}
+                          className={`flex items-center justify-between gap-1 px-2.5 py-1.5 min-h-[34px] text-left cursor-pointer transition-colors ${
+                            isActive
+                              ? 'bg-[var(--vossan-chassis-tint)] text-[var(--ink-primary)]'
+                              : 'bg-transparent text-[var(--ink-secondary)] hover:bg-[var(--vossan-l1-well)]/60'
+                          }`}
+                        >
+                          <span className="font-mono text-[10px] font-bold uppercase tracking-[0.1em] truncate">
+                            {phase.label}
+                            <span className="hidden sm:inline font-normal text-[var(--ink-muted)] ml-1.5">
+                              {phase.span}
+                            </span>
+                          </span>
+                          <span className="font-mono text-[11px] font-bold tabular-nums text-[var(--endfield-accent)]">
+                            {phase.count}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-                <div className="relative h-7 border-y border-[var(--border-subtle)] flex items-end justify-between px-1">
-                  {/* Live NOW vertical needle */}
-                  <span
-                    aria-hidden="true"
-                    className="pointer-events-none absolute top-0 bottom-0 left-[49%] w-[2px] bg-[var(--endfield-signal)] z-10"
+
+                {/* 1-Line Quick-Add */}
+                <form onSubmit={handleQuickAddTask} className="vossan-command-well flex items-center gap-2 px-3 py-1.5">
+                  <Plus className="w-4 h-4 text-[var(--endfield-accent)] shrink-0" aria-hidden="true" />
+                  <input
+                    type="text"
+                    value={quickTaskTitle}
+                    onChange={(e) => setQuickTaskTitle(e.target.value)}
+                    placeholder="Quick-add task to today's flight plan..."
+                    aria-label="Quick-add demo task"
+                    className="flex-1 min-w-0 bg-transparent text-xs sm:text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none min-h-[34px]"
                   />
-                  {RULER_HOURS.map((hour) => (
-                    <div key={hour} className="flex flex-col items-center gap-0.5">
-                      <span className="h-2 w-px bg-[var(--border-strong)]" />
-                      <span className="font-mono text-[9.5px] tabular-nums text-[var(--ink-muted)]">
-                        {String(hour).padStart(2, '0')}:00
-                      </span>
+                  <button
+                    type="submit"
+                    className="mecha-demo-btn min-h-[32px] px-3 font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--ink-primary)] shrink-0"
+                  >
+                    Add
+                  </button>
+                </form>
+
+                {/* Vertical Chrono-Spine Task Strips */}
+                <div className="vossan-chrono-spine space-y-2.5" data-testid="demo-chrono-spine">
+                  {visibleTasks.map((task) => (
+                    <div key={task.id} className="relative">
+                      <span
+                        aria-hidden="true"
+                        data-testid="demo-spine-pip"
+                        className={`pointer-events-none absolute -left-[17px] top-1/2 -translate-y-1/2 h-[5px] w-[5px] ${
+                          task.completed
+                            ? 'bg-[var(--signal-emerald)]'
+                            : 'bg-[var(--endfield-accent)]'
+                        }`}
+                      />
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute -left-[12px] top-1/2 -translate-y-1/2 w-[12px] h-px bg-[var(--endfield-hairline-strong)]"
+                      />
+                      <div
+                        data-completed={task.completed ? 'true' : 'false'}
+                        data-just-completed={justCompletedId === task.id ? 'true' : undefined}
+                        data-testid={`demo-task-${task.id}`}
+                        className="vossan-habit-bay relative flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 px-3.5 py-2.5"
+                      >
+                        <div className="flex items-center gap-3 min-w-0 flex-1">
+                          <button
+                            type="button"
+                            onClick={(e) => toggleTaskComplete(task.id, e)}
+                            data-testid={`demo-task-toggle-${task.id}`}
+                            aria-pressed={task.completed}
+                            aria-label={task.completed ? `Undo ${task.title}` : `Complete ${task.title}`}
+                            className={`inline-flex items-center justify-center min-h-[38px] min-w-[38px] sm:min-h-[28px] sm:min-w-[28px] border cursor-pointer transition-colors shrink-0 ${
+                              task.completed
+                                ? 'bg-[var(--signal-emerald)] border-[var(--signal-emerald)] text-[#04100B]'
+                                : 'border-[var(--endfield-hairline-strong)] bg-[var(--vossan-l1-well)] text-transparent hover:border-[var(--endfield-accent)]'
+                            }`}
+                          >
+                            <Check className="w-3.5 h-3.5" strokeWidth={2.75} aria-hidden="true" />
+                          </button>
+
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span className="font-mono text-[9.5px] font-bold uppercase tracking-[0.12em] text-[var(--endfield-signal)] tabular-nums">
+                                {task.time}
+                              </span>
+                              <span className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
+                                {task.code} · {task.durationMin}M
+                              </span>
+                            </div>
+                            <p
+                              className={`text-sm font-semibold truncate ${
+                                task.completed ? 'line-through text-[var(--ink-muted)]' : 'text-[var(--ink-primary)]'
+                              }`}
+                            >
+                              {task.title}
+                            </p>
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => handoffTaskToFocus(task)}
+                          data-testid={`demo-focus-handoff-${task.id}`}
+                          className="mecha-demo-btn min-h-[38px] sm:min-h-[30px] px-3 font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--endfield-accent)] shrink-0 ml-auto"
+                        >
+                          <Timer className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Focus</span>
+                          <ArrowRight className="w-3 h-3" aria-hidden="true" />
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>
-
-                {/* Clickable Phase Load Strips */}
-                <div className="grid grid-cols-3 gap-1.5">
-                  {(
-                    [
-                      { id: 'morning', label: 'Morning', span: '06–12', count: phaseCounts.morning },
-                      { id: 'afternoon', label: 'Afternoon', span: '12–18', count: phaseCounts.afternoon },
-                      { id: 'evening', label: 'Evening', span: '18–23', count: phaseCounts.evening },
-                    ] as const
-                  ).map((phase) => {
-                    const isActive = phaseFilter === phase.id;
-                    return (
-                      <button
-                        key={phase.id}
-                        type="button"
-                        onClick={() => setPhaseFilter(isActive ? 'all' : phase.id)}
-                        data-active={isActive ? 'true' : undefined}
-                        className="vossan-chrono-zone flex items-center justify-between gap-1 px-2.5 py-1.5 min-h-[40px] sm:min-h-[32px] border border-[var(--border-subtle)] text-left cursor-pointer"
-                      >
-                        <span className="min-w-0">
-                          <span className="block font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--ink-primary)] truncate">
-                            {phase.label}
-                          </span>
-                          <span className="hidden sm:block font-mono text-[9px] text-[var(--ink-muted)] tabular-nums">
-                            {phase.span}
-                          </span>
-                        </span>
-                        <span className="font-mono text-[11px] font-bold tabular-nums text-[var(--endfield-accent)]">
-                          {phase.count}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
               </div>
+            )}
 
-              {/* 1-Line Inline Quick-Add */}
-              <form onSubmit={handleQuickAddTask} className="vossan-command-well flex items-center gap-2 px-3 py-1.5">
-                <Plus className="w-4 h-4 text-[var(--endfield-accent)] shrink-0" aria-hidden="true" />
-                <input
-                  type="text"
-                  value={quickTaskTitle}
-                  onChange={(e) => setQuickTaskTitle(e.target.value)}
-                  placeholder="Quick-add task to today's flight plan..."
-                  aria-label="Quick-add demo task"
-                  className="flex-1 min-w-0 bg-transparent text-xs sm:text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none min-h-[36px]"
-                />
-                <button
-                  type="submit"
-                  className="mecha-keycap min-h-[36px] px-3 font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--ink-primary)] cursor-pointer shrink-0"
-                >
-                  Add
-                </button>
-              </form>
-
-              {/* Vertical Chrono-Spine Task Strips */}
-              <div className="vossan-chrono-spine space-y-2.5" data-testid="demo-chrono-spine">
-                {visibleTasks.map((task) => (
-                  <div key={task.id} className="relative">
-                    {/* 5px square pip dead-center on 5.5px spine + 12px flush tick */}
-                    <span
-                      aria-hidden="true"
-                      data-testid="demo-spine-pip"
-                      className={`pointer-events-none absolute -left-[17px] top-1/2 -translate-y-1/2 h-[5px] w-[5px] ${
-                        task.completed
-                          ? 'bg-[var(--signal-emerald)]'
-                          : 'bg-[var(--endfield-accent)]'
-                      }`}
-                    />
-                    <span
-                      aria-hidden="true"
-                      className="pointer-events-none absolute -left-[12px] top-1/2 -translate-y-1/2 w-[12px] h-px bg-[var(--border-subtle)]"
-                    />
-                    <div
-                      data-completed={task.completed ? 'true' : 'false'}
-                      data-testid={`demo-task-${task.id}`}
-                      className="vossan-habit-bay relative flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 px-3.5 py-2.5"
-                    >
-                    <div className="flex items-center gap-3 min-w-0 flex-1">
-                      <button
-                        type="button"
-                        onClick={(e) => toggleTaskComplete(task.id, e)}
-                        data-testid={`demo-task-toggle-${task.id}`}
-                        aria-pressed={task.completed}
-                        aria-label={task.completed ? `Undo ${task.title}` : `Complete ${task.title}`}
-                        className={`inline-flex items-center justify-center min-h-[40px] min-w-[40px] sm:min-h-[30px] sm:min-w-[30px] border cursor-pointer transition-colors shrink-0 ${
-                          task.completed
-                            ? 'bg-[var(--signal-emerald)] border-[var(--signal-emerald)] text-[#04100B]'
-                            : 'border-[var(--border-strong)] bg-[var(--vossan-l1-well)] text-transparent hover:border-[var(--endfield-accent)]'
-                        }`}
-                      >
-                        <Check className="w-4 h-4" strokeWidth={2.75} aria-hidden="true" />
-                      </button>
-
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono text-[9.5px] font-bold uppercase tracking-[0.12em] text-[var(--endfield-signal)] tabular-nums">
-                            {task.time}
-                          </span>
-                          <span className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
-                            {task.code} · {task.durationMin}M
-                          </span>
-                        </div>
-                        <p
-                          className={`text-sm font-semibold truncate ${
-                            task.completed ? 'line-through text-[var(--ink-muted)]' : 'text-[var(--ink-primary)]'
-                          }`}
-                        >
-                          {task.title}
-                        </p>
-                      </div>
+            {/* ============================================================ */}
+            {/* MODULE 02 · FOCUS (Unboxed Chrono-Reactor Stage)             */}
+            {/* ============================================================ */}
+            {activeTab === 'focus' && (
+              <div className="grid md:grid-cols-12 gap-6 items-center" data-testid="demo-panel-focus">
+                <div className="md:col-span-6 space-y-5">
+                  <div
+                    data-testid="demo-focus-linked-task"
+                    className="pl-3.5 py-1 border-l-[3px] border-l-[var(--endfield-accent)] space-y-1"
+                  >
+                    <div className="flex items-center gap-2 font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--endfield-accent)]">
+                      <Target className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>LOCKED OBJECTIVE · {linkedTask?.code ?? 'PRI-01'}</span>
                     </div>
+                    <p className="font-display text-lg font-bold text-[var(--ink-primary)]">
+                      {linkedTask?.title ?? 'Deep work session'}
+                    </p>
+                    <p className="font-mono text-[10.5px] text-[var(--ink-muted)]">
+                      {focusRunning
+                        ? 'PERIPHERAL CHROME DIMMED · CHRONO ENGAGED'
+                        : 'READY TO ENGAGE · +25 XP ON COMPLETION'}
+                    </p>
+                  </div>
 
+                  {/* Chamfered Preset Switches */}
+                  <div
+                    className={`flex items-center gap-2 transition-opacity duration-200 ${
+                      focusRunning ? 'opacity-40' : 'opacity-100'
+                    }`}
+                  >
+                    {([15, 25, 45] as const).map((min) => {
+                      const active = focusPresetMin === min;
+                      return (
+                        <button
+                          key={min}
+                          type="button"
+                          data-active={active ? 'true' : 'false'}
+                          onClick={() => {
+                            setFocusPresetMin(min);
+                            setFocusRemainingSec(min * 60);
+                            setFocusRunning(false);
+                          }}
+                          className="mecha-demo-btn flex-1 min-h-[38px] font-mono text-xs font-bold uppercase tracking-[0.1em]"
+                        >
+                          {min}M
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Engage / Pause + Reset */}
+                  <div className="flex items-center gap-2.5">
                     <button
                       type="button"
-                      onClick={() => handoffTaskToFocus(task)}
-                      data-testid={`demo-focus-handoff-${task.id}`}
-                      className="mecha-keycap inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-[32px] px-3 font-mono text-[10.5px] font-bold uppercase tracking-[0.1em] text-[var(--endfield-accent)] hover:text-[var(--ink-primary)] cursor-pointer shrink-0 ml-auto"
+                      onClick={() => {
+                        setFocusRunning((r) => !r);
+                        triggerMicroHaptic('confirm', { reducedMotion });
+                      }}
+                      data-testid="demo-focus-toggle"
+                      className="vossan-focal-cta flex-1 min-h-[44px] px-5 text-xs"
                     >
-                      <Timer className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Focus</span>
-                      <ArrowRight className="w-3 h-3" aria-hidden="true" />
+                      {focusRunning ? (
+                        <>
+                          <Pause className="w-4 h-4" aria-hidden="true" />
+                          <span>Pause Reactor</span>
+                        </>
+                      ) : (
+                        <>
+                          <Play className="w-4 h-4" aria-hidden="true" />
+                          <span>Engage Focus</span>
+                        </>
+                      )}
                     </button>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFocusRunning(false);
+                        setFocusRemainingSec(focusPresetMin * 60);
+                      }}
+                      aria-label="Reset focus timer"
+                      className="mecha-demo-btn min-h-[44px] min-w-[44px]"
+                    >
+                      <RotateCcw className="w-4 h-4" aria-hidden="true" />
+                    </button>
                   </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* ============================================================== */}
-          {/* MODULE 02 · FOCUS (Chrono-Reactor Stage Linked From Planner)   */}
-          {/* ============================================================== */}
-          {activeTab === 'focus' && (
-            <div
-              className="grid md:grid-cols-12 gap-5 items-center"
-              data-testid="demo-panel-focus"
-            >
-              {/* Left: Linked Task Banner + Presets + Controls */}
-              <div className="md:col-span-6 space-y-4">
-                <div
-                  data-testid="demo-focus-linked-task"
-                  className="vossan-well p-3.5 border-l-[3px] border-l-[var(--endfield-accent)] space-y-1"
-                >
-                  <div className="flex items-center gap-2 font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--endfield-accent)]">
-                    <Target className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>LOCKED OBJECTIVE · {linkedTask?.code ?? 'PRI-01'}</span>
-                  </div>
-                  <p className="font-display text-base font-bold text-[var(--ink-primary)]">
-                    {linkedTask?.title ?? 'Deep work session'}
-                  </p>
-                  <p className="font-mono text-[10.5px] text-[var(--ink-muted)]">
-                    {focusRunning
-                      ? 'PERIPHERAL CHROME DIMMED · CHRONO ENGAGED'
-                      : 'READY TO ENGAGE · +25 XP ON COMPLETION'}
-                  </p>
                 </div>
 
-                {/* Preset Duration Selector */}
-                <div
-                  className={`flex items-center gap-2 transition-opacity duration-200 ${
-                    focusRunning ? 'opacity-45' : 'opacity-100'
-                  }`}
-                >
-                  {([15, 25, 45] as const).map((min) => {
-                    const active = focusPresetMin === min;
-                    return (
-                      <button
-                        key={min}
-                        type="button"
-                        onClick={() => {
-                          setFocusPresetMin(min);
-                          setFocusRemainingSec(min * 60);
-                          setFocusRunning(false);
-                        }}
-                        className={`flex-1 min-h-[40px] font-mono text-xs font-bold uppercase tracking-[0.1em] border cursor-pointer transition-colors ${
-                          active
-                            ? 'border-[var(--endfield-accent)] bg-[var(--vossan-chassis-tint)] text-[var(--ink-primary)]'
-                            : 'border-[var(--border-subtle)] bg-[var(--vossan-l1-well)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
-                        }`}
-                      >
-                        {min}M
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* Play / Pause / Reset Controls */}
-                <div className="flex items-center gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setFocusRunning((r) => !r);
-                      triggerMicroHaptic('confirm', { reducedMotion });
-                    }}
-                    data-testid="demo-focus-toggle"
-                    className="vossan-focal-cta flex-1 min-h-[44px] px-5 text-xs"
-                  >
-                    {focusRunning ? (
-                      <>
-                        <Pause className="w-4 h-4" aria-hidden="true" />
-                        <span>Pause Reactor</span>
-                      </>
-                    ) : (
-                      <>
-                        <Play className="w-4 h-4" aria-hidden="true" />
-                        <span>Engage Focus</span>
-                      </>
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setFocusRunning(false);
-                      setFocusRemainingSec(focusPresetMin * 60);
-                    }}
-                    aria-label="Reset focus timer"
-                    className="mecha-keycap min-h-[44px] min-w-[44px] inline-flex items-center justify-center text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer"
-                  >
-                    <RotateCcw className="w-4 h-4" aria-hidden="true" />
-                  </button>
-                </div>
-              </div>
-
-              {/* Right: Precision Hexagonal / Segmented Chrono-Reactor Dial */}
-              <div className="md:col-span-6 flex items-center justify-center">
-                <div className="relative w-[210px] h-[210px] sm:w-[232px] sm:h-[232px] flex items-center justify-center">
-                  <svg viewBox="0 0 200 200" className="w-full h-full" aria-hidden="true">
-                    {/* Outer Hex Frame */}
-                    <polygon
-                      points="100,8 180,54 180,146 100,192 20,146 20,54"
-                      fill="var(--vossan-l1-well)"
-                      fillOpacity="0.72"
-                      stroke="var(--border-strong)"
-                      strokeWidth="1.2"
-                    />
-                    {/* 48 Precision Ticks */}
-                    {FOCUS_TICKS.map((t) => (
-                      <line
-                        key={t.i}
-                        x1={t.x1}
-                        y1={t.y1}
-                        x2={t.x2}
-                        y2={t.y2}
-                        stroke={t.major ? 'var(--endfield-accent)' : 'var(--border-strong)'}
-                        strokeWidth={t.major ? '1.6' : '0.9'}
-                        strokeOpacity={t.major ? '0.8' : '0.4'}
+                {/* Commanding Segmented SVG Chrono-Reactor Dial */}
+                <div className="md:col-span-6 flex items-center justify-center">
+                  <div className="relative w-[216px] h-[216px] sm:w-[240px] sm:h-[240px] flex items-center justify-center">
+                    <svg viewBox="0 0 200 200" className="w-full h-full" aria-hidden="true">
+                      <polygon
+                        points="100,8 180,54 180,146 100,192 20,146 20,54"
+                        fill="var(--vossan-l1-well)"
+                        fillOpacity="0.65"
+                        stroke="var(--endfield-hairline-strong)"
+                        strokeWidth="1.2"
                       />
-                    ))}
-                    {/* Progress Track & Live Arc */}
-                    <circle
-                      cx="100"
-                      cy="100"
-                      r="64"
-                      fill="none"
-                      stroke="var(--border-subtle)"
-                      strokeWidth="5"
-                    />
-                    <circle
-                      cx="100"
-                      cy="100"
-                      r="64"
-                      fill="none"
-                      stroke={focusRunning ? 'var(--signal-emerald)' : 'var(--endfield-accent)'}
-                      strokeWidth="5"
-                      strokeLinecap="butt"
-                      strokeDasharray={focusCircumference}
-                      strokeDashoffset={focusDashOffset}
-                      transform="rotate(-90 100 100)"
-                      className="transition-[stroke-dashoffset] duration-300"
-                    />
-                  </svg>
-                  <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
-                    <span className="font-mono text-[9.5px] font-bold uppercase tracking-[0.16em] text-[var(--endfield-signal)]">
-                      {focusRunning ? 'LOCKED IN' : 'STANDBY'}
-                    </span>
-                    <span
-                      role="timer"
-                      data-testid="demo-focus-clock"
-                      className="mt-0.5 font-hud text-3xl sm:text-[34px] font-black tabular-nums text-[var(--ink-primary)] tracking-tight"
-                    >
-                      {formatClock(focusRemainingSec)}
-                    </span>
-                    <span className="mt-0.5 font-mono text-[9.5px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
-                      {focusPresetMin}M BLOCK
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* ============================================================== */}
-          {/* MODULE 03 · HABITS (Cadence Armor Strips + Live Matrix)        */}
-          {/* ============================================================== */}
-          {activeTab === 'habits' && (
-            <div className="grid lg:grid-cols-12 gap-5 items-start" data-testid="demo-panel-habits">
-              {/* Left: Interactive Binary & Quantitative Habit Armor Strips */}
-              <div className="lg:col-span-7 space-y-2.5">
-                {habits.map((habit) => {
-                  const isDone = habit.current >= habit.target;
-                  return (
-                    <div
-                      key={habit.id}
-                      data-completed={isDone ? 'true' : 'false'}
-                      data-testid={`demo-habit-${habit.id}`}
-                      className="vossan-habit-bay flex items-center justify-between gap-3 px-3.5 py-2.5"
-                    >
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2 font-mono text-[9.5px] uppercase tracking-[0.12em]">
-                          <span className="text-[var(--ink-muted)]">{habit.schedule}</span>
-                          <span className="text-[var(--endfield-signal)] font-bold tabular-nums">
-                            {habit.streak}D STREAK
-                          </span>
-                        </div>
-                        <p className="text-sm font-semibold text-[var(--ink-primary)] truncate">
-                          {habit.name}
-                        </p>
-                        {habit.kind === 'quantitative' && (
-                          <p className="font-mono text-[10px] text-[var(--ink-secondary)] tabular-nums">
-                            {habit.current} / {habit.target} {habit.unit}
-                          </p>
-                        )}
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={(e) => toggleOrIncrementHabit(habit.id, e)}
-                        data-testid={`demo-habit-latch-${habit.id}`}
-                        data-locked={isDone ? 'true' : 'false'}
-                        className="vossan-arm-latch min-h-[40px] sm:min-h-[34px] px-3.5 font-mono text-[10.5px] font-bold uppercase tracking-[0.1em] cursor-pointer shrink-0"
-                      >
-                        {isDone
-                          ? 'Locked'
-                          : habit.kind === 'quantitative'
-                            ? `+1 ${habit.unit ?? ''}`
-                            : 'Mark Done'}
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-
-              {/* Right: Razor-Sharp Live 5-Week Cadence Matrix */}
-              <div className="lg:col-span-5 vossan-well p-3.5 space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--ink-primary)]">
-                    CADENCE MATRIX · 35D
-                  </span>
-                  <span className="font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--signal-emerald)] tabular-nums">
-                    {completedHabitsCount}/{habits.length} TODAY
-                  </span>
-                </div>
-
-                <div
-                  className="grid grid-cols-7 gap-1.5 max-w-[252px] mx-auto"
-                  role="img"
-                  aria-label={`35-day habit cadence matrix, ${completedHabitsCount} of ${habits.length} habits completed today`}
-                >
-                  {DEMO_HEATMAP.map((baseLevel, idx) => {
-                    const isToday = idx === DEMO_HEATMAP.length - 1;
-                    const levelVal = isToday ? todayHeatIntensity : baseLevel;
-                    const bg =
-                      levelVal === 0
-                        ? 'bg-[var(--vossan-l0-void)] border-[var(--border-subtle)]'
-                        : levelVal === 1
-                          ? 'bg-[var(--endfield-accent)]/20 border-[var(--endfield-accent)]/35'
-                          : levelVal === 2
-                            ? 'bg-[var(--endfield-accent)]/45 border-[var(--endfield-accent)]/60'
-                            : levelVal === 3
-                              ? 'bg-[var(--signal-emerald)]/65 border-[var(--signal-emerald)]'
-                              : 'bg-[var(--signal-emerald)] border-[var(--signal-emerald)]';
-                    return (
+                      {FOCUS_TICKS.map((t) => (
+                        <line
+                          key={t.i}
+                          x1={t.x1}
+                          y1={t.y1}
+                          x2={t.x2}
+                          y2={t.y2}
+                          stroke={t.major ? 'var(--endfield-accent)' : 'var(--endfield-hairline-strong)'}
+                          strokeWidth={t.major ? '1.6' : '0.9'}
+                          strokeOpacity={t.major ? '0.85' : '0.45'}
+                        />
+                      ))}
+                      <circle
+                        cx="100"
+                        cy="100"
+                        r="64"
+                        fill="none"
+                        stroke="var(--endfield-hairline)"
+                        strokeWidth="5"
+                      />
+                      <circle
+                        cx="100"
+                        cy="100"
+                        r="64"
+                        fill="none"
+                        stroke={focusRunning ? 'var(--signal-emerald)' : 'var(--endfield-accent)'}
+                        strokeWidth="5"
+                        strokeLinecap="butt"
+                        strokeDasharray={focusCircumference}
+                        strokeDashoffset={focusDashOffset}
+                        transform="rotate(-90 100 100)"
+                        className="transition-[stroke-dashoffset] duration-300"
+                      />
+                    </svg>
+                    <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
+                      <span className="font-mono text-[9.5px] font-bold uppercase tracking-[0.16em] text-[var(--endfield-signal)]">
+                        {focusRunning ? 'LOCKED IN' : 'STANDBY'}
+                      </span>
                       <span
-                        key={idx}
-                        data-testid={isToday ? 'demo-cadence-today' : undefined}
-                        data-intensity={levelVal}
-                        className={`aspect-square border transition-colors duration-200 ${bg} ${
-                          isToday ? 'ring-1 ring-[var(--endfield-signal)] ring-offset-1 ring-offset-[var(--vossan-l1-well)]' : ''
-                        }`}
-                      />
+                        role="timer"
+                        data-testid="demo-focus-clock"
+                        className="mt-0.5 font-hud text-3xl sm:text-[36px] font-black tabular-nums text-[var(--ink-primary)] tracking-tight"
+                      >
+                        {formatClock(focusRemainingSec)}
+                      </span>
+                      <span className="mt-0.5 font-mono text-[9.5px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
+                        {focusPresetMin}M BLOCK
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* ============================================================ */}
+            {/* MODULE 03 · HABITS (Habit Bays + Hairline 35D Cadence Matrix) */}
+            {/* ============================================================ */}
+            {activeTab === 'habits' && (
+              <div className="grid lg:grid-cols-12 gap-5 items-start" data-testid="demo-panel-habits">
+                <div className="lg:col-span-7 space-y-2.5">
+                  {habits.map((habit) => {
+                    const isDone = habit.current >= habit.target;
+                    return (
+                      <div
+                        key={habit.id}
+                        data-completed={isDone ? 'true' : 'false'}
+                        data-just-completed={justCompletedId === habit.id ? 'true' : undefined}
+                        data-testid={`demo-habit-${habit.id}`}
+                        className="vossan-habit-bay flex items-center justify-between gap-3 px-3.5 py-2.5"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 font-mono text-[9.5px] uppercase tracking-[0.12em]">
+                            <span className="text-[var(--ink-muted)]">{habit.schedule}</span>
+                            <span className="text-[var(--endfield-signal)] font-bold tabular-nums">
+                              {habit.streak}D STREAK
+                            </span>
+                          </div>
+                          <p className="text-sm font-semibold text-[var(--ink-primary)] truncate">
+                            {habit.name}
+                          </p>
+                          {habit.kind === 'quantitative' && (
+                            <p className="font-mono text-[10px] text-[var(--ink-secondary)] tabular-nums">
+                              {habit.current} / {habit.target} {habit.unit}
+                            </p>
+                          )}
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={(e) => toggleOrIncrementHabit(habit.id, e)}
+                          data-testid={`demo-habit-latch-${habit.id}`}
+                          data-locked={isDone ? 'true' : 'false'}
+                          className="vossan-arm-latch min-h-[38px] sm:min-h-[32px] px-3.5 font-mono text-[10.5px] font-bold uppercase tracking-[0.1em] cursor-pointer shrink-0"
+                        >
+                          {isDone
+                            ? 'Locked'
+                            : habit.kind === 'quantitative'
+                              ? `+1 ${habit.unit ?? ''}`
+                              : 'Mark Done'}
+                        </button>
+                      </div>
                     );
                   })}
                 </div>
 
-                <div className="flex items-center justify-between font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-muted)] pt-1 border-t border-[var(--border-subtle)]">
-                  <span>5 WEEKS AGO</span>
-                  <span className="text-[var(--endfield-signal)] font-bold">TODAY</span>
+                {/* Hairline-Framed 35D Cadence Matrix (Zero .vossan-well box) */}
+                <div className="lg:col-span-5 border border-[var(--endfield-hairline)] bg-[var(--vossan-l1-well)]/50 p-4 space-y-3">
+                  <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--endfield-hairline)]">
+                    <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--ink-primary)]">
+                      CADENCE MATRIX · 35D
+                    </span>
+                    <span className="font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--signal-emerald)] tabular-nums">
+                      {completedHabitsCount}/{habits.length} TODAY
+                    </span>
+                  </div>
+
+                  <div
+                    className="grid grid-cols-7 gap-1.5 max-w-[244px] mx-auto"
+                    role="img"
+                    aria-label={`35-day habit cadence matrix, ${completedHabitsCount} of ${habits.length} habits completed today`}
+                  >
+                    {DEMO_HEATMAP.map((baseLevel, idx) => {
+                      const isToday = idx === DEMO_HEATMAP.length - 1;
+                      const levelVal = isToday ? todayHeatIntensity : baseLevel;
+                      const bg =
+                        levelVal === 0
+                          ? 'bg-[var(--vossan-l0-void)] border-[var(--endfield-hairline)]'
+                          : levelVal === 1
+                            ? 'bg-[var(--endfield-accent)]/20 border-[var(--endfield-accent)]/40'
+                            : levelVal === 2
+                              ? 'bg-[var(--endfield-accent)]/45 border-[var(--endfield-accent)]/65'
+                              : levelVal === 3
+                                ? 'bg-[var(--signal-emerald)]/65 border-[var(--signal-emerald)]'
+                                : 'bg-[var(--signal-emerald)] border-[var(--signal-emerald)]';
+                      return (
+                        <span
+                          key={idx}
+                          data-testid={isToday ? 'demo-cadence-today' : undefined}
+                          data-intensity={levelVal}
+                          className={`aspect-square border transition-colors duration-200 ${bg} ${
+                            isToday ? 'ring-1 ring-[var(--endfield-signal)] ring-offset-1 ring-offset-[var(--vossan-l1-well)]' : ''
+                          }`}
+                        />
+                      );
+                    })}
+                  </div>
+
+                  <div className="flex items-center justify-between font-mono text-[9.5px] uppercase tracking-[0.12em] text-[var(--ink-muted)] pt-2 border-t border-[var(--endfield-hairline)]">
+                    <span>5 WEEKS AGO</span>
+                    <span className="text-[var(--endfield-signal)] font-bold">TODAY</span>
+                  </div>
                 </div>
               </div>
-            </div>
-          )}
-        </motion.div>
+            )}
+          </motion.div>
+        </div>
 
         {/* Local Geometric Reticle Lock-On Overlay (Zero Cheap Particles) */}
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-30 overflow-hidden">
