@@ -60,7 +60,7 @@ const sectionWrap = 'relative max-w-7xl mx-auto px-4 sm:px-6 py-16 sm:py-24 scro
 
 const LiveDemoSkeleton: React.FC = () => (
   <div
-    className="vossan-bay-hero relative overflow-hidden min-h-[460px] flex flex-col"
+    className="mecha-demo-terminal relative overflow-hidden min-h-[460px] flex flex-col"
     aria-busy="true"
     aria-label="Loading interactive Vossan OS preview"
   >
@@ -219,11 +219,15 @@ export const ModulesSection: React.FC = () => (
       title="Eight modules, one local vault"
       sub="Every check-in, workout, meal, and focus block feeds your Daily Core without leaving your device."
     />
-    <Reveal as="ul" className="mt-8 grid grid-cols-1 md:grid-cols-12 gap-4">
+    <Reveal
+      as="ul"
+      className="mt-8 grid grid-cols-1 md:grid-cols-12 gap-px bg-[var(--endfield-hairline)] border border-[var(--endfield-hairline)]"
+    >
       {FEATURE_MODULES.map((m, idx) => {
         const Icon = FEATURE_ICONS[m.icon];
         const accent = MODULE_ACCENTS[m.icon];
         const isFlagship = idx < 2;
+        const numTag = String(idx + 1).padStart(2, '0');
         return (
           <RevealItem
             as="li"
@@ -232,32 +236,25 @@ export const ModulesSection: React.FC = () => (
           >
             <Link
               to={`/features/${m.slug}`}
-              className={`${
-                isFlagship ? 'vossan-bay-hero' : 'vossan-bay'
-              } vossan-interactive group relative h-full p-5 flex flex-col justify-between gap-4 overflow-hidden focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent-primary)]`}
+              className="group relative h-full p-5 sm:p-6 flex flex-col justify-between gap-4 bg-[var(--vossan-l0-void)] hover:bg-[var(--vossan-l2-chassis)] transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--endfield-accent)]"
             >
-              {/* Module-Colored Top Optical Accent Hairline */}
-              {accent.spectral ? (
-                <span aria-hidden="true" className="ai-spectral-rail pointer-events-none absolute top-0 inset-x-0 h-[2px]" />
-              ) : (
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute top-0 inset-x-0 h-[2px] opacity-80 group-hover:opacity-100 transition-opacity"
-                  style={{ background: `linear-gradient(90deg, ${accent.color} 0%, transparent 86%)` }}
-                />
-              )}
-              <div className={isFlagship ? 'grid sm:grid-cols-12 gap-4 items-center relative z-10' : 'space-y-3 relative z-10'}>
-                <div className={isFlagship ? 'sm:col-span-7 space-y-2' : 'space-y-2.5'}>
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute top-0 left-0 w-10 h-[2px] opacity-85 group-hover:w-24 transition-all duration-150"
+                style={{ backgroundColor: accent.color }}
+              />
+              <div className={isFlagship ? 'grid sm:grid-cols-12 gap-4 items-center' : 'space-y-3'}>
+                <div className={isFlagship ? 'sm:col-span-7 space-y-2' : 'space-y-2'}>
                   <div className="flex items-center justify-between gap-2">
-                    <span
-                      className="w-8 h-8 chamfer-xs border border-[var(--border-subtle)] bg-[var(--surface-subtle)]/70 dark:bg-[var(--vossan-l2-chassis)] inline-flex items-center justify-center"
-                      style={{ color: accent.color }}
-                    >
-                      <Icon className="w-4 h-4" />
+                    <span className="inline-flex items-center gap-2">
+                      <span className="endfield-invert-plate !py-[1px] !px-2 !text-[10px]">
+                        {numTag}
+                      </span>
+                      <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-muted)]">
+                        {m.code}
+                      </span>
                     </span>
-                    <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-muted)]">
-                      {m.code}
-                    </span>
+                    <span style={{ color: accent.color }} aria-hidden="true"><Icon className="w-4 h-4 shrink-0" /></span>
                   </div>
                   <h3 className={`font-display font-bold text-[var(--ink-primary)] ${isFlagship ? 'text-lg' : 'text-base'}`}>
                     {m.name}
@@ -265,12 +262,12 @@ export const ModulesSection: React.FC = () => (
                   <p className="text-sm leading-relaxed text-[var(--ink-secondary)]">{m.tagline}</p>
                 </div>
                 <div className={isFlagship ? 'sm:col-span-5' : ''}>
-                  <div className="chamfer-xs border border-[var(--border-subtle)]/80 bg-[var(--surface-subtle)]/50 dark:bg-[var(--vossan-l0-void)]/85 p-3">
+                  <div className="border border-[var(--endfield-hairline)] bg-[var(--vossan-l1-well)]/60 p-3">
                     <MicroInstrument icon={m.icon} accent={accent.color} />
                   </div>
                 </div>
               </div>
-              <div className="flex items-center justify-between pt-2.5 border-t border-[var(--border-subtle)]/60 relative z-10">
+              <div className="flex items-center justify-between pt-3 border-t border-[var(--endfield-hairline)]">
                 <span
                   className="inline-flex items-center gap-1 font-mono text-[11px] uppercase tracking-[0.1em] font-semibold"
                   style={{ color: accent.color }}
@@ -287,7 +284,7 @@ export const ModulesSection: React.FC = () => (
         );
       })}
     </Reveal>
-    <div className="mt-4 pt-3 border-t border-[var(--border-subtle)]/70 flex flex-wrap items-center gap-x-4 gap-y-2">
+    <div className="mt-4 pt-3 border-t border-[var(--endfield-hairline)] flex flex-wrap items-center gap-x-4 gap-y-2">
       <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-muted)]">
         Also built in:
       </span>
@@ -549,42 +546,28 @@ const STEPS = [
 export const HowItWorksSection: React.FC = () => (
   <section id="how" aria-labelledby="how-title" className={sectionWrap}>
     <SectionTitle code="04" kicker="HOW IT WORKS" id="how-title" title="From zero to calibrated in two minutes" />
-    <Reveal as="ul" className="mt-8 grid gap-4 md:grid-cols-12 items-stretch">
-      {STEPS.map((s, idx) => {
-        const isLead = idx === 0;
-        return (
-          <RevealItem
-            as="li"
-            key={s.n}
-            className={isLead ? 'md:col-span-5' : idx === 1 ? 'md:col-span-4' : 'md:col-span-3'}
-          >
-            <div
-              className={`${
-                isLead ? 'vossan-bay-hero' : 'vossan-bay'
-              } relative h-full p-5 sm:p-6 flex flex-col justify-between gap-4 overflow-hidden`}
-            >
-              <span
-                aria-hidden="true"
-                className="pointer-events-none select-none absolute -bottom-3 right-3 font-hud text-[64px] font-black leading-none text-[var(--ink-primary)] opacity-[0.04] dark:opacity-[0.06]"
-              >
-                {s.n}
+    <Reveal
+      as="ul"
+      className="mt-8 grid md:grid-cols-3 gap-px bg-[var(--endfield-hairline)] border border-[var(--endfield-hairline)]"
+    >
+      {STEPS.map((s) => (
+        <RevealItem as="li" key={s.n}>
+          <div className="relative h-full p-5 sm:p-6 flex flex-col justify-between gap-5 bg-[var(--vossan-l0-void)] hover:bg-[var(--vossan-l2-chassis)] transition-colors duration-150">
+            <div className="flex items-center justify-between gap-2">
+              <span className="endfield-invert-plate">{s.n}</span>
+              <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--endfield-accent)]">
+                {s.code}
               </span>
-              <div className="relative z-10 flex items-center justify-between gap-2">
-                <span className="endfield-invert-plate">{s.code}</span>
-                <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--endfield-accent)]">
-                  PHASE {s.n}
-                </span>
-              </div>
-              <div className="relative z-10 space-y-2">
-                <h3 className={`font-display font-bold text-[var(--ink-primary)] ${isLead ? 'text-xl' : 'text-lg'}`}>
-                  {s.title}
-                </h3>
-                <p className="text-sm leading-relaxed text-[var(--ink-secondary)]">{s.text}</p>
-              </div>
             </div>
-          </RevealItem>
-        );
-      })}
+            <div className="space-y-2">
+              <h3 className="font-display text-lg font-bold text-[var(--ink-primary)]">
+                {s.title}
+              </h3>
+              <p className="text-sm leading-relaxed text-[var(--ink-secondary)]">{s.text}</p>
+            </div>
+          </div>
+        </RevealItem>
+      ))}
     </Reveal>
   </section>
 );
@@ -690,39 +673,45 @@ export const PricingTeaserSection: React.FC = () => (
       title="Free where it matters"
       sub="Local is free forever. Hosted extras are optional."
     />
-    <div className="mt-8 grid gap-4 md:grid-cols-3 items-stretch">
+    <div className="mt-8 grid md:grid-cols-3 gap-px bg-[var(--endfield-hairline)] border border-[var(--endfield-hairline)] items-stretch">
       {PLAN_SUMMARY.map((p, i) => {
         const isFlagship = i === 0;
         const bullets = PLAN_BULLETS[p.id] ?? [];
+        const tierNum = String(i + 1).padStart(2, '0');
         return (
           <div
             key={p.id}
-            className={`relative chamfer-md p-5 sm:p-6 flex flex-col justify-between gap-5 overflow-hidden border ${
+            className={`relative p-5 sm:p-6 flex flex-col justify-between gap-5 transition-colors duration-150 ${
               isFlagship
-                ? 'border-[#2CF6FF]/55 bg-[var(--surface-elevated)] dark:bg-[var(--vossan-l2-chassis)] shadow-[0_20px_48px_-18px_rgba(44,246,255,0.18)]'
-                : 'border-[var(--border-subtle)] dark:border-[var(--border-subtle)] bg-[var(--surface-panel)] dark:bg-[var(--vossan-l1-well)]'
+                ? 'bg-[var(--vossan-l2-chassis)]'
+                : 'bg-[var(--vossan-l0-void)] hover:bg-[var(--vossan-l2-chassis)]'
             }`}
           >
             {isFlagship && (
               <span
                 aria-hidden="true"
-                className="pointer-events-none absolute top-0 inset-x-0 h-[2px]"
+                className="pointer-events-none absolute top-0 inset-x-0 h-[3px]"
                 style={{
-                  background: 'linear-gradient(90deg, #FF6B1A 0%, #FF6B1A 42%, #2CF6FF 84%, transparent 100%)',
+                  background: 'linear-gradient(90deg, var(--endfield-signal) 0%, var(--endfield-signal) 34%, var(--endfield-accent) 82%, transparent 100%)',
                 }}
               />
             )}
             <div className="space-y-4">
               <div className="flex items-center justify-between gap-2">
-                <span
-                  className={`font-mono text-[10px] font-semibold uppercase tracking-[0.14em] ${
-                    isFlagship ? 'text-[var(--accent-strong)] dark:text-[var(--endfield-accent)]' : 'text-[var(--ink-muted)]'
-                  }`}
-                >
-                  {p.tag}
+                <span className="inline-flex items-center gap-2">
+                  <span className="endfield-invert-plate !py-[1px] !px-2 !text-[10px]">
+                    {tierNum}
+                  </span>
+                  <span
+                    className={`font-mono text-[10px] font-semibold uppercase tracking-[0.14em] ${
+                      isFlagship ? 'text-[var(--endfield-accent)]' : 'text-[var(--ink-muted)]'
+                    }`}
+                  >
+                    {p.tag}
+                  </span>
                 </span>
                 {isFlagship && (
-                  <span className="px-2 py-0.5 font-mono text-[9.5px] font-bold uppercase tracking-[0.12em] bg-[var(--endfield-accent)]/15 text-[var(--accent-strong)] dark:text-[var(--endfield-accent)] border border-[var(--endfield-accent)]/35">
+                  <span className="px-2 py-0.5 font-mono text-[9.5px] font-bold uppercase tracking-[0.12em] bg-[var(--vossan-chassis-tint)] text-[var(--endfield-accent)] border border-[var(--endfield-accent)]/40">
                     DEFAULT
                   </span>
                 )}
@@ -732,7 +721,7 @@ export const PricingTeaserSection: React.FC = () => (
                 <span className="font-display text-2xl font-bold tabular-nums text-[var(--ink-primary)]">{p.price}</span>
               </div>
               <p className="text-sm leading-relaxed text-[var(--ink-secondary)]">{p.blurb}</p>
-              <ul className="space-y-2 pt-3 border-t border-[var(--border-subtle)]/80">
+              <ul className="space-y-2 pt-3 border-t border-[var(--endfield-hairline)]">
                 {bullets.map((b) => (
                   <li key={b} className="flex items-start gap-2 text-xs text-[var(--ink-secondary)]">
                     <Check
@@ -753,7 +742,7 @@ export const PricingTeaserSection: React.FC = () => (
     <div className="mt-5">
       <Link
         to="/pricing"
-        className="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-[0.12em] font-semibold text-[var(--accent-strong)] dark:text-[var(--endfield-accent)] hover:underline"
+        className="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-[0.12em] font-semibold text-[var(--endfield-accent)] hover:underline"
       >
         <span>Compare all plans in detail</span>
         <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />

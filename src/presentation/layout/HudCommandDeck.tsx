@@ -409,9 +409,17 @@ export const HudCommandDock: React.FC<{
           setFocusedTo((prev) => (prev === item.to ? null : prev));
           clearTooltip(item.to);
         }}
-        className={`hud-icon-key hud-octagon-sm ${sizeClass} relative shrink-0`}
+        className={`hud-dock-icon-btn ${sizeClass} relative shrink-0`}
       >
-        <Icon aria-hidden="true" className="h-[14px] w-[14px] shrink-0" />
+        {isActive && (
+          <motion.span
+            layoutId={layoutGroup === 'desktop' ? 'hud-dock-active-plate' : `hud-dock-active-plate-${layoutGroup}`}
+            transition={reducedMotion ? { duration: 0 } : MECHA_SPRING_SNAPPY}
+            aria-hidden="true"
+            className="hud-dock-active-plate"
+          />
+        )}
+        <Icon aria-hidden="true" className="relative z-10 h-[15px] w-[15px] shrink-0" />
         <span className="sr-only">{item.label}</span>
         <AnimatePresence>
           {showTooltip && (
@@ -423,24 +431,13 @@ export const HudCommandDock: React.FC<{
               animate={reducedMotion ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
               exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 4, scale: 0.96 }}
               transition={reducedMotion ? { duration: 0.08 } : MECHA_SPRING_SNAPPY}
-              className="pointer-events-none absolute bottom-[calc(100%+8px)] left-1/2 z-50 hidden w-48 -translate-x-1/2 flex-col gap-0.5 border border-[var(--border-strong)] bg-[var(--surface-scrim)] p-2 text-left shadow-[var(--shadow-elevated)] lg:flex"
+              className="pointer-events-none absolute bottom-[calc(100%+8px)] left-1/2 z-50 hidden w-48 -translate-x-1/2 flex-col gap-0.5 border border-[var(--border-strong)] bg-[var(--vossan-l2-chassis)] p-2 text-left shadow-[var(--shadow-elevated)] lg:flex"
             >
               <span className="text-xs font-semibold text-[var(--ink-primary)]">{item.label}</span>
               <span className="text-xs text-[var(--ink-secondary)]">{item.description}</span>
             </motion.span>
           )}
         </AnimatePresence>
-        {isActive && (
-          <>
-            <span aria-hidden="true" className="hud-icon-key-beacon" />
-            <motion.span
-              layoutId={`hud-active-under-glow-${layoutGroup}`}
-              transition={reducedMotion ? { duration: 0 } : MECHA_SPRING_SNAPPY}
-              aria-hidden="true"
-              className="hud-icon-key-pip"
-            />
-          </>
-        )}
       </NavLink>
     );
   };
@@ -466,11 +463,11 @@ export const HudCommandDock: React.FC<{
       onPointerLeave={() => hoverIntent.scheduleLeave(label)}
       onFocus={() => startTooltip(label)}
       onBlur={() => clearTooltip(label)}
-      className={`hud-icon-key hud-octagon-sm relative flex shrink-0 items-center justify-center gap-1.5 ${className}`}
+      className={`hud-dock-latch relative flex shrink-0 items-center justify-center gap-1.5 ${className}`}
     >
-      <Icon aria-hidden="true" className="h-4 w-4 shrink-0" />
+      <Icon aria-hidden="true" className="relative z-10 h-4 w-4 shrink-0" />
       {label !== 'Quick Add' && <span className="sr-only">{label}</span>}
-      {label === 'Modules' && <span className="hidden text-xs font-medium lg:inline">{label}</span>}
+      {label === 'Modules' && <span className="relative z-10 hidden font-mono text-[10.5px] font-bold uppercase tracking-[0.1em] lg:inline">{label}</span>}
       {label === 'Quick Add' && <span className="sr-only">{label}</span>}
       <AnimatePresence>
         {tooltipTo === label && (
@@ -481,14 +478,13 @@ export const HudCommandDock: React.FC<{
             animate={reducedMotion ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
             exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 4, scale: 0.96 }}
             transition={reducedMotion ? { duration: 0.08 } : MECHA_SPRING_SNAPPY}
-            className="pointer-events-none absolute bottom-[calc(100%+8px)] left-1/2 z-50 hidden w-48 -translate-x-1/2 flex-col gap-0.5 border border-[var(--border-strong)] bg-[var(--surface-scrim)] p-2 text-left shadow-[var(--shadow-elevated)] lg:flex"
+            className="pointer-events-none absolute bottom-[calc(100%+8px)] left-1/2 z-50 hidden w-48 -translate-x-1/2 flex-col gap-0.5 border border-[var(--border-strong)] bg-[var(--vossan-l2-chassis)] p-2 text-left shadow-[var(--shadow-elevated)] lg:flex"
           >
             <span className="text-xs font-semibold text-[var(--ink-primary)]">{label}</span>
             <span className="text-xs text-[var(--ink-secondary)]">{description}</span>
           </motion.span>
         )}
       </AnimatePresence>
-      {active && <motion.span layoutId={`hud-active-under-glow-${layoutGroup}`} transition={reducedMotion ? { duration: 0 } : MECHA_SPRING_SNAPPY} aria-hidden="true" className="hud-icon-key-pip" />}
     </button>
   );
 
@@ -504,7 +500,7 @@ export const HudCommandDock: React.FC<{
               const Icon = item.icon;
               const pinned = effectivePins.includes(item.to);
               return (
-                <div key={item.to} className="mecha-keycap flex min-w-0 items-stretch">
+                <div key={item.to} className="flex min-w-0 items-stretch border border-[var(--border-subtle)] bg-[var(--vossan-l1-well)]/60 hover:border-[var(--endfield-accent)] transition-colors">
                   <NavLink to={item.to} onPointerEnter={() => void preloadWorkspaceRoute(item.to)} onFocus={() => void preloadWorkspaceRoute(item.to)} onTouchStart={() => void preloadWorkspaceRoute(item.to)} onClick={() => setModulesOpen(false)} className="flex min-h-[44px] min-w-0 flex-1 items-center gap-2.5 p-2 text-left">
                     <Icon aria-hidden="true" className="h-4 w-4 shrink-0 text-[var(--ink-secondary)]" />
                     <span className="min-w-0 flex-1">
@@ -545,7 +541,6 @@ export const HudCommandDock: React.FC<{
   };
 
   const infoSwapKey = `${displayState.mode}:${displayState.label}`;
-  const isPreviewMode = displayState.mode === 'hover' || displayState.mode === 'focus';
   const mobileDashboard = mobileItems.find((item) => item.to === '/');
   const mobileCoach = mobileItems.find((item) => item.to === '/coach');
   const mobileHabits = mobileItems.find((item) => item.to === '/habits');
@@ -559,25 +554,11 @@ export const HudCommandDock: React.FC<{
       aria-atomic="true"
       className={`hud-info-display relative flex min-w-0 flex-col items-center justify-center overflow-hidden text-center ${className}`}
     >
-      {/* Crisp 4-corner micro-targeting brackets inside OLED readout */}
-      <span aria-hidden="true" className="pointer-events-none absolute top-[3px] left-[3px] h-[5px] w-[5px] border-t border-l border-[var(--border-strong)] opacity-80" />
-      <span aria-hidden="true" className="pointer-events-none absolute top-[3px] right-[3px] h-[5px] w-[5px] border-t border-r border-[var(--border-strong)] opacity-80" />
-      <span aria-hidden="true" className="pointer-events-none absolute bottom-[3px] left-[3px] h-[5px] w-[5px] border-b border-l border-[var(--border-strong)] opacity-80" />
-      <span aria-hidden="true" className="pointer-events-none absolute bottom-[3px] right-[3px] h-[5px] w-[5px] border-b border-r border-[var(--border-strong)] opacity-80" />
-
       {routePulse > 1 && !reducedMotion && (
         <span key={`dock-scan-${routePulse}`} aria-hidden="true" className="hud-transition-scan pointer-events-none absolute top-0 inset-x-0 h-[1.5px]" />
       )}
-      <span key={infoSwapKey} className={`flex max-w-full min-w-0 items-center gap-1.5 font-display text-[13px] font-bold leading-tight uppercase text-[var(--ink-primary)] ${reducedMotion ? '' : 'hud-info-text-swap'}`}>
-        <span
-          aria-hidden="true"
-          className="h-[5px] w-[5px] rounded-full shrink-0"
-          style={{
-            backgroundColor: isPreviewMode ? 'var(--accent-primary)' : 'var(--signal-emerald)',
-            boxShadow: isPreviewMode ? '0 0 6px var(--accent-primary)' : '0 0 6px var(--signal-emerald)',
-          }}
-        />
-        {DisplayIcon && <DisplayIcon aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" />}
+      <span key={infoSwapKey} className={`flex max-w-full min-w-0 items-center gap-1.5 font-display text-[12.5px] font-extrabold leading-tight uppercase tracking-[0.04em] text-[var(--ink-primary)] ${reducedMotion ? '' : 'hud-info-text-swap'}`}>
+        {DisplayIcon && <DisplayIcon aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[var(--endfield-accent)]" />}
         <span className="truncate">{displayState.label}</span>
       </span>
       {displayState.description && <span className="max-w-full truncate text-[11px] leading-tight text-[var(--ink-secondary)]">{displayState.description}</span>}
@@ -609,7 +590,7 @@ export const HudCommandDock: React.FC<{
           aria-hidden="true"
           className="pointer-events-none absolute top-[1px] left-5 right-5 z-[2] h-[1px]"
           style={{
-            background: 'linear-gradient(90deg, transparent 0%, rgba(186, 222, 255, 0.35) 24%, rgba(44, 246, 255, 0.62) 50%, rgba(186, 222, 255, 0.35) 76%, transparent 100%)',
+            background: 'linear-gradient(90deg, var(--endfield-signal) 0%, var(--endfield-signal) 36px, var(--endfield-accent) 36px, var(--endfield-accent) 180px, transparent 100%)',
           }}
         />
 
@@ -623,7 +604,7 @@ export const HudCommandDock: React.FC<{
             {desktopItems.map((item) => renderIconButton(item, 'h-7 w-7', true, 'desktop'))}
           </div>
           {renderInfoDisplay('hud-nav-info-display', 'h-[38px] w-[204px] shrink-0 px-3 py-0.5 justify-center gap-0')}
-          {renderDockAction('Modules', 'Browse all modules and customize pinned routes', Boxes, moduleActive, () => setModulesOpen(true), 'h-7 px-2.5 !bg-none !bg-[var(--surface-panel)]/85 !border-[var(--border-strong)]/45 text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]', 'desktop')}
+          {renderDockAction('Modules', 'Browse all modules and customize pinned routes', Boxes, moduleActive, () => setModulesOpen(true), 'h-[30px] px-2.5', 'desktop')}
         </div>
 
         <div className="relative z-[1] hidden flex-col items-center gap-1 px-3 py-1.5 min-[769px]:flex lg:hidden">
@@ -639,7 +620,7 @@ export const HudCommandDock: React.FC<{
           <div className="sr-only">{renderInfoDisplay('hud-nav-info-display-mobile', '')}</div>
           {mobileDashboard && renderIconButton(mobileDashboard, 'h-11 w-11', true, 'mobile')}
           {mobileCoach && renderIconButton(mobileCoach, 'h-11 w-11', false, 'mobile')}
-          {renderDockAction('Quick Add', 'Create a task, log a habit, start focus, or ask Coach', Plus, false, () => setQuickAddOpen(true), '!-mt-3 !h-12 !w-12 hud-octagon-sm !border-[var(--accent-strong)] !bg-[var(--accent-primary)] !text-[#F5F9FF] shadow-[0_0_16px_var(--accent-glow)]', 'mobile')}
+          {renderDockAction('Quick Add', 'Create a task, log a habit, start focus, or ask Coach', Plus, false, () => setQuickAddOpen(true), '!-mt-2.5 !h-11 !w-11 !border-[var(--vossan-l3-focal)] !bg-[var(--vossan-l3-focal)] !text-[var(--accent-ink)]', 'mobile')}
           {mobileHabits && renderIconButton(mobileHabits, 'h-11 w-11', false, 'mobile')}
           {renderDockAction('Modules', 'Browse all modules', Boxes, moduleActive, () => setModulesOpen(true), 'h-11 w-11', 'mobile')}
         </div>
