@@ -571,23 +571,28 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
               </form>
 
               {/* Vertical Chrono-Spine Task Strips */}
-              <div className="vossan-chrono-spine space-y-2.5">
+              <div className="vossan-chrono-spine space-y-2.5" data-testid="demo-chrono-spine">
                 {visibleTasks.map((task) => (
-                  <div
-                    key={task.id}
-                    data-completed={task.completed ? 'true' : 'false'}
-                    data-testid={`demo-task-${task.id}`}
-                    className="vossan-habit-bay relative flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 px-3.5 py-2.5"
-                  >
-                    {/* Spine pip aligned flush to the vertical chrono-spine */}
+                  <div key={task.id} className="relative">
+                    {/* 5px square pip dead-center on 5.5px spine + 12px flush tick */}
                     <span
                       aria-hidden="true"
-                      className={`pointer-events-none absolute -left-[18px] top-1/2 -translate-y-1/2 h-2.5 w-2.5 border ${
+                      data-testid="demo-spine-pip"
+                      className={`pointer-events-none absolute -left-[17px] top-1/2 -translate-y-1/2 h-[5px] w-[5px] ${
                         task.completed
-                          ? 'bg-[var(--signal-emerald)] border-[var(--signal-emerald)]'
-                          : 'bg-[var(--vossan-l0-void)] border-[var(--endfield-accent)]'
+                          ? 'bg-[var(--signal-emerald)]'
+                          : 'bg-[var(--endfield-accent)]'
                       }`}
                     />
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute -left-[12px] top-1/2 -translate-y-1/2 w-[12px] h-px bg-[var(--border-subtle)]"
+                    />
+                    <div
+                      data-completed={task.completed ? 'true' : 'false'}
+                      data-testid={`demo-task-${task.id}`}
+                      className="vossan-habit-bay relative flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 px-3.5 py-2.5"
+                    >
                     <div className="flex items-center gap-3 min-w-0 flex-1">
                       <button
                         type="button"
@@ -633,6 +638,7 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
                       <span>Focus</span>
                       <ArrowRight className="w-3 h-3" aria-hidden="true" />
                     </button>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -838,7 +844,7 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
                         type="button"
                         onClick={(e) => toggleOrIncrementHabit(habit.id, e)}
                         data-testid={`demo-habit-latch-${habit.id}`}
-                        data-completed={isDone ? 'true' : 'false'}
+                        data-locked={isDone ? 'true' : 'false'}
                         className="vossan-arm-latch min-h-[40px] sm:min-h-[34px] px-3.5 font-mono text-[10.5px] font-bold uppercase tracking-[0.1em] cursor-pointer shrink-0"
                       >
                         {isDone
