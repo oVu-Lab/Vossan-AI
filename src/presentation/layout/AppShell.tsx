@@ -668,7 +668,7 @@ export const AppShell: React.FC = () => {
           aria-hidden="true"
           className="pointer-events-none absolute top-0 inset-x-0 h-[1px] opacity-30"
           style={{
-            background: 'linear-gradient(90deg, transparent 0%, rgba(186, 222, 255, 0.35) 28%, rgba(44, 246, 255, 0.52) 50%, rgba(186, 222, 255, 0.35) 72%, transparent 100%)',
+            background: 'linear-gradient(90deg, var(--endfield-signal) 0%, var(--endfield-signal) 44px, var(--endfield-accent) 44px, var(--endfield-accent) 180px, color-mix(in srgb, var(--endfield-accent) 32%, transparent) 55%, transparent 100%)',
           }}
         />
         <div className="flex min-w-0 shrink-0 items-center gap-1.5 pl-2 sm:pl-3">
@@ -687,11 +687,9 @@ export const AppShell: React.FC = () => {
             aria-label="Active module"
             data-glitch-text={`${routeCode} / ${routeLabel}`}
           >
-            <span
-              aria-hidden="true"
-              className="h-[5px] w-[5px] rounded-full bg-[var(--accent-primary)] shadow-[0_0_6px_var(--accent-primary)] shrink-0"
-            />
-            <span className="font-semibold text-[var(--ink-primary)]">{routeCode}</span>
+            <span className="endfield-invert-plate !py-[1px] !px-1.5 !text-[9px] shrink-0">
+              {routeCode}
+            </span>
             <span className="text-[var(--ink-muted)]">/</span>
             <span className="truncate text-[var(--ink-primary)]">{routeLabel}</span>
           </span>
@@ -822,7 +820,8 @@ export const AppShell: React.FC = () => {
               <Settings className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
             {intensityPopoverOpen && (
-              <div role="dialog" aria-label="System menu" className="mecha-frame mecha-cut-sm absolute right-0 top-full z-50 mt-2 w-64 p-3 shadow-[var(--shadow-elevated)]">
+              <div role="dialog" aria-label="System menu" className="mecha-frame mecha-cut-sm bg-[var(--vossan-l2-chassis)] absolute right-0 top-full z-50 mt-2 w-64 p-3 shadow-[var(--shadow-elevated)]">
+                <span aria-hidden="true" className="mecha-dialog-blade pointer-events-none absolute top-0 left-0 right-3 h-[2px]" />
                 <div className="mb-2 flex gap-1 border-b border-[var(--border-subtle)] pb-2 lg:hidden">
                   <button type="button" onClick={toggleSound} aria-pressed={soundEnabled} aria-label={soundEnabled ? 'Mute interface sound effects' : 'Enable interface sound effects'} className="mecha-keycap inline-flex min-h-[36px] flex-1 items-center justify-center">
                     {soundEnabled ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
