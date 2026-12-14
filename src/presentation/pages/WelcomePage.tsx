@@ -84,7 +84,6 @@ export const WelcomePage: React.FC = () => {
         <div className="vossan-visor-stage relative overflow-hidden px-4 sm:px-8 lg:px-10 py-5 sm:py-8 lg:py-9">
           {/* Top Optical Conduit Edge */}
           <div aria-hidden="true" className="endfield-optical-edge absolute top-0 left-0 right-0" />
-          <span aria-hidden="true" className="mecha-ghost-index pointer-events-none select-none absolute -right-4 -bottom-8 text-[140px] sm:text-[210px] z-0">01</span>
 
           {/* Pure-SVG Hangar Blueprint Framing Underlay */}
           <svg
@@ -129,7 +128,7 @@ export const WelcomePage: React.FC = () => {
             <div className="lg:col-span-7 min-w-0 space-y-5 relative">
               <h1 id="hero-title" className="hud-display text-[var(--ink-primary)] hud-glitch-in">
                 {beforeHighlight}
-                <span className="relative inline-block pb-1.5 text-[var(--vossan-core-cyan)] dark:drop-shadow-[0_0_24px_rgba(44,246,255,0.32)]">
+                <span className="relative inline-block pb-1.5 text-[var(--vossan-core-cyan)] ">
                   heads-up
                   <span
                     aria-hidden="true"
@@ -139,7 +138,7 @@ export const WelcomePage: React.FC = () => {
                     }}
                   />
                 </span>
-                <span className="text-[var(--vossan-core-cyan)] dark:drop-shadow-[0_0_24px_rgba(44,246,255,0.28)]">
+                <span className="text-[var(--vossan-core-cyan)] ">
                   {afterHighlight}
                 </span>
               </h1>
@@ -199,7 +198,7 @@ export const WelcomePage: React.FC = () => {
                 className="pointer-events-none absolute -inset-8 -z-10 opacity-45 dark:opacity-100"
                 style={{
                   background:
-                    'radial-gradient(ellipse 68% 62% at 50% 44%, rgba(44, 246, 255, 0.22) 0%, rgba(255, 107, 26, 0.09) 50%, transparent 74%)',
+                    'radial-gradient(ellipse 68% 62% at 50% 44%, color-mix(in srgb, var(--endfield-accent) 14%, transparent) 0%, color-mix(in srgb, var(--endfield-signal) 6%, transparent) 52%, transparent 74%)',
                 }}
               />
               <CommandCore poweredOn />

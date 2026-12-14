@@ -86,7 +86,7 @@ export const BootTerminal: React.FC<{ onSkip: () => void }> = ({ onSkip }) => {
 
   return (
     <div
-      className="endfield-strike-plate overflow-hidden w-full max-w-[410px] mx-auto bg-white dark:bg-[#090F1A]"
+      className="endfield-strike-plate overflow-hidden w-full max-w-[410px] mx-auto bg-white dark:bg-[var(--vossan-l2-chassis)]"
       data-testid="welcome-boot-sequence"
     >
       <div aria-hidden="true" className="endfield-optical-edge" />
@@ -96,14 +96,14 @@ export const BootTerminal: React.FC<{ onSkip: () => void }> = ({ onSkip }) => {
           <button
             type="button"
             onClick={onSkip}
-            className="min-h-[44px] sm:min-h-[34px] px-3 chamfer-xs border border-[var(--border-subtle)] font-mono text-xs uppercase tracking-[0.14em] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[#2CF6FF] cursor-pointer"
+            className="min-h-[44px] sm:min-h-[34px] px-3 chamfer-xs border border-[var(--border-subtle)] font-mono text-xs uppercase tracking-[0.14em] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--endfield-accent)] cursor-pointer"
           >
             Skip intro
           </button>
         </div>
         <pre aria-hidden="true" className="font-mono text-[13px] leading-relaxed text-[var(--ink-primary)] whitespace-pre-wrap min-h-[7.5em]">
           {full.slice(0, chars)}
-          <span className="hud-caret text-[#FF6B1A]">▍</span>
+          <span className="hud-caret text-[var(--endfield-signal)]">▍</span>
         </pre>
         <p className="sr-only" aria-live="polite">
           {BOOT_LINES.join('. ')}
