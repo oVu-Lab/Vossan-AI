@@ -84,10 +84,10 @@ const FOCUS_AREA_OPTIONS = [
 ];
 
 const PALETTE_SWATCHES: Array<{ id: AccentPalette; label: string; color: string; unlockHint: string }> = [
-  { id: 'pine', label: 'Aerospace Cobalt', color: '#2E8BFF', unlockHint: 'Default abyssal cobalt avionics palette' },
-  { id: 'cobalt', label: 'Cryo Vector', color: '#2CE8FF', unlockHint: 'Unlock at Level 3 or 60m Focus' },
-  { id: 'sage', label: 'Bio-Jade Signal', color: '#10E89A', unlockHint: 'Unlock at Level 5 or 10 Habits' },
-  { id: 'slate', label: 'Titanium White', color: '#F0F6FF', unlockHint: 'Unlock at Level 7 or 1 Goal' },
+  { id: 'pine', label: 'Cryo Carbon', color: '#00F0FF', unlockHint: 'Default neutral carbon & cryo-cyan chassis' },
+  { id: 'cobalt', label: 'Endfield Volt', color: '#D8FF00', unlockHint: 'Unlock at Level 3 or 60m Focus' },
+  { id: 'sage', label: 'Bio-Jade', color: '#14F1B2', unlockHint: 'Unlock at Level 5 or 10 Habits' },
+  { id: 'slate', label: 'Zero-G Monolith', color: '#FFFFFF', unlockHint: 'Unlock at Level 7 or 1 Goal' },
 ];
 
 /* -------------------------------------------------------------------------- */
