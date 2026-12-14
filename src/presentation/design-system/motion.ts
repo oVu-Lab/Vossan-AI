@@ -61,6 +61,7 @@ export const DIALOG_VARIANTS = {
     y: 0,
     clipPath: 'inset(0% 0% 0% 0%)',
     transition: { duration: 0.18, ease: INSTRUMENT_EASE },
+    transitionEnd: { clipPath: 'none' },
   },
   exit: {
     opacity: 0,
