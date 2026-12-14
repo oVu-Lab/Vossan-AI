@@ -783,9 +783,9 @@ export const HudViewport: React.FC<{
             <motion.div
               key={reducedMotion ? 'static' : `reveal-${triggerKey}`}
               data-route-direction={direction}
-              initial={reducedMotion ? false : { opacity: 0, x: direction * 26 }}
+              initial={reducedMotion ? false : { opacity: 0, x: direction * 12 }}
               animate={{ opacity: 1, x: 0 }}
-              transition={reducedMotion ? { duration: 0 } : MECHA_SPRING_SNAPPY}
+              transition={reducedMotion ? { duration: 0 } : { duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
               className="flex min-h-full flex-1 flex-col"
             >
               {children}

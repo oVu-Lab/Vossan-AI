@@ -1,8 +1,6 @@
-import React, { Suspense, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion, useMotionValue, useSpring, useTransform } from 'motion/react';
 import { useReducedMotionSafe } from '../design-system/motion';
-
-const ParticleField = React.lazy(() => import('./ParticleField'));
 
 interface CoreSatellite {
   id: 'habits' | 'focus' | 'xp';
@@ -87,25 +85,20 @@ function useMediaQuery(query: string): boolean {
   return matches;
 }
 
-/** Desktop-only neural circuit field, requested after the browser is idle. */
-const IdleParticles: React.FC = () => {
-  const [ready, setReady] = useState(false);
-  useEffect(() => {
-    const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number };
-    if (typeof w.requestIdleCallback === 'function') {
-      const id = w.requestIdleCallback(() => setReady(true), { timeout: 2200 });
-      return () => (window as Window & { cancelIdleCallback?: (id: number) => void }).cancelIdleCallback?.(id);
-    }
-    const t = window.setTimeout(() => setReady(true), 1000);
-    return () => window.clearTimeout(t);
-  }, []);
-  if (!ready) return null;
-  return (
-    <Suspense fallback={null}>
-      <ParticleField />
-    </Suspense>
-  );
-};
+/** Pure-SVG geometric optical coordinate crosshairs (zero canvas particles). */
+const OpticalCrosshairUnderlay: React.FC = () => (
+  <svg
+    aria-hidden="true"
+    viewBox="0 0 360 360"
+    className="pointer-events-none absolute -inset-4 h-[calc(100%+2rem)] w-[calc(100%+2rem)] opacity-55"
+  >
+    <circle cx="180" cy="180" r="174" fill="none" stroke="var(--endfield-accent)" strokeWidth="0.75" strokeOpacity="0.22" strokeDasharray="3 9" />
+    <line x1="0" y1="180" x2="26" y2="180" stroke="var(--endfield-signal)" strokeWidth="1.2" strokeOpacity="0.55" />
+    <line x1="334" y1="180" x2="360" y2="180" stroke="var(--endfield-signal)" strokeWidth="1.2" strokeOpacity="0.55" />
+    <line x1="180" y1="0" x2="180" y2="26" stroke="var(--endfield-accent)" strokeWidth="1.2" strokeOpacity="0.45" />
+    <line x1="180" y1="334" x2="180" y2="360" stroke="var(--endfield-accent)" strokeWidth="1.2" strokeOpacity="0.45" />
+  </svg>
+);
 
 /**
  * Open 2.5D Layered SVG + CSS Tactical HUD Centerpiece (Endfield × Mecha BREAK × FUI):
@@ -162,7 +155,7 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
     >
       {/* Open Floating 2.5D Optical Instrument Assembly (Zero Nested Boxes / Zero Competing Corner Brackets) */}
       <div className="relative mx-auto w-full max-w-[304px] sm:max-w-[324px] aspect-square flex items-center justify-center">
-        {interactive && <IdleParticles />}
+        <OpticalCrosshairUnderlay />
 
         <motion.div
           className="w-full h-full relative z-10"
