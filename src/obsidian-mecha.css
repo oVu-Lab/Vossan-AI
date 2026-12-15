@@ -565,7 +565,7 @@
   box-shadow: 0 0 6px rgba(255, 107, 26, 0.45);
 }
 :root:not(.dark) .mecha-load-wave-bar {
-  background: linear-gradient(180deg, #0891B2 0%, #1456C6 100%);
+  background: linear-gradient(180deg, var(--endfield-accent, #1456C6) 0%, color-mix(in srgb, var(--endfield-accent, #1456C6) 80%, #090B10) 100%);
   box-shadow: none;
 }
 :root:not(.dark) .mecha-load-wave-bar[data-armed='true'] {
@@ -866,7 +866,7 @@
   --mc-s: 4px;
   position: relative;
   background-image:
-    linear-gradient(135deg, #0A389E 0%, #1456C6 52%, #0884B5 100%);
+    linear-gradient(135deg, color-mix(in srgb, var(--endfield-accent, #1456C6) 82%, #090B10) 0%, var(--endfield-accent, #1456C6) 58%, color-mix(in srgb, var(--endfield-accent, #1456C6) 85%, #FFFFFF) 100%);
   color: #F4FAFF;
   border: 1px solid rgba(44, 246, 255, 0.56);
   box-shadow:
@@ -1570,8 +1570,8 @@ main header .mecha-frame p.truncate {
   box-shadow: inset 0 2px 0 #2CF6FF, 0 0 12px -2px rgba(44, 246, 255, 0.36);
 }
 :root:not(.dark) .mecha-rating-node[aria-checked='true'] {
-  border-color: #1456C6;
-  background: linear-gradient(180deg, #1456C6 0%, #0E44A2 100%);
+  border-color: var(--endfield-accent, #1456C6);
+  background: linear-gradient(180deg, var(--endfield-accent, #1456C6) 0%, color-mix(in srgb, var(--endfield-accent, #1456C6) 82%, #090B10) 100%);
   color: #FFFFFF;
   box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.45);
 }
