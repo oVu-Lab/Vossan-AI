@@ -811,10 +811,10 @@ export const DashboardPage: React.FC = () => {
 
   const channelCallouts = calibrationRequired
     ? [
-        { ch: 'CH-01', sector: 'habits' as const, label: 'Habits', readout: 'STANDBY', pct: 0, state: 'READY', color: 'var(--accent-primary)', to: '/habits' },
-        { ch: 'CH-02', sector: 'tasks' as const, label: 'Tasks', readout: 'STANDBY', pct: 0, state: 'READY', color: 'var(--signal-teal)', to: '/planner' },
-        { ch: 'CH-03', sector: 'focus' as const, label: 'Focus', readout: '00m / 45m', pct: 0, state: 'READY', color: 'var(--signal-emerald)', to: '/focus' },
-        { ch: 'CH-04', sector: 'goals' as const, label: 'Goals', readout: 'STANDBY', pct: 0, state: 'READY', color: 'var(--highlight-primary)', to: '/goals' },
+        { ch: 'CH-01', sector: 'habits' as const, label: 'Habits', readout: 'READY', pct: 0, state: 'READY', color: 'var(--accent-primary)', to: '/habits' },
+        { ch: 'CH-02', sector: 'tasks' as const, label: 'Tasks', readout: 'READY', pct: 0, state: 'READY', color: 'var(--ink-muted)', to: '/planner' },
+        { ch: 'CH-03', sector: 'focus' as const, label: 'Focus', readout: '0m / 45m', pct: 0, state: 'READY', color: 'var(--ink-muted)', to: '/focus' },
+        { ch: 'CH-04', sector: 'goals' as const, label: 'Goals', readout: 'READY', pct: 0, state: 'READY', color: 'var(--ink-muted)', to: '/goals' },
       ]
     : [
         {
@@ -893,25 +893,12 @@ export const DashboardPage: React.FC = () => {
               </div>
               <p className="font-mono text-[9.5px] font-medium uppercase tracking-[0.13em] text-[var(--ink-muted)] truncate">
                 {new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: '2-digit' }).toUpperCase()}
-                {' · '}{guidance.currentBlock} WINDOW{' · '}{levelInfo.title.toUpperCase()} · {sigilTheme.family}
+                {' · '}{guidance.currentBlock}
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            <Button
-              size="sm"
-              variant={modulesOpen ? 'secondary' : 'ghost'}
-              onClick={() => setModulesOpen((open) => !open)}
-              aria-expanded={modulesOpen}
-              aria-controls="dashboard-tactical-modules"
-              data-testid="dashboard-modules-toggle"
-              className="min-h-[32px] !px-2.5 font-mono text-[10.5px] uppercase tracking-[0.09em]"
-            >
-              <LayoutGrid className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
-              <span className="hidden sm:inline">Tactical Modules</span>
-            </Button>
-
             <span ref={deckConfigTriggerRef} className="inline-flex">
               <Button
                 size="sm"
@@ -1030,20 +1017,12 @@ export const DashboardPage: React.FC = () => {
           {/* LEFT / CENTER STAGE (7 cols): Unboxed Holographic Orbital Core + Channel Telemetry */}
           <div
             data-testid="dashboard-holographic-stage"
-            className="endfield-stage lg:col-span-7 relative flex flex-col md:flex-row items-center justify-between gap-6 lg:gap-8 py-2 px-2 sm:px-4 min-w-0"
+            className={`endfield-stage relative flex flex-col items-center justify-between gap-5 py-3 px-3 sm:px-5 min-w-0 ${calibrationRequired ? "lg:col-span-6 lg:order-2" : "lg:col-span-7"}`}
           >
-            {/* Subtle oversized translucent drafting index watermark */}
-            <span
-              aria-hidden="true"
-              className="pointer-events-none select-none hidden sm:block absolute -top-2 left-1 font-hud text-[84px] font-black leading-none tracking-tighter text-[var(--ink-primary)] opacity-[0.03] dark:opacity-[0.045]"
-            >
-              00
-            </span>
-
             {/* Floating Unboxed Holographic Reactor Assembly */}
             <div className="relative z-10 flex flex-col items-center justify-center shrink-0">
               <div className="flex items-center gap-2 mb-2">
-                <span className="endfield-invert-plate">DC-00</span>
+                <span className="endfield-invert-plate">DC-01</span>
                 <span className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.18em] text-[var(--ink-secondary)]">
                   DAILY CORE
                 </span>
@@ -1075,7 +1054,7 @@ export const DashboardPage: React.FC = () => {
                 <span>CORE <strong className="text-[var(--ink-primary)]">{dailySummary.overallProgressPercent}%</strong></span>
                 <span aria-hidden="true" className="opacity-40">·</span>
                 {calibrationRequired ? (
-                  <span className="text-[var(--endfield-accent)] font-semibold">STANDBY</span>
+                  <span className="text-[var(--endfield-accent)] font-semibold">READY</span>
                 ) : (
                   <>
                     <span>QUEUE <strong className="text-[var(--ink-primary)]">{String(guidance.topTodayItems.length).padStart(2, '0')}</strong></span>
@@ -1086,50 +1065,66 @@ export const DashboardPage: React.FC = () => {
               </div>
             </div>
 
-            {/* Vector Drafting Callouts for CH-01 through CH-04 */}
+            {/* Vector Drafting Callouts for CH-01 through CH-04 (Day-1 Mission Ignition vs Active Telemetry) */}
             <div className="relative z-10 flex-1 w-full min-w-0 space-y-2">
               <div className="flex items-center justify-between pb-1.5 border-b border-[var(--border-subtle)] font-mono text-[9px] uppercase tracking-[0.16em] text-[var(--ink-muted)]">
-                <span>CHANNEL TELEMETRY</span>
-                <span>VECTOR LINK</span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-1.5 w-1.5 bg-[var(--endfield-accent)]" aria-hidden="true" />
+                  {calibrationRequired ? 'READY // DAY 01' : 'CHANNEL TELEMETRY'}
+                </span>
+                <span>{calibrationRequired ? 'MISSION IGNITION' : 'TODAY'}</span>
               </div>
-              <div data-testid="dashboard-channel-telemetry" className="divide-y divide-[var(--border-subtle)]/55">
-                {channelCallouts.map((row) => (
-                  <Link
-                    key={row.ch}
-                    to={row.to}
-                    onMouseEnter={() => setHighlightedChannel(row.sector)}
-                    onMouseLeave={() => setHighlightedChannel(null)}
-                    onFocus={() => setHighlightedChannel(row.sector)}
-                    onBlur={() => setHighlightedChannel(null)}
-                    style={{ borderLeftColor: row.color }}
-                    className="group flex items-center justify-between gap-3 border-l-2 pl-3 pr-1.5 py-2.5 hover:bg-[var(--surface-panel)]/55 transition-colors"
-                  >
-                    <span className="inline-flex items-center gap-2 min-w-0">
-                      <span className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-muted)] shrink-0">
-                        {row.ch}
-                      </span>
-                      <span className="font-display text-[13px] font-semibold text-[var(--ink-primary)] group-hover:text-[var(--accent-primary)] transition-colors truncate">
+              <div data-testid="dashboard-channel-telemetry" className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {channelCallouts.map((row) => {
+                  const ignitionLabel =
+                    row.sector === 'tasks'
+                      ? 'ARMED · +25 XP'
+                      : row.sector === 'habits'
+                        ? 'ARMED · +20 XP'
+                        : row.sector === 'focus'
+                          ? '25m READY'
+                          : 'SET TARGET';
+                  return (
+                    <Link
+                      key={row.ch}
+                      to={row.to}
+                      onMouseEnter={() => setHighlightedChannel(row.sector)}
+                      onMouseLeave={() => setHighlightedChannel(null)}
+                      onFocus={() => setHighlightedChannel(row.sector)}
+                      onBlur={() => setHighlightedChannel(null)}
+                      style={{ borderLeftColor: row.color }}
+                      className="group vossan-bay flex items-center justify-between gap-2.5 border-l-2 pl-3 pr-2.5 py-2 hover:border-[var(--endfield-accent)]/50 transition-colors"
+                    >
+                      <span className="font-display text-[13px] font-semibold text-[var(--ink-primary)] group-hover:text-[var(--accent-primary)] transition-colors truncate min-w-0">
                         {row.label}
                       </span>
-                    </span>
-                    <span className="inline-flex items-center gap-2.5 shrink-0">
-                      <ChannelLedBar percent={row.pct} color={row.color} segments={8} standby={calibrationRequired} />
-                      <span className="font-mono text-[10.5px] font-semibold tabular-nums text-[var(--ink-primary)] min-w-[68px] text-right">
-                        {calibrationRequired ? `${row.pct}%` : row.readout}
+                      <span className="inline-flex items-center gap-2 shrink-0">
+                        {calibrationRequired ? (
+                          <span className="font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--endfield-accent)]">
+                            {ignitionLabel}
+                          </span>
+                        ) : (
+                          <>
+                            <ChannelLedBar percent={row.pct} color={row.color} segments={5} standby={false} />
+                            <span className="font-display text-[11.5px] font-semibold tabular-nums text-[var(--ink-primary)] min-w-[46px] text-right">
+                              {row.readout}
+                            </span>
+                          </>
+                        )}
+                        <ArrowRight
+                          aria-hidden="true"
+                          className="w-3 h-3 text-[var(--ink-muted)] opacity-55 group-hover:opacity-100 group-hover:translate-x-0.5 group-hover:text-[var(--accent-primary)] transition-all shrink-0"
+                        />
                       </span>
-                      <ArrowRight
-                        aria-hidden="true"
-                        className="w-3 h-3 text-[var(--ink-muted)] opacity-45 group-hover:opacity-100 group-hover:translate-x-0.5 group-hover:text-[var(--accent-primary)] transition-all shrink-0"
-                      />
-                    </span>
-                  </Link>
-                ))}
+                    </Link>
+                  );
+                })}
               </div>
             </div>
           </div>
 
           {/* RIGHT COMMAND CLUSTER (5 cols): Chamfered PRI-01 Strike Plate + Asymmetric Staggered Module Cluster */}
-          <div className="lg:col-span-5 flex flex-col gap-3.5 min-w-0">
+          <div className={`flex flex-col gap-3.5 min-w-0 ${calibrationRequired ? "lg:col-span-6 lg:order-1" : "lg:col-span-5"}`}>
             {/* Locked Primary Objective (Chamfered Asymmetric Strike Plate + Sole Primary Trigger) */}
             <section
               aria-label="Primary objective"
@@ -1151,22 +1146,22 @@ export const DashboardPage: React.FC = () => {
                         Priority 1
                       </span>
                     </span>
-                    <span className="font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-muted)]">
-                      {isArmed ? 'ARMED' : 'ENGAGED'}
-                    </span>
+
                   </div>
                   <h2 className="font-display text-xl sm:text-[22px] font-bold tracking-tight text-[var(--ink-primary)] leading-snug">
-                    {primaryAction.title}
+                    {calibrationRequired && primaryAction.kind === 'start_setup' ? 'Launch your Day 01 flight plan' : primaryAction.title}
                   </h2>
                 </div>
-                <div className="vossan-well px-3 py-2 text-right shrink-0">
-                  <span className="block font-mono text-[8.5px] uppercase tracking-[0.16em] text-[var(--ink-muted)]">
-                    {telemetryHeroLabel}
-                  </span>
-                  <span className="font-hud text-[26px] font-black tracking-tight tabular-nums text-[var(--ink-primary)] leading-none">
-                    {telemetryHeroValue}
-                  </span>
-                </div>
+                {!calibrationRequired && (
+                  <div className="vossan-well px-3 py-2 text-right shrink-0">
+                    <span className="block font-mono text-[8.5px] uppercase tracking-[0.16em] text-[var(--ink-muted)]">
+                      {telemetryHeroLabel}
+                    </span>
+                    <span className="font-display text-[26px] font-black tracking-tight tabular-nums text-[var(--ink-primary)] leading-none">
+                      {telemetryHeroValue}
+                    </span>
+                  </div>
+                )}
               </div>
 
               <p className="text-[12.5px] text-[var(--ink-secondary)] leading-relaxed line-clamp-2">
@@ -1174,6 +1169,7 @@ export const DashboardPage: React.FC = () => {
               </p>
 
               {/* Optical Progress Conduit */}
+              {!calibrationRequired && (
               <div className="space-y-1">
                 <div className="flex items-center justify-between gap-2 font-mono text-[9.5px] uppercase tracking-[0.12em] tabular-nums">
                   <span className="text-[var(--ink-secondary)]">{missionProgressText}</span>
@@ -1187,6 +1183,7 @@ export const DashboardPage: React.FC = () => {
                   label={`Primary objective progress ${missionPct}%`}
                 />
               </div>
+              )}
 
               {/* Sole Primary Execution Trigger Above the Fold */}
               <div className="pt-2 border-t border-[var(--border-subtle)] flex flex-wrap items-center gap-2">
@@ -1256,7 +1253,7 @@ export const DashboardPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => navigate('/habits')}
-                      className="vossan-quiet-action min-h-[38px] px-3.5 py-1.5 chamfer-xs text-xs font-medium"
+                      className="inline-flex items-center gap-1.5 min-h-[38px] px-2.5 text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--accent-primary)] transition-colors cursor-pointer"
                     >
                       <Plus className="w-3.5 h-3.5" />
                       <span>Or add a habit</span>
@@ -1394,29 +1391,63 @@ export const DashboardPage: React.FC = () => {
                   })}
                 </ul>
               ) : (
-                <div className="space-y-1.5 pt-0.5">
-                  {guidance.topTodayItems.length > 0 && (
+                <div className="space-y-2.5 pt-0.5">
+                  {guidance.topTodayItems.length > 0 ? (
                     <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
                       Primary directive locked above · secondary queue clear
                     </p>
+                  ) : (
+                    <div className="space-y-1.5">
+                      <p className="font-mono text-[9.5px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
+                        Quick-deploy a first block
+                      </p>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {[
+                          { title: 'Deep Focus Sprint', mins: 25, cat: 'Focus', pri: 'high' as const },
+                          { title: "Plan Today's Top 3", mins: 10, cat: 'Planning', pri: 'medium' as const },
+                        ].map((starter) => (
+                          <button
+                            key={starter.title}
+                            type="button"
+                            onClick={() => {
+                              const hour = new Date().getHours();
+                              const block: DayBlock = hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : 'evening';
+                              const now = new Date().toISOString();
+                              playInterfaceSound('toggle');
+                              triggerMicroHaptic('detent');
+                              void saveTask({
+                                id: `task-starter-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+                                title: starter.title,
+                                notes: '',
+                                date: today,
+                                block,
+                                priority: starter.pri,
+                                category: starter.cat,
+                                estimatedMinutes: starter.mins,
+                                recurrence: 'none',
+                                completed: false,
+                                order: data.tasks.filter((t) => t.date === today).length,
+                                createdAt: now,
+                                updatedAt: now,
+                              });
+                            }}
+                            className="vossan-bay flex items-center justify-between gap-2 px-2.5 py-2 text-left border-l-2 border-l-[var(--endfield-accent)] hover:border-[var(--endfield-accent)]/50 transition-colors cursor-pointer"
+                          >
+                            <span className="min-w-0">
+                              <span className="block text-[11.5px] font-medium text-[var(--ink-primary)] truncate">
+                                {starter.title}
+                              </span>
+                              <span className="block font-mono text-[9px] text-[var(--ink-muted)]">
+                                {starter.mins}m · {starter.cat}
+                              </span>
+                            </span>
+                            <Plus className="w-3.5 h-3.5 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
+                          </button>
+                        ))}
+                      </div>
+                    </div>
                   )}
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
-                    <Link
-                      to="/planner"
-                      className="inline-flex items-center gap-1 hover:text-[var(--accent-primary)] transition-colors"
-                    >
-                      <span>Open Planner</span>
-                      <ArrowRight className="w-3 h-3" />
-                    </Link>
-                    <span aria-hidden="true" className="opacity-35">·</span>
-                    <Link
-                      to="/focus"
-                      className="inline-flex items-center gap-1 hover:text-[var(--signal-emerald)] transition-colors"
-                    >
-                      <span>Start 25m Focus</span>
-                      <ArrowRight className="w-3 h-3" />
-                    </Link>
-                  </div>
+
                 </div>
               )}
             </section>
