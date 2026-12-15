@@ -718,58 +718,42 @@ export const AppShell: React.FC = () => {
           </span>
         </div>
 
-        <div className="hidden min-w-0 flex-1 items-center justify-center gap-1.5 overflow-hidden px-1 sm:flex">
-          <span data-vfx-xp-target="true" className="inline-flex items-center gap-1.5">
-            <TelemetryChip
-              to="/achievements"
-              testId={isCompact ? undefined : 'sidebar-xp-card'}
-              compact
-              label="RANK"
-              tone="accent"
-              value={
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="font-hud font-black text-[var(--endfield-accent)]">LV {String(levelInfo.level).padStart(2, '0')}</span><span className="opacity-40">·</span>
-                  <KineticNumber value={xpSummary.displayedXp} className="vossan-tabular" />
-                  <span>XP</span>
-                  <RpgTrailingXpBar
-                    percent={levelInfo.progressPercent}
-                    label={`Level ${levelInfo.level} XP progress`}
-                    className="hidden lg:block !h-[6px] !w-16"
-                  />
-                </span>
-              }
-              ariaLabel={`Operator rank clearance: ${levelInfo.title}, level ${levelInfo.level}, ${xpSummary.displayedXp} XP`}
-              animateChange={hudIntensity.level !== 'minimal'}
+        <div className="hidden min-w-0 flex-1 items-center justify-center gap-3 overflow-hidden px-2 sm:flex font-mono text-[10.5px] uppercase tracking-[0.1em] text-[var(--ink-muted)]">
+          <Link
+            to="/achievements"
+            data-testid={isCompact ? undefined : 'sidebar-xp-card'}
+            data-vfx-xp-target="true"
+            aria-label={`Operator rank clearance: ${levelInfo.title}, level ${levelInfo.level}, ${xpSummary.displayedXp} XP`}
+            className="inline-flex items-center gap-2 hover:text-[var(--ink-primary)] transition-colors"
+          >
+            <span className="font-display font-bold text-[var(--endfield-accent)]">LV {String(levelInfo.level).padStart(2, '0')}</span>
+            <span className="opacity-35">·</span>
+            <span className="text-[var(--ink-primary)] font-semibold vossan-tabular">
+              <KineticNumber value={xpSummary.displayedXp} className="vossan-tabular" /> XP
+            </span>
+            <RpgTrailingXpBar
+              percent={levelInfo.progressPercent}
+              label={`Level ${levelInfo.level} XP progress`}
+              className="hidden lg:block !h-[5px] !w-14"
             />
+          </Link>
+          <span className="hidden h-3 w-px bg-[var(--border-subtle)] select-none md:inline-block" aria-hidden="true" />
+          <span className="hidden md:inline-flex items-center gap-1.5" aria-label={`Current streak ${streak}`}>
+            <span>STREAK</span>
+            <strong className="font-semibold text-[var(--ink-primary)] vossan-tabular">{streak}</strong>
           </span>
-          <span className="hidden h-2.5 w-px bg-[var(--border-strong)]/45 select-none md:inline-block" aria-hidden="true" />
-          <div className="hidden md:block">
-            <TelemetryChip compact label="Streak" value={streak} tone="amber" ariaLabel={`Current streak ${streak}`} animateChange={hudIntensity.level !== 'minimal'} />
-          </div>
-          <span className="hidden h-2.5 w-px bg-[var(--border-strong)]/45 select-none xl:inline-block" aria-hidden="true" />
-          <div className="hidden xl:block">
-            <TelemetryChip compact label="Local Time" value={localTime} tone="neutral" animateChange={hudIntensity.level !== 'minimal'} />
-          </div>
-          <span className="hidden h-2.5 w-px bg-[var(--border-strong)]/45 select-none xl:inline-block" aria-hidden="true" />
-          <div className="hidden xl:flex items-center gap-1.5">
-            <TelemetryChip
-              compact
-              label="Sync"
-              value={isOnline ? syncState : 'Offline'}
-              tone={isOnline ? 'emerald' : 'amber'}
-              animateChange={hudIntensity.level !== 'minimal'}
-            />
-          </div>
-          <span className="hidden h-2.5 w-px bg-[var(--border-strong)]/45 select-none 2xl:inline-block" aria-hidden="true" />
-          <div className="hidden 2xl:block">
-            <TelemetryChip
-              compact
-              label="AI"
-              value={aiLink.configured ? 'Ready' : 'No key'}
-              tone={aiLink.configured ? 'emerald' : 'neutral'}
-              animateChange={hudIntensity.level !== 'minimal'}
-            />
-          </div>
+          <span className="hidden h-3 w-px bg-[var(--border-subtle)] select-none xl:inline-block" aria-hidden="true" />
+          <span className="hidden xl:inline-flex items-center gap-1.5">
+            <span className={`h-1.5 w-1.5 rounded-full ${!premium.account ? 'bg-[var(--endfield-accent)]' : isOnline ? 'bg-[var(--signal-emerald)]' : 'bg-[var(--ink-muted)]'}`} aria-hidden="true" />
+            <span className="text-[var(--ink-secondary)]">{!premium.account ? 'Local Vault' : isOnline ? syncState : 'Offline'}</span>
+          </span>
+          <span className="hidden h-3 w-px bg-[var(--border-subtle)] select-none 2xl:inline-block" aria-hidden="true" />
+          <span className="hidden 2xl:inline-flex items-center gap-1.5">
+            <span>AI</span>
+            <strong className={aiLink.configured ? 'text-[var(--signal-emerald)]' : 'text-[var(--ink-secondary)]'}>
+              {aiLink.configured ? 'Ready' : 'No key'}
+            </strong>
+          </span>
         </div>
 
         <div className="flex shrink-0 items-center gap-1 pr-1.5 sm:gap-1.5 sm:pr-3">
@@ -816,7 +800,7 @@ export const AppShell: React.FC = () => {
               {currentTheme === 'dark' ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
             </button>
             <Link to="/coach" onPointerEnter={() => void preloadWorkspaceRoute('/coach')} onFocus={() => void preloadWorkspaceRoute('/coach')} onTouchStart={() => void preloadWorkspaceRoute('/coach')} className="mecha-keycap inline-flex h-[26px] min-h-0 items-center gap-1.5 px-2.5 text-[10px] font-medium text-[var(--ink-primary)]">
-              <MessageSquare className="h-3 w-3 text-[var(--signal-emerald)]" />Ask Coach
+              <MessageSquare className="h-3 w-3 text-[var(--endfield-accent)]" />Ask Coach
             </Link>
             <button type="button" data-testid={isMobileControls ? undefined : 'navigation-mode-toggle'} onClick={() => { playInterfaceSound('toggle'); void updatePreferences({ navigationMode: isLegacyNav ? 'hud' : 'legacy' }); }} aria-pressed={isLegacyNav} aria-label={isLegacyNav ? 'Switch to HUD navigation' : 'Switch to legacy navigation'} className="mecha-keycap inline-flex h-[26px] min-h-0 items-center gap-1 px-2 font-mono text-[10px] uppercase tracking-wide cursor-pointer">
               <PanelLeft className="h-3 w-3" aria-hidden="true" /><span className="hidden 2xl:inline">{isLegacyNav ? 'Legacy' : 'HUD'}</span>
@@ -879,21 +863,7 @@ export const AppShell: React.FC = () => {
           </button>
         </div>
       </header>
-      {!isOnline && (
-        <div
-          role="status"
-          aria-live="polite"
-          data-testid="pwa-offline-banner"
-          className="relative z-20 flex shrink-0 items-center justify-center gap-2 border-b border-[var(--state-warning)]/40 bg-[var(--state-warning)]/10 px-3 py-1 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--state-warning)]"
-          title="Offline mode: local workspace data works normally; cloud sync, billing, and AI require a connection."
-        >
-          <WifiOff className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          <span className="font-semibold">Offline · Local Vault Active</span>
-          <span className="hidden sm:inline text-[var(--ink-secondary)]">
-            — workspace data saves locally; sync &amp; AI resume on reconnect
-          </span>
-        </div>
-      )}
+
       <Sheet open={mobileOverflowOpen} onClose={() => setMobileOverflowOpen(false)} title="System Controls">
         <div className="space-y-4 p-1">
           <div className="flex gap-2">
@@ -1000,7 +970,7 @@ export const AppShell: React.FC = () => {
             ? 'px-2 pt-1.5 sm:px-3 sm:pt-1.5 lg:px-3 lg:pl-0 lg:justify-start pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-2'
             : 'justify-center px-2 pt-1.5 sm:px-3 sm:pt-1.5 lg:px-3 xl:px-4'
         }`}
-        style={isLegacyNav ? undefined : { paddingBottom: `calc(${dockHeight}px + 6px)` }}
+        style={isLegacyNav ? undefined : { paddingBottom: `calc(${dockHeight}px + 14px)` }}
       >
         {isLegacyNav ? (
           <>
