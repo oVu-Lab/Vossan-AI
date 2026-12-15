@@ -116,6 +116,7 @@ export const HabitsPage: React.FC = () => {
   const [filterMenuOpen, setFilterMenuOpen] = useState(false);
   const filterMenuRef = useRef<HTMLDivElement | null>(null);
   const [openRowMenuId, setOpenRowMenuId] = useState<string | null>(null);
+  const [justCompletedHabitIds, setJustCompletedHabitIds] = useState<Record<string, boolean>>({});
   const openRowMenuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -968,6 +969,7 @@ export const HabitsPage: React.FC = () => {
                         layout="position"
                         transition={MECHA_SPRING_SNAPPY}
                         data-completed={stats.todayCompleted ? 'true' : 'false'}
+                        data-just-completed={justCompletedHabitIds[habit.id] ? 'true' : undefined}
                         className={`vossan-habit-bay group px-4 py-3.5 ${isRowMenuOpen ? 'z-30' : ''}`}
                         style={{
                           '--habit-accent': stats.todayCompleted ? 'var(--signal-emerald)' : habit.color,
@@ -1009,7 +1011,20 @@ export const HabitsPage: React.FC = () => {
                                 habit={habit}
                                 currentValue={stats.todayValue}
                                 completed={stats.todayCompleted}
-                                onCommitValue={(nextVal) => logHabitProgress(habit, today, nextVal)}
+                                onCommitValue={async (nextVal) => {
+                                  await logHabitProgress(habit, today, nextVal);
+                                  if (nextVal >= habit.targetValue && !stats.todayCompleted) {
+                                    setJustCompletedHabitIds((prev) => ({ ...prev, [habit.id]: true }));
+                                    window.setTimeout(() => {
+                                      setJustCompletedHabitIds((prev) => {
+                                        if (!prev[habit.id]) return prev;
+                                        const next = { ...prev };
+                                        delete next[habit.id];
+                                        return next;
+                                      });
+                                    }, 420);
+                                  }
+                                }}
                                 variant="full"
                               />
                             )}
