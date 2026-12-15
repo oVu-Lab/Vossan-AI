@@ -12,7 +12,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { KineticNumber, RpgTrailingXpBar } from '../design-system/KineticNumber';
-import { emitMechaVfx } from '../design-system/MechaVfxLayer';
+import { emitMechaVfx, MechaVfxLayer } from '../design-system/MechaVfxLayer';
 import { useReducedMotionSafe } from '../design-system/motion';
 import { playInterfaceSound } from '../design-system/sound';
 import { DEMO_HEATMAP } from './demoData';
@@ -245,7 +245,12 @@ const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) => {
   const handleToggleTask = (task: DemoTask, event: React.MouseEvent<HTMLButtonElement>) => {
     const willComplete = !task.done;
     const rect = event.currentTarget.getBoundingClientRect();
-    setTasks((prev) => prev.map((t) => (t.id === task.id ? { ...t, done: willComplete } : t)));
+    const updatedTasks = tasks.map((t) => (t.id === task.id ? { ...t, done: willComplete } : t));
+    setTasks(updatedTasks);
+    if (willComplete && task.title === lockedTaskTitle) {
+      const nextOpen = updatedTasks.find((t) => !t.done);
+      if (nextOpen) setLockedTaskTitle(nextOpen.title);
+    }
     if (willComplete) {
       setXp((x) => x + 15);
       triggerLockFx(task.id);
@@ -382,6 +387,7 @@ const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) => {
       data-testid="welcome-cockpit-demo"
       className="vossan-cockpit-stage mt-8"
     >
+      <MechaVfxLayer />
       {/* Top Optical Edge */}
       <div aria-hidden="true" className="endfield-optical-edge absolute top-0 left-0 right-0" />
 
@@ -542,9 +548,20 @@ const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) => {
                   </div>
                 </div>
 
+                {/* Mobile 390px Focused Active Window Strip (replaces shrunk 17h ruler) */}
+                <div className="sm:hidden flex items-center justify-between gap-2 py-2 px-3 bg-[var(--vossan-l1-well)] border border-[var(--border-subtle)] font-mono text-[10.5px]">
+                  <span className="inline-flex items-center gap-1.5 font-extrabold uppercase tracking-[0.12em] text-[var(--endfield-signal)]">
+                    <span className="h-2 w-2 bg-[var(--endfield-signal)]" aria-hidden="true" />
+                    NOW 13:15
+                  </span>
+                  <span className="text-[var(--ink-secondary)] uppercase tracking-[0.08em]">
+                    {tasks.filter((t) => t.done).length}/{tasks.length} CLEARED
+                  </span>
+                </div>
+
                 <svg
                   viewBox="0 0 850 58"
-                  className="w-full h-[54px] overflow-visible"
+                  className="hidden sm:block w-full h-[54px] overflow-visible"
                   role="img"
                   aria-label="Daily timeline from 06:00 to 23:00 with scheduled missions and current time marker"
                 >
@@ -641,7 +658,7 @@ const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) => {
                   type="text"
                   value={newTaskTitle}
                   onChange={(e) => setNewTaskTitle(e.target.value)}
-                  placeholder="Add a mission to today's flight plan..."
+                  placeholder="Add mission to today's plan…"
                   aria-label="New mission title"
                   data-testid="demo-planner-input"
                   className="flex-1 min-w-0 bg-transparent text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none py-1"
@@ -720,17 +737,22 @@ const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) => {
                         </span>
                       </div>
 
-                      {/* FOCUS ▶ Handoff Button */}
+                      {/* Explicit XP Bounty + Machined FOCUS ▶ Handoff Switch (Rationed Neon) */}
                       {!task.done && (
-                        <button
-                          type="button"
-                          data-testid={`demo-task-focus-${task.id}`}
-                          onClick={() => handleHandoffToFocus(task)}
-                          className="shrink-0 inline-flex items-center gap-1.5 min-h-[32px] px-3 font-mono text-[10.5px] font-extrabold uppercase tracking-[0.12em] bg-[var(--vossan-l3-focal)] text-[var(--vossan-l3-focal-ink)] hover:opacity-90 active:translate-y-[1px] transition-all cursor-pointer"
-                        >
-                          <span>FOCUS</span>
-                          <Play className="w-3 h-3 fill-current" aria-hidden="true" />
-                        </button>
+                        <div className="shrink-0 flex items-center gap-2">
+                          <span className="hidden sm:inline font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-[var(--signal-emerald)] vossan-tabular">
+                            +15 XP
+                          </span>
+                          <button
+                            type="button"
+                            data-testid={`demo-task-focus-${task.id}`}
+                            onClick={() => handleHandoffToFocus(task)}
+                            className="shrink-0 inline-flex items-center gap-1.5 min-h-[32px] px-3 font-mono text-[10.5px] font-extrabold uppercase tracking-[0.12em] border border-[var(--endfield-accent)]/60 bg-[var(--vossan-l1-well)] text-[var(--endfield-accent)] hover:bg-[var(--vossan-l3-focal)] hover:text-[var(--vossan-l3-focal-ink)] hover:border-[var(--vossan-l3-focal)] active:translate-y-[1px] transition-all cursor-pointer"
+                          >
+                            <span>FOCUS</span>
+                            <Play className="w-3 h-3 fill-current" aria-hidden="true" />
+                          </button>
+                        </div>
                       )}
                       {task.done && (
                         <span className="shrink-0 font-mono text-[10px] font-extrabold uppercase tracking-[0.14em] text-[var(--signal-emerald)]">
@@ -746,7 +768,7 @@ const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) => {
 
           {/* MODULE 02 · FOCUS (Showpiece Centerpiece) */}
           {activeTab === 'focus' && (
-            <div className="grid gap-8 lg:grid-cols-12 items-center">
+            <div className="max-w-5xl mx-auto grid gap-8 lg:grid-cols-12 items-center">
               {/* Left: Oversized 56px–64px Condensed Countdown + Synced Objective Banner + Tactile Controls */}
               <div className="lg:col-span-6 space-y-6">
                 <div className="space-y-2">
@@ -805,6 +827,13 @@ const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) => {
                       </button>
                     );
                   })}
+                </div>
+
+                {/* Session XP Stake Telemetry */}
+                <div className="inline-flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-[var(--ink-secondary)]">
+                  <span className="text-[var(--signal-emerald)]">+30 XP ON COMPLETION</span>
+                  <span aria-hidden="true" className="opacity-40">·</span>
+                  <span>1.5X STREAK MULTIPLIER</span>
                 </div>
 
                 {/* Physical ENGAGE REACTOR Focal CTA */}
@@ -1017,6 +1046,12 @@ const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) => {
                           </p>
                         </div>
 
+                        <div className="shrink-0 flex items-center gap-2.5">
+                          {!locked && (
+                            <span className="hidden sm:inline font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-[var(--signal-emerald)] vossan-tabular">
+                              +20 XP
+                            </span>
+                          )}
                         <button
                           type="button"
                           data-testid={`demo-habit-latch-${h.id}`}
@@ -1034,6 +1069,7 @@ const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) => {
                               ? `+1 ${h.unit ?? ''}`.trim()
                               : 'ARM'}
                         </button>
+                        </div>
                       </div>
                     );
                   })}
@@ -1051,26 +1087,52 @@ const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) => {
                   </span>
                 </div>
 
-                <div
-                  className="grid grid-cols-7 gap-1.5 max-w-[272px]"
-                  role="img"
-                  aria-label={`35-day habit cadence heat matrix, today intensity ${todayHeatLevel} of 4`}
-                >
-                  {DEMO_HEATMAP.slice(0, 35).map((val, idx) => {
-                    const isToday = idx === 34;
-                    const heat = isToday ? todayHeatLevel : Math.min(4, Math.max(0, val));
-                    return (
-                      <span
-                        key={idx}
-                        data-testid={isToday ? 'demo-heatmap-today' : undefined}
-                        data-heat={heat}
-                        className={`aspect-square transition-colors duration-200 ${
-                          isToday ? 'ring-2 ring-[var(--endfield-accent)] ring-offset-1 ring-offset-[var(--vossan-l0-void)]' : ''
-                        }`}
-                        style={{ backgroundColor: EMERALD_RAMP[heat] }}
-                      />
-                    );
-                  })}
+                <div className="space-y-1.5 max-w-[300px]">
+                  <div className="grid grid-cols-7 gap-1.5 font-mono text-[9.5px] font-bold text-center text-[var(--ink-muted)]" aria-hidden="true">
+                    {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => (
+                      <span key={i}>{d}</span>
+                    ))}
+                  </div>
+                  <div
+                    className="grid grid-cols-7 gap-1.5"
+                    role="img"
+                    aria-label={`35-day habit cadence heat matrix, today intensity ${todayHeatLevel} of 4`}
+                  >
+                    {DEMO_HEATMAP.slice(0, 35).map((val, idx) => {
+                      const isToday = idx === 34;
+                      const heat = isToday ? todayHeatLevel : Math.min(4, Math.max(0, val));
+                      return (
+                        <span
+                          key={idx}
+                          data-testid={isToday ? 'demo-heatmap-today' : undefined}
+                          data-heat={heat}
+                          className="relative aspect-square transition-colors duration-200"
+                          style={{
+                            backgroundColor: EMERALD_RAMP[heat],
+                            clipPath: isToday ? undefined : 'polygon(0 0, calc(100% - 3px) 0, 100% 3px, 100% 100%, 0 100%)',
+                          }}
+                        >
+                          {isToday && (
+                            <span
+                              aria-hidden="true"
+                              className="pointer-events-none absolute -inset-[2px] border-2 border-[var(--endfield-signal)]"
+                            />
+                          )}
+                        </span>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3 pt-1">
+                  <div className="border-l-2 border-l-[var(--endfield-signal)] pl-3 py-1">
+                    <p className="font-mono text-[9.5px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">ACTIVE STREAK</p>
+                    <p className="font-hud text-xl font-black text-[var(--ink-primary)] vossan-tabular">{streakCount} DAYS</p>
+                  </div>
+                  <div className="border-l-2 border-l-[var(--signal-emerald)] pl-3 py-1">
+                    <p className="font-mono text-[9.5px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">35D CADENCE</p>
+                    <p className="font-hud text-xl font-black text-[var(--signal-emerald)] vossan-tabular">87%</p>
+                  </div>
                 </div>
 
                 <div className="flex items-center justify-between pt-2 border-t border-[var(--border-subtle)] font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
