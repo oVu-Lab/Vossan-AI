@@ -392,8 +392,7 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
           <div className="flex flex-wrap items-center gap-2.5 sm:gap-3.5 ml-auto">
             <div
               data-testid="demo-xp-readout"
-              className="inline-flex items-center gap-2.5 px-2.5 py-1 border border-[var(--endfield-hairline)] bg-[var(--vossan-l2-chassis)]"
-              style={{ clipPath: 'polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 0 100%)' }}
+              className="mecha-xp-pill inline-flex items-center gap-2.5 px-2.5 py-1"
             >
               <span className="font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--endfield-accent)] tabular-nums">
                 LV {String(level).padStart(2, '0')}
@@ -453,12 +452,7 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
                   aria-selected={selected}
                   data-testid={`demo-tab-${tab.id}`}
                   onClick={() => selectModule(tab.id)}
-                  className={`relative flex flex-col justify-center text-left px-3 py-2.5 lg:py-3.5 min-h-[44px] border transition-colors cursor-pointer ${
-                    selected
-                      ? 'border-transparent text-[var(--accent-ink)] dark:text-[var(--accent-ink)]'
-                      : 'border-[var(--endfield-hairline)] bg-[var(--vossan-l2-chassis)]/65 text-[var(--ink-secondary)] hover:border-[var(--endfield-accent)] hover:text-[var(--ink-primary)]'
-                  }`}
-                  style={{ clipPath: 'polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%)' }}
+                  className="mecha-demo-rail-btn flex flex-col justify-center text-left px-3 py-2.5 lg:py-3.5 min-h-[44px]"
                 >
                   {selected && (
                     <motion.span
