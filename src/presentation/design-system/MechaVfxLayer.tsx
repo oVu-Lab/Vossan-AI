@@ -1,4 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+if (typeof window !== 'undefined') { void import('./MechaVfxLayer.css'); }
 
 export const MECHA_VFX_EVENT = 'vossan:mecha-vfx';
 export const MECHA_REACTOR_SURGE_EVENT = 'vossan:reactor-surge';
@@ -59,8 +61,8 @@ export function emitMechaVfx(trigger: MechaVfxTrigger): void {
 function resolveEnergyTargets(originX: number, originY: number): Array<{ dx: number; dy: number; angleDeg: number }> {
   if (typeof document === 'undefined') return [];
   const selectors = [
-    '[data-testid="hex-momentum-reactor"]',
     '[data-vfx-xp-target="true"]',
+    '[data-testid="hex-momentum-reactor"]',
     '[data-testid="sidebar-xp-card"]',
   ];
   const targets: Array<{ dx: number; dy: number; angleDeg: number }> = [];
@@ -83,42 +85,26 @@ function resolveEnergyTargets(originX: number, originY: number): Array<{ dx: num
   return targets;
 }
 
-const SPARK_PALETTE = ['#2CF6FF', '#A3FF12', '#FF6B1A', '#F4FAFF', '#22FF9B'];
+const SHARD_PALETTE = ['#00F0FF', '#E8F6FF', '#FF4D00', '#10B981', '#00F0FF'];
 
 /**
- * Zero-dependency, GPU-composited AAA Anime-Mecha VFX Feedback & Ambient Conduit Layer.
- * Mounted exclusively inside workspace AppShell (never loaded on /welcome).
- * - Ambient: subtle gliding perimeter optical conduits + holo dust motes (suppressed on /breathing, minimal HUD, or reduced motion).
- * - Interactive: shockwave ring (280ms), diagonal impact slash (260ms), 14 geometric shards (480ms),
- *   arcing energy streaks to DAILY CORE / XP bar (520ms), and kinetic +XP readout (650ms).
- * Self-cleans every burst within 740ms (< 1000ms) with pointer-events: none.
+ * Zero-dependency, GPU-composited Cyber-Mecha Impact Engine (<= 700ms).
+ * - Zero floating ambient dots (purged completely).
+ * - 1. 4-Corner Laser Lock-On Reticle (180ms)
+ * - 2. Razor Plasma Horizontal Cut + Octagonal Shockwave (240ms)
+ * - 3. 12 Sharp Geometric Diamond/Needle Prism Shards (420ms)
+ * - 4. 3 Arcing Energy Bolts -> [data-vfx-xp-target="true"] + MECHA_REACTOR_SURGE_EVENT (480ms)
+ * - 5. Slanted Obsidian +XP Tactical Chip (520ms)
+ * Self-cleans every burst within 680ms with pointer-events: none.
  */
 export interface MechaVfxLayerProps {
   suppressAmbient?: boolean;
 }
 
-export const MechaVfxLayer: React.FC<MechaVfxLayerProps> = ({ suppressAmbient = false }) => {
+export const MechaVfxLayer: React.FC<MechaVfxLayerProps> = () => {
   const [bursts, setBursts] = useState<ActiveBurst[]>([]);
-  const [ambientEnabled, setAmbientEnabled] = useState(false);
   const timersRef = useRef<Set<number>>(new Set());
   const counterRef = useRef(0);
-
-  useEffect(() => {
-    const syncAmbient = () => {
-      const suppressed = suppressAmbient || isVfxSuppressed() || window.location.pathname.startsWith('/breathing');
-      setAmbientEnabled(!suppressed);
-    };
-    syncAmbient();
-    const mq = typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
-    mq?.addEventListener?.('change', syncAmbient);
-    window.addEventListener('popstate', syncAmbient);
-    document.addEventListener('visibilitychange', syncAmbient);
-    return () => {
-      mq?.removeEventListener?.('change', syncAmbient);
-      window.removeEventListener('popstate', syncAmbient);
-      document.removeEventListener('visibilitychange', syncAmbient);
-    };
-  }, [suppressAmbient]);
 
   useEffect(() => {
     const onVfx = (event: Event) => {
@@ -127,19 +113,20 @@ export const MechaVfxLayer: React.FC<MechaVfxLayerProps> = ({ suppressAmbient = 
       if (!detail) return;
 
       const id = `vfx-${++counterRef.current}-${Date.now()}`;
-      const baseColor = detail.color ?? '#2CF6FF';
+      const baseColor = detail.color ?? '#00F0FF';
       const hasXpPayoff = Boolean(detail.xpLabel);
       const count = hasXpPayoff
-        ? Math.max(12, Math.min(16, detail.sparkCount ?? 14))
-        : Math.max(6, Math.min(10, detail.sparkCount ?? 8));
+        ? Math.max(12, Math.min(12, detail.sparkCount ?? 12))
+        : Math.max(8, Math.min(12, detail.sparkCount ?? 10));
+
       const sparks: SparkItem[] = Array.from({ length: count }, (_, idx) => {
-        const angle = (360 / count) * idx + ((idx % 3) - 1) * 8;
-        const dist = hasXpPayoff ? 52 + (idx % 4) * 20 : 30 + (idx % 3) * 12;
+        const angle = (360 / count) * idx + ((idx % 3) - 1) * 6;
+        const dist = hasXpPayoff ? 56 + (idx % 4) * 18 : 34 + (idx % 3) * 12;
         return {
           id: `${id}-sp-${idx}`,
           rotDeg: Math.round(angle),
           distPx: dist,
-          color: idx % 3 === 0 ? baseColor : SPARK_PALETTE[idx % SPARK_PALETTE.length],
+          color: idx % 3 === 0 ? baseColor : SHARD_PALETTE[idx % SHARD_PALETTE.length],
         };
       });
 
@@ -150,11 +137,11 @@ export const MechaVfxLayer: React.FC<MechaVfxLayerProps> = ({ suppressAmbient = 
               const target = resolvedTargets[idx % resolvedTargets.length];
               return {
                 id: `${id}-st-${idx}`,
-                dx: target.dx + (idx - 1) * 16,
-                dy: target.dy + (idx - 1) * 12,
+                dx: target.dx + (idx - 1) * 14,
+                dy: target.dy + (idx - 1) * 10,
                 angleDeg: target.angleDeg,
-                delayMs: idx * 40,
-                color: idx === 1 ? '#A3FF12' : idx === 2 ? '#FF6B1A' : baseColor,
+                delayMs: idx * 36,
+                color: idx === 1 ? '#E8F6FF' : idx === 2 ? '#FF4D00' : baseColor,
               };
             });
           })()
@@ -176,14 +163,14 @@ export const MechaVfxLayer: React.FC<MechaVfxLayerProps> = ({ suppressAmbient = 
         const surgeTimer = window.setTimeout(() => {
           timersRef.current.delete(surgeTimer);
           window.dispatchEvent(new CustomEvent(MECHA_REACTOR_SURGE_EVENT));
-        }, 210);
+        }, 240);
         timersRef.current.add(surgeTimer);
       }
 
       const cleanupTimer = window.setTimeout(() => {
         timersRef.current.delete(cleanupTimer);
         setBursts((prev) => prev.filter((item) => item.id !== id));
-      }, hasXpPayoff ? 740 : 520);
+      }, hasXpPayoff ? 680 : 480);
       timersRef.current.add(cleanupTimer);
     };
 
@@ -195,22 +182,29 @@ export const MechaVfxLayer: React.FC<MechaVfxLayerProps> = ({ suppressAmbient = 
     };
   }, []);
 
-  return (
+  const layer = (
     <div
       aria-hidden="true"
       data-testid="mecha-vfx-layer"
-      className="pointer-events-none fixed inset-0 z-[90] overflow-hidden"
+      className="mecha-vfx-layer pointer-events-none fixed inset-0 z-[90] overflow-hidden"
     >
-      {ambientEnabled && (
-        <>
-          <span className="mecha-holo-mote" style={{ left: '11%', top: '26%', animationDelay: '0s' }} />
-          <span className="mecha-holo-mote" style={{ left: '86%', top: '20%', animationDelay: '-3.1s' }} />
-          <span className="mecha-holo-mote" style={{ left: '70%', top: '66%', animationDelay: '-6.2s' }} />
-          <span className="mecha-holo-mote" style={{ left: '24%', top: '76%', animationDelay: '-1.7s' }} />
-        </>
-      )}
       {bursts.map((burst) => (
         <React.Fragment key={burst.id}>
+          <span
+            data-vfx-element="true"
+            data-vfx-kind="reticle"
+            className="mecha-vfx-reticle"
+            style={{
+              left: burst.x,
+              top: burst.y,
+              '--vfx-color': burst.color,
+            } as React.CSSProperties}
+          >
+            <span className="mecha-vfx-reticle-corner tl" />
+            <span className="mecha-vfx-reticle-corner tr" />
+            <span className="mecha-vfx-reticle-corner bl" />
+            <span className="mecha-vfx-reticle-corner br" />
+          </span>
           <span
             data-vfx-element="true"
             data-vfx-kind="shockwave"
@@ -270,7 +264,7 @@ export const MechaVfxLayer: React.FC<MechaVfxLayerProps> = ({ suppressAmbient = 
               className="mecha-vfx-xp-pop"
               style={{
                 left: burst.x,
-                top: burst.y - 14,
+                top: burst.y - 16,
               }}
             >
               {burst.xpLabel}
@@ -280,4 +274,9 @@ export const MechaVfxLayer: React.FC<MechaVfxLayerProps> = ({ suppressAmbient = 
       ))}
     </div>
   );
+
+  if (typeof document !== 'undefined' && document.body) {
+    return createPortal(layer, document.body);
+  }
+  return layer;
 };

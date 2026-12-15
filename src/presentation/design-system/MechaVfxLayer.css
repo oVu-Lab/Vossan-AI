@@ -1,0 +1,244 @@
+/* ==========================================================================
+   Unified Cyber-Mecha Optical & Impact Engine (60fps GPU, Zero Cheap Dots)
+   Scoped to .mecha-vfx-layer so src/obsidian-mecha.css remains untouched.
+   ========================================================================== */
+
+@keyframes mecha-reticle-snap {
+  0% {
+    transform: translate(-50%, -50%) scale(1.55) rotate(12deg);
+    opacity: 0;
+  }
+  28% {
+    transform: translate(-50%, -50%) scale(0.96) rotate(0deg);
+    opacity: 1;
+  }
+  72% {
+    transform: translate(-50%, -50%) scale(1) rotate(0deg);
+    opacity: 0.95;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(0.86) rotate(0deg);
+    opacity: 0;
+  }
+}
+
+@keyframes mecha-poly-shockwave {
+  0% {
+    transform: translate(-50%, -50%) scale(0.28) rotate(0deg);
+    opacity: 1;
+  }
+  60% {
+    opacity: 0.72;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(2.35) rotate(22.5deg);
+    opacity: 0;
+  }
+}
+
+@keyframes mecha-razor-slash {
+  0% {
+    transform: translate(-50%, -50%) rotate(-10deg) scaleX(0.12) scaleY(1.6);
+    opacity: 1;
+  }
+  38% {
+    transform: translate(-50%, -50%) rotate(-10deg) scaleX(1.18) scaleY(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -50%) rotate(-10deg) scaleX(1.48) scaleY(0.15);
+    opacity: 0;
+  }
+}
+
+@keyframes mecha-prism-shard {
+  0% {
+    transform: translate(-50%, -50%) rotate(var(--vfx-rot, 0deg)) translate3d(4px, 0, 0) scale(1.15);
+    opacity: 1;
+  }
+  65% {
+    opacity: 0.92;
+  }
+  100% {
+    transform: translate(-50%, -50%) rotate(var(--vfx-rot, 0deg)) translate3d(var(--vfx-dist, 68px), 0, 0) scale(0.2);
+    opacity: 0;
+  }
+}
+
+@keyframes mecha-bolt-arc {
+  0% {
+    transform: translate(-50%, -50%) translate3d(0, 0, 0) rotate(var(--vfx-angle, 0deg)) scaleX(0.35);
+    opacity: 0;
+  }
+  14% {
+    opacity: 1;
+  }
+  82% {
+    opacity: 0.96;
+  }
+  100% {
+    transform: translate(-50%, -50%) translate3d(var(--vfx-dx, 0px), var(--vfx-dy, -120px), 0) rotate(var(--vfx-angle, 0deg)) scaleX(1.35);
+    opacity: 0;
+  }
+}
+
+@keyframes mecha-obsidian-xp-chip {
+  0% {
+    transform: translate(-50%, -50%) translate3d(0, 6px, 0) skewX(-12deg) scale(0.84);
+    opacity: 0;
+  }
+  20% {
+    transform: translate(-50%, -50%) translate3d(0, -14px, 0) skewX(-12deg) scale(1.06);
+    opacity: 1;
+  }
+  76% {
+    transform: translate(-50%, -50%) translate3d(0, -34px, 0) skewX(-12deg) scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -50%) translate3d(0, -48px, 0) skewX(-12deg) scale(0.94);
+    opacity: 0;
+  }
+}
+
+/* 1. 4-Corner Laser Lock-On Reticle (180ms) */
+.mecha-vfx-layer .mecha-vfx-reticle {
+  position: fixed;
+  width: 44px;
+  height: 44px;
+  pointer-events: none;
+  animation: mecha-reticle-snap 180ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.mecha-vfx-layer .mecha-vfx-reticle-corner {
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  border-color: var(--vfx-color, #00F0FF);
+  border-style: solid;
+  border-width: 0;
+}
+
+.mecha-vfx-layer .mecha-vfx-reticle-corner.tl {
+  top: 0;
+  left: 0;
+  border-top-width: 2px;
+  border-left-width: 2px;
+}
+
+.mecha-vfx-layer .mecha-vfx-reticle-corner.tr {
+  top: 0;
+  right: 0;
+  border-top-width: 2px;
+  border-right-width: 2px;
+  border-color: #FF4D00;
+}
+
+.mecha-vfx-layer .mecha-vfx-reticle-corner.bl {
+  bottom: 0;
+  left: 0;
+  border-bottom-width: 2px;
+  border-left-width: 2px;
+  border-color: #FF4D00;
+}
+
+.mecha-vfx-layer .mecha-vfx-reticle-corner.br {
+  bottom: 0;
+  right: 0;
+  border-bottom-width: 2px;
+  border-right-width: 2px;
+}
+
+/* 2. Polygonal Octagonal Shockwave (240ms) — crisp geometry, zero fuzzy circle */
+.mecha-vfx-layer .mecha-vfx-shockwave {
+  position: fixed;
+  width: 48px;
+  height: 48px;
+  border-radius: 0;
+  border: 0;
+  box-shadow: none;
+  background: var(--vfx-color, #00F0FF);
+  clip-path: polygon(
+    30% 0%, 70% 0%, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0% 70%, 0% 30%,
+    30% 0%, 33% 7%, 7% 33%, 7% 67%, 33% 93%, 67% 93%, 93% 67%, 93% 33%, 67% 7%, 33% 7%
+  );
+  pointer-events: none;
+  animation: mecha-poly-shockwave 240ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+/* 2b. Razor Plasma Horizontal Cut (240ms) */
+.mecha-vfx-layer .mecha-vfx-slash {
+  position: fixed;
+  width: 96px;
+  height: 3px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--vfx-color, #00F0FF) 24%,
+    #FFFFFF 50%,
+    var(--vfx-color, #00F0FF) 76%,
+    transparent 100%
+  );
+  clip-path: polygon(0 50%, 18% 0, 82% 0, 100% 50%, 82% 100%, 18% 100%);
+  pointer-events: none;
+  animation: mecha-razor-slash 240ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+/* 3. Sharp Geometric Diamond/Needle Prism Shards (420ms) */
+.mecha-vfx-layer .mecha-vfx-spark {
+  position: fixed;
+  width: 14px;
+  height: 4px;
+  border-radius: 0;
+  clip-path: polygon(0 50%, 32% 0, 100% 50%, 32% 100%);
+  background: linear-gradient(90deg, var(--vfx-color, #00F0FF) 0%, #E8F6FF 80%, #FFFFFF 100%);
+  box-shadow: none;
+  pointer-events: none;
+  animation: mecha-prism-shard 420ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+/* 4. Arcing Energy Bolts -> XP Core (480ms) */
+.mecha-vfx-layer .mecha-vfx-streak {
+  position: fixed;
+  width: 34px;
+  height: 3px;
+  clip-path: polygon(0 50%, 16% 0, 100% 50%, 16% 100%);
+  background: linear-gradient(90deg, transparent 0%, var(--vfx-color, #00F0FF) 58%, #FFFFFF 100%);
+  box-shadow: none;
+  pointer-events: none;
+  animation: mecha-bolt-arc 480ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+
+/* 5. Slanted Obsidian +XP Tactical Chip (520ms) */
+.mecha-vfx-layer .mecha-vfx-xp-pop {
+  position: fixed;
+  padding: 3px 10px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: #E8F6FF;
+  background: #070A12;
+  border: 1px solid rgba(0, 240, 255, 0.72);
+  border-left: 3px solid #FF4D00;
+  box-shadow: 0 6px 16px rgba(3, 5, 10, 0.55);
+  pointer-events: none;
+  white-space: nowrap;
+  animation: mecha-obsidian-xp-chip 520ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mecha-vfx-layer [data-vfx-element='true'] {
+    display: none !important;
+  }
+}
+
+[data-hud-intensity='minimal'] .mecha-vfx-layer [data-vfx-element='true'] {
+  display: none !important;
+}

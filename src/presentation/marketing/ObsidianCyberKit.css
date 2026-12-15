@@ -1,0 +1,269 @@
+/* ==========================================================================
+   ObsidianCyberKit — Cut-Obsidian Armor, PlasmaConduit & RPG Trailing XP Bar
+   Zero blurry neon fog, zero snipped 45-deg corners, 60fps GPU-only motion.
+   ========================================================================== */
+
+.obs-armor {
+  --obs-cut: 16px;
+  --obs-mx: 50%;
+  --obs-my: -20%;
+  --obs-hover: 0;
+  position: relative;
+  padding: 1px;
+  clip-path: polygon(
+    var(--obs-cut) 0,
+    100% 0,
+    100% calc(100% - var(--obs-cut)),
+    calc(100% - var(--obs-cut)) 100%,
+    0 100%,
+    0 var(--obs-cut)
+  );
+  background: linear-gradient(
+    140deg,
+    rgba(232, 246, 255, 0.34) 0%,
+    rgba(0, 240, 255, 0.22) 28%,
+    rgba(148, 163, 184, 0.16) 58%,
+    rgba(255, 77, 0, 0.24) 100%
+  );
+  isolation: isolate;
+}
+
+.obs-armor::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: var(--obs-hover);
+  transition: opacity 160ms ease-out;
+  background: radial-gradient(
+    280px circle at var(--obs-mx) var(--obs-my),
+    rgba(232, 246, 255, 0.96) 0%,
+    rgba(0, 240, 255, 0.68) 32%,
+    transparent 70%
+  );
+}
+
+.obs-armor-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  clip-path: polygon(
+    calc(var(--obs-cut) - 0.5px) 0,
+    100% 0,
+    100% calc(100% - var(--obs-cut) + 0.5px),
+    calc(100% - var(--obs-cut) + 0.5px) 100%,
+    0 100%,
+    0 calc(var(--obs-cut) - 0.5px)
+  );
+  background: linear-gradient(160deg, #090E1A 0%, #050811 58%, #03050A 100%);
+  overflow: hidden;
+}
+
+.obs-armor-inner::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: var(--obs-hover);
+  transition: opacity 180ms ease-out;
+  background: radial-gradient(
+    420px circle at var(--obs-mx) var(--obs-my),
+    rgba(0, 240, 255, 0.085) 0%,
+    rgba(232, 246, 255, 0.03) 36%,
+    transparent 68%
+  );
+  z-index: 1;
+}
+
+/* Light Mode Parity: Coated Porcelain-Titanium Mecha Armor */
+:root:not(.dark) .obs-armor {
+  background: linear-gradient(
+    140deg,
+    rgba(7, 10, 18, 0.34) 0%,
+    rgba(20, 86, 198, 0.28) 34%,
+    rgba(7, 10, 18, 0.16) 66%,
+    rgba(234, 88, 12, 0.32) 100%
+  );
+}
+
+:root:not(.dark) .obs-armor::before {
+  background: radial-gradient(
+    280px circle at var(--obs-mx) var(--obs-my),
+    rgba(20, 86, 198, 0.92) 0%,
+    rgba(234, 88, 12, 0.55) 38%,
+    transparent 70%
+  );
+}
+
+:root:not(.dark) .obs-armor-inner {
+  background: linear-gradient(160deg, #FFFFFF 0%, #F4F7FB 62%, #EBF0F7 100%);
+}
+
+:root:not(.dark) .obs-armor-inner::before {
+  background: radial-gradient(
+    420px circle at var(--obs-mx) var(--obs-my),
+    rgba(20, 86, 198, 0.075) 0%,
+    rgba(234, 88, 12, 0.03) 36%,
+    transparent 68%
+  );
+}
+
+/* Single-Focal PlasmaConduit (GPU-safe transform: rotate beam inside clipped frame) */
+@keyframes obs-plasma-spin {
+  from {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+.obs-plasma-conduit {
+  --conduit-cut: 10px;
+  --conduit-color: #00F0FF;
+  --conduit-secondary: #FF4D00;
+  position: relative;
+  display: inline-flex;
+  padding: 1.5px;
+  overflow: hidden;
+  clip-path: polygon(
+    var(--conduit-cut) 0,
+    100% 0,
+    100% calc(100% - var(--conduit-cut)),
+    calc(100% - var(--conduit-cut)) 100%,
+    0 100%,
+    0 var(--conduit-cut)
+  );
+  background: rgba(148, 163, 184, 0.25);
+  isolation: isolate;
+}
+
+.obs-plasma-conduit[data-tone='emerald'] {
+  --conduit-color: #10B981;
+  --conduit-secondary: #00F0FF;
+}
+
+.obs-plasma-conduit[data-tone='orange'] {
+  --conduit-color: #FF4D00;
+  --conduit-secondary: #E8F6FF;
+}
+
+:root:not(.dark) .obs-plasma-conduit[data-tone='cyan'] {
+  --conduit-color: #1456C6;
+  --conduit-secondary: #EA580C;
+}
+
+.obs-plasma-conduit-beam {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 240%;
+  aspect-ratio: 1 / 1;
+  pointer-events: none;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    transparent 245deg,
+    var(--conduit-secondary) 295deg,
+    #FFFFFF 326deg,
+    var(--conduit-color) 348deg,
+    transparent 360deg
+  );
+  animation: obs-plasma-spin 2.8s linear infinite;
+  will-change: transform;
+  z-index: 0;
+}
+
+.obs-plasma-conduit-body {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  clip-path: polygon(
+    calc(var(--conduit-cut) - 0.5px) 0,
+    100% 0,
+    100% calc(100% - var(--conduit-cut) + 0.5px),
+    calc(100% - var(--conduit-cut) + 0.5px) 100%,
+    0 100%,
+    0 calc(var(--conduit-cut) - 0.5px)
+  );
+}
+
+/* RPG Trailing XP Bar */
+@keyframes obs-xp-surge-pulse {
+  0% {
+    opacity: 0.95;
+    transform: translateX(-100%);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(220%);
+  }
+}
+
+.obs-xp-track {
+  position: relative;
+  height: 8px;
+  width: 100%;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  overflow: hidden;
+  transform: skewX(-16deg);
+}
+
+:root:not(.dark) .obs-xp-track {
+  background: rgba(7, 10, 18, 0.12);
+  border-color: rgba(7, 10, 18, 0.22);
+}
+
+.obs-xp-ghost {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: linear-gradient(90deg, #E8F6FF 0%, #FFFFFF 75%, #FF4D00 100%);
+  will-change: width;
+}
+
+:root:not(.dark) .obs-xp-ghost {
+  background: linear-gradient(90deg, #EA580C 0%, #FF7A33 100%);
+}
+
+.obs-xp-primary {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: linear-gradient(90deg, #0284C7 0%, #00F0FF 86%, #E8F6FF 100%);
+  will-change: width;
+}
+
+:root:not(.dark) .obs-xp-primary {
+  background: linear-gradient(90deg, #070A12 0%, #1456C6 82%, #0284C7 100%);
+}
+
+.obs-xp-track[data-surging='true'] {
+  border-color: #00F0FF;
+}
+
+:root:not(.dark) .obs-xp-track[data-surging='true'] {
+  border-color: #EA580C;
+}
+
+.obs-xp-surge-sweep {
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.9) 50%, transparent 100%);
+  animation: obs-xp-surge-pulse 340ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .obs-armor::before,
+  .obs-armor-inner::before,
+  .obs-plasma-conduit-beam,
+  .obs-xp-surge-sweep {
+    animation: none !important;
+    transition: none !important;
+  }
+  .obs-plasma-conduit-beam {
+    opacity: 0.35;
+  }
+}
