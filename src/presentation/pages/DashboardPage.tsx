@@ -870,7 +870,7 @@ export const DashboardPage: React.FC = () => {
           <div className="flex items-center gap-3 min-w-0">
             <Link
               to="/achievements"
-              className="relative shrink-0 mecha-hex-socket bg-[var(--surface-panel)] p-1 border border-[var(--border-strong)] dark:border-[#2CF6FF]/35 hover:border-[var(--accent-primary)] transition-colors"
+              className="relative shrink-0 mecha-hex-socket bg-[var(--surface-panel)] p-1 border border-[var(--border-strong)] dark:border-[var(--endfield-accent)]/35 hover:border-[var(--accent-primary)] transition-colors"
               aria-label="View Profile Level Crest and Achievements"
             >
               <OrbitalSignalSigil
@@ -1025,7 +1025,7 @@ export const DashboardPage: React.FC = () => {
         {/* Asymmetric Unboxed Holographic Command Bridge (Centerpiece 7 + Primary Objective & Modules 5) */}
         <section
           aria-label="Holographic command bridge"
-          className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-center py-1"
+          className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start pt-3 pb-1"
         >
           {/* LEFT / CENTER STAGE (7 cols): Unboxed Holographic Orbital Core + Channel Telemetry */}
           <div
@@ -1075,7 +1075,7 @@ export const DashboardPage: React.FC = () => {
                 <span>CORE <strong className="text-[var(--ink-primary)]">{dailySummary.overallProgressPercent}%</strong></span>
                 <span aria-hidden="true" className="opacity-40">·</span>
                 {calibrationRequired ? (
-                  <span className="text-[var(--accent-strong)] dark:text-[var(--accent-primary)] font-semibold">STANDBY</span>
+                  <span className="text-[var(--endfield-accent)] font-semibold">STANDBY</span>
                 ) : (
                   <>
                     <span>QUEUE <strong className="text-[var(--ink-primary)]">{String(guidance.topTodayItems.length).padStart(2, '0')}</strong></span>
