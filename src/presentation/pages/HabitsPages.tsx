@@ -1011,12 +1011,13 @@ export const HabitsPage: React.FC = () => {
                                 habit={habit}
                                 currentValue={stats.todayValue}
                                 completed={stats.todayCompleted}
-                                onCommitValue={(nextVal) => {
-                                  if (!stats.todayCompleted && nextVal >= habit.targetValue) {
+                                onCommitValue={async (nextVal) => {
+                                  const willComplete = !stats.todayCompleted && nextVal >= habit.targetValue;
+                                  await logHabitProgress(habit, today, nextVal);
+                                  if (willComplete) {
                                     setJustCompletedHabitId(habit.id);
                                     window.setTimeout(() => setJustCompletedHabitId((prev) => (prev === habit.id ? null : prev)), 500);
                                   }
-                                  return logHabitProgress(habit, today, nextVal);
                                 }}
                                 variant="full"
                               />
