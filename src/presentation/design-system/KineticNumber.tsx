@@ -64,28 +64,43 @@ interface RpgTrailingXpBarProps {
 
 /**
  * RPG Trailing XP Bar:
- * Instant bright leading fill + white/accent trailing ghost bar that catches up over 320ms ease-out.
+ * On XP gain, the bright white/signal ghost bar jumps immediately to the new target%
+ * while the primary fill bar catches up from prev% -> target% over 320ms ease-out.
  */
 export const RpgTrailingXpBar: React.FC<RpgTrailingXpBarProps> = ({
   percent,
   className = '',
   label = 'XP progress',
 }) => {
+  const reducedMotion = useReducedMotionSafe();
   const clamped = Math.max(0, Math.min(100, percent));
-  const [trail, setTrail] = useState(clamped);
+  const [fillPct, setFillPct] = useState(clamped);
   const prevRef = useRef(clamped);
 
   useEffect(() => {
-    if (clamped > prevRef.current) {
-      // Hold ghost slightly ahead of previous value then catch up cleanly
-      const timer = window.setTimeout(() => setTrail(clamped), 110);
-      prevRef.current = clamped;
+    const prev = prevRef.current;
+    prevRef.current = clamped;
+    const isMinimal =
+      typeof document !== 'undefined' && document.documentElement.dataset.hudIntensity === 'minimal';
+
+    if (reducedMotion || isMinimal || typeof window === 'undefined') {
+      setFillPct(clamped);
+      return undefined;
+    }
+
+    if (clamped > prev) {
+      // Ghost jumps immediately to `clamped`; primary fill holds at `prev` briefly then surges smoothly.
+      setFillPct(prev);
+      const timer = window.setTimeout(() => setFillPct(clamped), 110);
       return () => window.clearTimeout(timer);
     }
-    prevRef.current = clamped;
-    setTrail(clamped);
+
+    // XP decrease / reset: snap immediately
+    setFillPct(clamped);
     return undefined;
-  }, [clamped]);
+  }, [clamped, reducedMotion]);
+
+  const isSurging = fillPct < clamped;
 
   return (
     <div
@@ -94,17 +109,18 @@ export const RpgTrailingXpBar: React.FC<RpgTrailingXpBarProps> = ({
       aria-valuenow={Math.round(clamped)}
       aria-valuemin={0}
       aria-valuemax={100}
+      data-surging={isSurging ? 'true' : 'false'}
       className={`vossan-xp-trail-track ${className}`}
     >
       <span
         aria-hidden="true"
         className="vossan-xp-trail-ghost"
-        style={{ width: `${Math.max(clamped, trail)}%` }}
+        style={{ width: `${Math.max(clamped, fillPct)}%` }}
       />
       <span
         aria-hidden="true"
         className="vossan-xp-trail-lead"
-        style={{ width: `${clamped}%` }}
+        style={{ width: `${fillPct}%` }}
       />
     </div>
   );

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { ArrowDown } from 'lucide-react';
 import { CommandCore } from '../marketing/CommandCore';
@@ -31,7 +31,6 @@ const HERO_SPEC_ITEMS = [
 /* -------------------------------------------------------------------------- */
 export const WelcomePage: React.FC = () => {
   const location = useLocation();
-  const [showStickyCta, setShowStickyCta] = useState(false);
   const heroRef = useRef<HTMLElement>(null);
   const magneticRef = useMagnetic<HTMLButtonElement>(6);
 
@@ -52,17 +51,6 @@ export const WelcomePage: React.FC = () => {
     return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.hash]);
-
-  // Sticky mobile CTA once the hero leaves the viewport.
-  useEffect(() => {
-    const el = heroRef.current;
-    if (!el || typeof IntersectionObserver === 'undefined') return;
-    const io = new IntersectionObserver(([entry]) => setShowStickyCta(!(entry?.isIntersecting ?? true)), {
-      threshold: 0,
-    });
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
 
   const [beforeHighlight, afterHighlight] = POSITIONING.oneLiner.split('heads-up');
 
@@ -113,9 +101,9 @@ export const WelcomePage: React.FC = () => {
                   aria-hidden="true"
                   className="h-1.5 w-1.5 rounded-full bg-[var(--signal-emerald)] shadow-[0_0_8px_var(--signal-emerald)] motion-safe:animate-pulse"
                 />
-                <span>NO BEHAVIORAL TRACKING</span>
+                <span>HABITS · FOCUS · XP ENGINE</span>
                 <span aria-hidden="true" className="opacity-45">·</span>
-                <span className="text-[var(--signal-emerald)]">VAULT 0.2ms</span>
+                <span className="text-[var(--signal-emerald)]">ZERO ACCOUNTS</span>
               </span>
             </div>
             <div className="hidden md:flex items-center gap-2.5 font-mono text-[10px] uppercase tracking-[0.15em] text-[var(--ink-muted)]">
@@ -128,7 +116,7 @@ export const WelcomePage: React.FC = () => {
             <div className="lg:col-span-7 min-w-0 space-y-5 relative">
               <h1 id="hero-title" className="hud-display text-[var(--ink-primary)] hud-glitch-in">
                 {beforeHighlight}
-                <span className="relative inline-block pb-1.5 text-[var(--vossan-core-cyan)] dark:drop-shadow-[0_0_24px_rgba(44,246,255,0.32)]">
+                <span className="relative inline-block pb-1.5 text-[var(--vossan-core-cyan)] ">
                   heads-up
                   <span
                     aria-hidden="true"
@@ -138,7 +126,7 @@ export const WelcomePage: React.FC = () => {
                     }}
                   />
                 </span>
-                <span className="text-[var(--vossan-core-cyan)] dark:drop-shadow-[0_0_24px_rgba(44,246,255,0.28)]">
+                <span className="text-[var(--vossan-core-cyan)] ">
                   {afterHighlight}
                 </span>
               </h1>
@@ -198,7 +186,7 @@ export const WelcomePage: React.FC = () => {
                 className="pointer-events-none absolute -inset-8 -z-10 opacity-45 dark:opacity-100"
                 style={{
                   background:
-                    'radial-gradient(ellipse 68% 62% at 50% 44%, rgba(44, 246, 255, 0.22) 0%, rgba(255, 107, 26, 0.09) 50%, transparent 74%)',
+                    'radial-gradient(ellipse 60% 56% at 50% 48%, color-mix(in srgb, var(--endfield-accent) 13%, transparent) 0%, transparent 70%)',
                 }}
               />
               <CommandCore poweredOn />
@@ -212,21 +200,11 @@ export const WelcomePage: React.FC = () => {
       <div className="vossan-cv-auto"><PrivacySection /></div>
       <div className="vossan-cv-auto"><HowItWorksSection /></div>
       <div className="vossan-cv-auto"><SocialProofSection /></div>
-      <div className="vossan-cv-auto"><PricingTeaserSection /></div>
-      <div className="vossan-cv-auto"><FaqSection /></div>
+      <div className="vossan-cv-auto"><PricingTeaserSection onLaunch={handleLaunch} /></div>
+      <div className="vossan-cv-auto"><FaqSection onLaunch={handleLaunch} /></div>
       <div className="vossan-cv-auto"><FinalCtaSection onLaunch={handleLaunch} /></div>
 
-      {/* Sticky bottom CTA (mobile only, after the hero) */}
-      <div
-        inert={!showStickyCta}
-        className={`sm:hidden fixed inset-x-0 bottom-0 z-30 px-4 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] bg-[var(--surface-canvas)] border-t border-[var(--border-strong)]/60 transition-transform duration-200 ${
-          showStickyCta ? 'translate-y-0' : 'translate-y-full'
-        }`}
-        data-testid="welcome-sticky-cta"
-      >
-        <LaunchCta onLaunch={handleLaunch} label="LAUNCH VOSSAN" className="w-full" />
-      </div>
-      {!showStickyCta ? null : <div className="sm:hidden h-16" aria-hidden="true" />}
+
     </MarketingLayout>
   );
 };

@@ -342,39 +342,39 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
             </text>
             <text
               x="180"
-              y="188"
+              y="186"
               textAnchor="middle"
               fill={activeSat ? activeSat.color : 'var(--ink-primary)'}
-              fontSize={activeSat ? '36' : '32'}
+              fontSize={activeSat ? '34' : '32'}
               fontWeight="800"
               letterSpacing="0.04em"
               fontFamily="var(--font-display)"
             >
-              {activeSat ? activeSat.centerPrimary : 'READY'}
+              {activeSat ? activeSat.centerPrimary : '87%'}
             </text>
             <text
               x="180"
-              y="214"
+              y="207"
               textAnchor="middle"
               fill="var(--ink-secondary)"
-              fontSize="10.5"
+              fontSize="9"
               fontWeight="600"
               letterSpacing="0.10em"
               fontFamily="var(--font-mono)"
             >
-              {activeSat ? activeSat.centerSub : 'HABITS · FOCUS · XP'}
+              {activeSat ? activeSat.centerSub : 'DAILY CORE · +320 XP'}
             </text>
             <text
               x="180"
-              y="246"
+              y="223"
               textAnchor="middle"
               fill="var(--signal-emerald)"
-              fontSize="10"
+              fontSize="8.5"
               fontWeight="700"
-              letterSpacing="0.14em"
+              letterSpacing="0.12em"
               fontFamily="var(--font-mono)"
             >
-              {activeSat ? 'CHANNEL LOCKED' : 'LOCAL VAULT 0.2ms'}
+              {activeSat ? 'CHANNEL LOCKED' : '21D STREAK · 4 SESSIONS'}
             </text>
           </svg>
         </motion.div>
@@ -425,7 +425,7 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
                 />
               </div>
               <p
-                className="mt-1.5 font-display text-[16px] font-bold tabular-nums leading-none"
+                className="mt-1.5 font-hud text-[22px] sm:text-[24px] font-black tracking-tight tabular-nums leading-none"
                 style={{ color: locked ? sat.color : 'var(--ink-primary)' }}
               >
                 {sat.value}
@@ -453,7 +453,7 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
             }}
           />
           <span className="truncate text-[var(--ink-primary)]">
-            {activeSat ? activeSat.telemetryLine : 'VAULT 0.2ms · LOCAL INDEXEDDB · E2EE READY'}
+            {activeSat ? activeSat.telemetryLine : 'DAILY LOOP ACTIVE · SELECT CHANNEL TO INSPECT'}
           </span>
         </span>
         {activeSat && (

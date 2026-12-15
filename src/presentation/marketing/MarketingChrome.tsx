@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
-import { Github, Menu, Rocket } from 'lucide-react';
+import { Github, Menu } from 'lucide-react';
 import { motion, type Variants } from 'motion/react';
 import { LegalFooter } from '../components/LegalFooter';
 import { MeridianMark } from '../design-system/BrandMark';
@@ -54,9 +54,9 @@ export const LaunchCta: React.FC<{
     <>
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute left-[3px] top-[6px] bottom-[6px] w-[2.5px] bg-[#FF6B1A] opacity-95 shadow-[0_0_8px_rgba(255,107,26,0.55)]"
+        className="pointer-events-none absolute left-[3px] top-[6px] bottom-[6px] w-[2.5px] bg-[var(--endfield-signal)] opacity-95 shadow-[0_0_8px_rgba(255,107,26,0.55)]"
       />
-      <Rocket className="w-4 h-4 shrink-0 relative z-10" aria-hidden="true" />
+      <svg className="w-3.5 h-3.5 shrink-0 relative z-10" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 3l5 5-5 5M9 3l5 5-5 5" stroke="currentColor" strokeWidth="2.2" strokeLinecap="square" /></svg>
       <span className="relative z-10">{label}</span>
     </>
   );
@@ -107,14 +107,14 @@ export const MarketingHeader: React.FC<{ onLaunch?: () => void }> = ({ onLaunch 
   }, [reducedMotion]);
 
   const linkCls = ({ isActive }: { isActive: boolean }) =>
-    `relative inline-flex items-center gap-1.5 min-h-[36px] px-2.5 font-mono text-xs uppercase tracking-[0.14em] whitespace-nowrap transition-colors after:content-[''] after:absolute after:left-2.5 after:right-2.5 after:bottom-0 after:h-[2px] after:bg-[#2CF6FF] after:transition-transform after:duration-150 ${
+    `relative inline-flex items-center gap-1.5 min-h-[36px] px-2.5 font-mono text-xs uppercase tracking-[0.14em] whitespace-nowrap transition-colors after:content-[''] after:absolute after:left-2.5 after:right-2.5 after:bottom-0 after:h-[2px] after:bg-[var(--endfield-accent)] after:transition-transform after:duration-150 ${
       isActive
         ? 'text-[var(--ink-primary)] after:scale-x-100'
         : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] after:scale-x-0 hover:after:scale-x-100'
     }`;
 
   return (
-    <header className="sticky top-0 z-40 pt-safe border-b border-[var(--border-subtle)] bg-[var(--surface-canvas)]/95 backdrop-blur-md">
+    <header className="sticky top-0 z-40 pt-safe border-b border-[var(--border-subtle)] bg-[var(--vossan-l0-void)]/92 backdrop-blur-md">
       {/* 1px calm aerospace cryo-cyan optical hairline */}
       <span
         aria-hidden="true"
@@ -157,7 +157,7 @@ export const MarketingHeader: React.FC<{ onLaunch?: () => void }> = ({ onLaunch 
                     {isActive && (
                       <span
                         aria-hidden="true"
-                        className="h-[5px] w-[5px] bg-[#FF6B1A]"
+                        className="h-[5px] w-[5px] bg-[var(--endfield-signal)]"
                       />
                     )}
                     <span>{item.label}</span>
@@ -193,7 +193,7 @@ export const MarketingHeader: React.FC<{ onLaunch?: () => void }> = ({ onLaunch 
           className="block h-full w-full origin-left"
           style={{
             transform: 'scaleX(0)',
-            background: 'linear-gradient(90deg, rgba(44, 246, 255, 0.28) 0%, #2CF6FF 86%, #BAEFFF 100%)',
+            background: 'linear-gradient(90deg, color-mix(in srgb, var(--endfield-accent) 30%, transparent) 0%, var(--endfield-accent) 86%, var(--vossan-l3-focal-hi) 100%)',
             boxShadow: '0 0 8px rgba(44, 246, 255, 0.45)',
           }}
         />
@@ -262,7 +262,7 @@ export const MarketingBackdrop: React.FC<{ spotlight?: boolean }> = ({ spotlight
       {spotlight && fine && !reducedMotion && <div ref={spotRef} className="hud-layer hud-spotlight opacity-45" />}
 
       {/* Subtle wide-desktop cockpit visor edge telemetry rulers */}
-      <div className="hidden xl:flex fixed left-2.5 top-20 bottom-8 w-5 flex-col items-center justify-between opacity-40 overflow-hidden select-none">
+      <div className="hidden 2xl:flex fixed left-2.5 top-20 bottom-8 w-5 flex-col items-center justify-between opacity-40 overflow-hidden select-none">
         <span className="h-2 w-2 border-t border-l border-[var(--endfield-accent)]/70" />
         <div className="relative flex-1 w-full overflow-hidden my-3">
           <div
@@ -279,7 +279,7 @@ export const MarketingBackdrop: React.FC<{ spotlight?: boolean }> = ({ spotlight
         <span className="h-2 w-2 border-b border-l border-[var(--endfield-signal)]/70" />
       </div>
 
-      <div className="hidden xl:flex fixed right-2.5 top-20 bottom-8 w-5 flex-col items-center justify-between opacity-45 overflow-hidden select-none">
+      <div className="hidden 2xl:flex fixed right-2.5 top-20 bottom-8 w-5 flex-col items-center justify-between opacity-45 overflow-hidden select-none">
         <span
           ref={coordRef}
           className="font-mono text-[9px] tracking-[0.16em] uppercase text-[var(--ink-secondary)] whitespace-nowrap"
@@ -397,7 +397,7 @@ export const SectionTitle: React.FC<{ code: string; title: string; id?: string; 
 /* Footer                                                                     */
 /* -------------------------------------------------------------------------- */
 export const MarketingFooter: React.FC = () => (
-  <div className="relative z-10 border-t border-[var(--border-subtle)] bg-[var(--surface-canvas)]">
+  <div className="relative z-10 border-t border-[var(--border-subtle)] bg-[var(--vossan-l0-void)]">
     <span
       aria-hidden="true"
       className="pointer-events-none absolute top-0 inset-x-0 h-[1.5px] opacity-65"
@@ -450,7 +450,7 @@ export const MarketingLayout: React.FC<{
   spotlight?: boolean;
   mainClassName?: string;
 }> = ({ children, onLaunch, spotlight = true, mainClassName = '' }) => (
-  <div className="endfield-welcome-page relative min-h-screen flex flex-col bg-[var(--surface-canvas)] text-[var(--ink-primary)] overflow-x-clip">
+  <div className="endfield-welcome-page relative min-h-screen flex flex-col bg-[var(--vossan-l0-void)] text-[var(--ink-primary)] overflow-x-clip">
     <a
       href="#main-content"
       className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[70] focus:px-3 focus:py-2 focus:bg-[var(--surface-panel)] focus:text-[var(--ink-primary)]"
