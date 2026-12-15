@@ -1,0 +1,341 @@
+/* ========================================================================== */
+/* Vossan Flagship Cut-Obsidian + Articulated Mecha Scoped Craft Styles       */
+/* Wrapped in @layer components so Tailwind v4 utilities (e.g. sm:hidden) win */
+/* ========================================================================== */
+
+@layer components {
+  /* --- 1. Sealed Double-Layer 45-deg Chamfer Hardware Button (ZERO snipped corners) --- */
+  .vossan-chamfer-btn {
+    --chamfer-cut: 11px;
+    --chamfer-clip: polygon(
+      var(--chamfer-cut) 0%,
+      100% 0%,
+      100% calc(100% - var(--chamfer-cut)),
+      calc(100% - var(--chamfer-cut)) 100%,
+      0% 100%,
+      0% var(--chamfer-cut)
+    );
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1.5px;
+    overflow: hidden;
+    clip-path: var(--chamfer-clip);
+    background: linear-gradient(135deg, rgba(20, 86, 198, 0.9) 0%, rgba(15, 23, 42, 0.5) 52%, rgba(234, 88, 12, 0.88) 100%);
+    transition: transform 120ms cubic-bezier(0.16, 1, 0.3, 1);
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .dark .vossan-chamfer-btn {
+    background: linear-gradient(135deg, rgba(0, 240, 255, 0.92) 0%, rgba(148, 184, 224, 0.35) 50%, rgba(255, 77, 0, 0.88) 100%);
+  }
+
+  .vossan-chamfer-btn:active {
+    transform: translateY(2px);
+  }
+
+  .vossan-chamfer-face {
+    position: relative;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    width: 100%;
+    height: 100%;
+    clip-path: var(--chamfer-clip);
+    box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.34);
+  }
+
+  .vossan-chamfer-btn:active .vossan-chamfer-face {
+    box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.34);
+  }
+
+  .vossan-chamfer-primary .vossan-chamfer-face {
+    background: #060911;
+    color: #f8fbff;
+  }
+
+  .vossan-chamfer-primary:hover .vossan-chamfer-face {
+    background: #0c1426;
+  }
+
+  .dark .vossan-chamfer-primary .vossan-chamfer-face {
+    background: linear-gradient(180deg, #091728 0%, #050c18 100%);
+    color: #f0faff;
+  }
+
+  .dark .vossan-chamfer-primary:hover .vossan-chamfer-face {
+    background: linear-gradient(180deg, #0d2239 0%, #071324 100%);
+  }
+
+  .vossan-chamfer-secondary .vossan-chamfer-face {
+    background: rgba(255, 255, 255, 0.92);
+    color: #060911;
+  }
+
+  .vossan-chamfer-secondary:hover .vossan-chamfer-face {
+    background: #ffffff;
+  }
+
+  .dark .vossan-chamfer-secondary .vossan-chamfer-face {
+    background: rgba(6, 10, 19, 0.86);
+    color: #e8f6ff;
+  }
+
+  .dark .vossan-chamfer-secondary:hover .vossan-chamfer-face {
+    background: rgba(12, 20, 36, 0.95);
+  }
+
+  /* Traveling laser perimeter sheen strictly on the 1.5px chamfer border (z-index: 0 behind face) */
+  .vossan-chamfer-primary::before {
+    content: '';
+    position: absolute;
+    z-index: 0;
+    inset: -50%;
+    background: conic-gradient(
+      from 0deg,
+      transparent 0deg 295deg,
+      rgba(255, 255, 255, 0.96) 320deg,
+      rgba(0, 240, 255, 0.96) 342deg,
+      transparent 360deg
+    );
+    animation: vossan-laser-perimeter 3.4s linear infinite;
+    pointer-events: none;
+  }
+
+  /* --- 2. Unified Slanted Parallelogram Hardware Control (-skew-x-12 + upright inner) --- */
+  .vossan-slant-btn {
+    --slant-accent: #1456c6;
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transform: skewX(-12deg);
+    border: 1px solid rgba(15, 23, 42, 0.24);
+    background: rgba(255, 255, 255, 0.92);
+    color: #060911;
+    box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.2);
+    transition: transform 110ms cubic-bezier(0.16, 1, 0.3, 1), border-color 140ms ease, box-shadow 110ms ease;
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .dark .vossan-slant-btn {
+    --slant-accent: #00f0ff;
+    border-color: rgba(180, 212, 246, 0.22);
+    background: rgba(7, 12, 22, 0.8);
+    color: #e8f6ff;
+    box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.44);
+  }
+
+  .vossan-slant-btn:hover {
+    border-color: var(--slant-accent);
+    background: #ffffff;
+  }
+
+  .dark .vossan-slant-btn:hover {
+    border-color: var(--slant-accent);
+    background: rgba(12, 22, 38, 0.94);
+  }
+
+  .vossan-slant-btn:active {
+    transform: skewX(-12deg) translateY(2px);
+    box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.34);
+  }
+
+  .vossan-slant-btn-active {
+    border-color: var(--slant-accent);
+    background: #060911;
+    color: #f8fbff;
+    box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.44), 0 0 0 1px color-mix(in srgb, var(--slant-accent) 45%, transparent);
+  }
+
+  .vossan-slant-btn-active:hover {
+    background: #0c1424;
+    color: #ffffff;
+  }
+
+  .dark .vossan-slant-btn-active {
+    border-color: var(--slant-accent);
+    background: rgba(0, 240, 255, 0.14);
+    color: #ffffff;
+  }
+
+  .vossan-slant-btn-primary {
+    --slant-accent: #ea580c;
+    border-color: #060911;
+    background: #060911;
+    color: #ffffff;
+    box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.44);
+  }
+
+  .vossan-slant-btn-primary:hover {
+    background: #10182b;
+    border-color: #1456c6;
+  }
+
+  .dark .vossan-slant-btn-primary {
+    --slant-accent: #00f0ff;
+    border-color: rgba(0, 240, 255, 0.72);
+    background: linear-gradient(180deg, rgba(0, 240, 255, 0.22) 0%, rgba(0, 140, 210, 0.24) 100%);
+    color: #f4fbff;
+  }
+
+  .dark .vossan-slant-btn-primary:hover {
+    border-color: #00f0ff;
+    background: linear-gradient(180deg, rgba(0, 240, 255, 0.3) 0%, rgba(0, 160, 225, 0.3) 100%);
+  }
+
+  .vossan-slant-inner {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    transform: skewX(12deg);
+  }
+
+  /* --- 3. Solid Obsidian Graphic Anchor Slab (VOSSAN // OS) --- */
+  .vossan-anchor-slab {
+    display: inline-flex;
+    align-items: center;
+    transform: skewX(-12deg);
+    background: #060911;
+    color: #f8fbff;
+    border-left: 3px solid #ea580c;
+    padding: 0.22rem 0.72rem;
+  }
+
+  .dark .vossan-anchor-slab {
+    background: #060911;
+    color: #e8f6ff;
+    border-left: 3px solid #00f0ff;
+    border-top: 1px solid rgba(0, 240, 255, 0.35);
+    border-right: 1px solid rgba(0, 240, 255, 0.18);
+    border-bottom: 1px solid rgba(0, 240, 255, 0.18);
+  }
+
+  /* --- 4. Anti-Box Smoked Architectural Backing (NO heavy backdrop-filter blur) --- */
+  .vossan-smoked-plane {
+    background: rgba(255, 255, 255, 0.72);
+  }
+
+  .dark .vossan-smoked-plane {
+    background: rgba(3, 5, 10, 0.56);
+  }
+}
+
+/* --- 5. Keyframes & Motion Classes --- */
+@keyframes vossan-laser-perimeter {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes vossan-spin-cw {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes vossan-spin-ccw {
+  to {
+    transform: rotate(-360deg);
+  }
+}
+
+.vossan-core-ring-slow {
+  animation: vossan-spin-cw 28s linear infinite;
+}
+
+.vossan-core-ring-fast {
+  animation: vossan-spin-cw 7.5s linear infinite;
+}
+
+.vossan-core-ring-rev-slow {
+  animation: vossan-spin-ccw 22s linear infinite;
+}
+
+.vossan-core-ring-rev-fast {
+  animation: vossan-spin-ccw 5.8s linear infinite;
+}
+
+/* Diagonal Optical Shutter Reveal (180ms, zero blocking wait, zero glitch shake) */
+@keyframes vossan-shutter-in {
+  from {
+    opacity: 0;
+    clip-path: polygon(0 0, 8% 0, 0 100%, 0 100%);
+    transform: translateX(8px);
+  }
+  to {
+    opacity: 1;
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%);
+    transform: translateX(0);
+  }
+}
+
+.vossan-shutter-enter {
+  animation: vossan-shutter-in 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Slanted Obsidian +XP Impact Chip (MechaVfxLayer) */
+@keyframes vossan-xp-chip-rise {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 0) skewX(-12deg) scale(0.88);
+  }
+  18% {
+    opacity: 1;
+    transform: translate(-50%, -10px) skewX(-12deg) scale(1);
+  }
+  78% {
+    opacity: 1;
+    transform: translate(-50%, -26px) skewX(-12deg) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -34px) skewX(-12deg) scale(0.96);
+  }
+}
+
+.vossan-vfx-xp-chip {
+  padding: 2px 8px;
+  background: #060911;
+  color: #e8f6ff;
+  border: 1px solid #00f0ff;
+  box-shadow: 0 0 14px rgba(0, 240, 255, 0.38);
+  animation: vossan-xp-chip-rise 480ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* RPG Trailing XP Bar Surge Flash */
+@keyframes vossan-xp-bar-flash {
+  0% {
+    box-shadow: 0 0 0 0 rgba(0, 240, 255, 0);
+  }
+  30% {
+    box-shadow: 0 0 14px 1px rgba(0, 240, 255, 0.65);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(0, 240, 255, 0);
+  }
+}
+
+.vossan-xp-surge-flash {
+  animation: vossan-xp-bar-flash 420ms ease-out;
+}
+
+/* Reduced Motion Parity */
+@media (prefers-reduced-motion: reduce) {
+  .vossan-chamfer-primary::before,
+  .vossan-core-ring-slow,
+  .vossan-core-ring-fast,
+  .vossan-core-ring-rev-slow,
+  .vossan-core-ring-rev-fast,
+  .vossan-shutter-enter,
+  .vossan-vfx-xp-chip,
+  .vossan-xp-surge-flash {
+    animation: none !important;
+  }
+}

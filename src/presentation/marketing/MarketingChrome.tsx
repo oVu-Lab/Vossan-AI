@@ -37,7 +37,7 @@ const RIGHT_TELEMETRY_LINES = [
 ];
 
 /* -------------------------------------------------------------------------- */
-/* Launch CTA — Endfield × Mecha BREAK Asymmetric Trigger                     */
+/* Launch CTA — Sealed Double-Layer 45° Chamfer Trigger + Laser Perimeter     */
 /* -------------------------------------------------------------------------- */
 export const LaunchCta: React.FC<{
   onLaunch?: () => void;
@@ -47,28 +47,32 @@ export const LaunchCta: React.FC<{
   testId?: string;
   magneticRef?: React.Ref<HTMLButtonElement>;
 }> = ({ onLaunch, label = 'LAUNCH VOSSAN', size = 'sm', className = '', testId, magneticRef }) => {
-  const cls = `group mecha-btn mecha-btn-primary hud-sheen inline-flex items-center justify-center gap-2 font-mono uppercase tracking-[0.12em] font-bold whitespace-nowrap cursor-pointer select-none ${
-    size === 'lg' ? 'min-h-[48px] px-7 text-sm sm:text-[15px]' : 'min-h-[44px] sm:min-h-[36px] px-4 text-xs'
+  const outerCls = `group vossan-chamfer-btn vossan-chamfer-primary whitespace-nowrap ${
+    size === 'lg' ? 'min-h-[50px]' : 'min-h-[44px] sm:min-h-[38px]'
   } ${className}`;
+  const faceCls = `vossan-chamfer-face font-mono uppercase tracking-[0.13em] font-bold ${
+    size === 'lg' ? 'px-7 py-3 text-sm sm:text-[15px]' : 'px-4 py-2 text-xs'
+  }`;
+
   const inner = (
-    <>
+    <span className={faceCls}>
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute left-[3px] top-[6px] bottom-[6px] w-[2.5px] bg-[#FF6B1A] opacity-95 shadow-[0_0_8px_rgba(255,107,26,0.55)]"
+        className="pointer-events-none absolute left-[4px] top-[7px] bottom-[7px] w-[2.5px] bg-[#FF4D00] opacity-95"
       />
-      <Rocket className="w-4 h-4 shrink-0 relative z-10" aria-hidden="true" />
+      <Rocket className="w-4 h-4 shrink-0 relative z-10 text-[#00F0FF]" aria-hidden="true" />
       <span className="relative z-10">{label}</span>
-    </>
+    </span>
   );
   if (onLaunch) {
     return (
-      <button ref={magneticRef} type="button" onClick={onLaunch} className={cls} data-testid={testId}>
+      <button ref={magneticRef} type="button" onClick={onLaunch} className={outerCls} data-testid={testId}>
         {inner}
       </button>
     );
   }
   return (
-    <Link to="/welcome#launch" className={cls} data-testid={testId}>
+    <Link to="/welcome#launch" className={outerCls} data-testid={testId}>
       {inner}
     </Link>
   );
@@ -107,21 +111,21 @@ export const MarketingHeader: React.FC<{ onLaunch?: () => void }> = ({ onLaunch 
   }, [reducedMotion]);
 
   const linkCls = ({ isActive }: { isActive: boolean }) =>
-    `relative inline-flex items-center gap-1.5 min-h-[36px] px-2.5 font-mono text-xs uppercase tracking-[0.14em] whitespace-nowrap transition-colors after:content-[''] after:absolute after:left-2.5 after:right-2.5 after:bottom-0 after:h-[2px] after:bg-[#2CF6FF] after:transition-transform after:duration-150 ${
+    `relative inline-flex items-center gap-1.5 min-h-[36px] px-2.5 font-mono text-xs uppercase tracking-[0.14em] whitespace-nowrap transition-colors after:content-[''] after:absolute after:left-2.5 after:right-2.5 after:bottom-0 after:h-[2px] after:bg-[#1456C6] dark:after:bg-[#00F0FF] after:transition-transform after:duration-150 ${
       isActive
         ? 'text-[var(--ink-primary)] after:scale-x-100'
         : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] after:scale-x-0 hover:after:scale-x-100'
     }`;
 
   return (
-    <header className="sticky top-0 z-40 pt-safe border-b border-[var(--border-subtle)] bg-[#F5F8FC]/95 dark:bg-[#05080F]/95 backdrop-blur-md">
-      {/* 1px calm aerospace cryo-cyan optical hairline */}
+    <header className="sticky top-0 z-40 pt-safe border-b border-[var(--border-subtle)]/80 bg-[#F2F6FA]/92 dark:bg-[#03060C]/90">
+      {/* 1px calm aerospace optical hairline */}
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute top-0 inset-x-0 h-[1px] opacity-55"
+        className="pointer-events-none absolute top-0 inset-x-0 h-[1px] opacity-60"
         style={{
           background:
-            'linear-gradient(90deg, transparent 0%, rgba(186, 226, 255, 0.35) 26%, rgba(44, 246, 255, 0.72) 50%, rgba(186, 226, 255, 0.35) 74%, transparent 100%)',
+            'linear-gradient(90deg, transparent 0%, rgba(186, 226, 255, 0.35) 26%, rgba(0, 240, 255, 0.72) 50%, rgba(186, 226, 255, 0.35) 74%, transparent 100%)',
         }}
       />
 
@@ -135,8 +139,8 @@ export const MarketingHeader: React.FC<{ onLaunch?: () => void }> = ({ onLaunch 
           <span className="hidden min-[400px]:inline font-hud text-[14px] font-bold tracking-[0.22em] text-[var(--ink-primary)]">
             VOSSAN
           </span>
-          <span className="hidden md:inline-flex endfield-invert-plate">
-            LOCAL OS
+          <span className="hidden md:inline-flex vossan-anchor-slab font-mono text-[9.5px] font-bold uppercase tracking-[0.14em]">
+            <span className="vossan-slant-inner">LOCAL OS</span>
           </span>
         </Link>
 
@@ -157,7 +161,7 @@ export const MarketingHeader: React.FC<{ onLaunch?: () => void }> = ({ onLaunch 
                     {isActive && (
                       <span
                         aria-hidden="true"
-                        className="h-[5px] w-[5px] bg-[#FF6B1A]"
+                        className="h-[5px] w-[5px] bg-[#EA580C] dark:bg-[#FF4D00]"
                       />
                     )}
                     <span>{item.label}</span>
@@ -172,13 +176,15 @@ export const MarketingHeader: React.FC<{ onLaunch?: () => void }> = ({ onLaunch 
           <LaunchCta onLaunch={onLaunch} label="LAUNCH VOSSAN" testId="marketing-header-launch" />
           <button
             type="button"
-            className="mecha-keycap sm:hidden min-h-[44px] min-w-[44px] inline-flex items-center justify-center text-[var(--ink-primary)] cursor-pointer"
+            className="vossan-slant-btn sm:hidden min-h-[44px] min-w-[44px] text-[var(--ink-primary)] cursor-pointer"
             aria-label="Open menu"
             aria-haspopup="dialog"
             aria-expanded={menuOpen}
             onClick={() => setMenuOpen(true)}
           >
-            <Menu className="w-5 h-5" />
+            <span className="vossan-slant-inner">
+              <Menu className="w-5 h-5" />
+            </span>
           </button>
         </div>
       </div>
@@ -193,22 +199,21 @@ export const MarketingHeader: React.FC<{ onLaunch?: () => void }> = ({ onLaunch 
           className="block h-full w-full origin-left"
           style={{
             transform: 'scaleX(0)',
-            background: 'linear-gradient(90deg, rgba(44, 246, 255, 0.28) 0%, #2CF6FF 86%, #BAEFFF 100%)',
-            boxShadow: '0 0 8px rgba(44, 246, 255, 0.45)',
+            background: 'linear-gradient(90deg, rgba(20, 86, 198, 0.35) 0%, #00F0FF 86%, #E8F6FF 100%)',
           }}
         />
       </span>
 
       <Sheet open={menuOpen} onClose={() => setMenuOpen(false)} title="// NAVIGATION">
-        <nav aria-label="Mobile primary" className="flex flex-col gap-1.5">
+        <nav aria-label="Mobile primary" className="flex flex-col gap-2">
           {[...MARKETING_NAV, { to: '/contact', label: 'Contact' }, { to: '/legal', label: 'Policies' }].map((item) => (
             <Link
               key={item.to}
               to={item.to}
               onClick={() => setMenuOpen(false)}
-              className="mecha-keycap flex items-center min-h-[48px] px-3.5 text-sm font-mono uppercase tracking-[0.12em] text-[var(--ink-primary)]"
+              className="vossan-slant-btn flex items-center justify-start min-h-[48px] px-4 text-sm font-mono uppercase tracking-[0.12em] text-[var(--ink-primary)]"
             >
-              {item.label}
+              <span className="vossan-slant-inner">{item.label}</span>
             </Link>
           ))}
         </nav>
@@ -220,7 +225,10 @@ export const MarketingHeader: React.FC<{ onLaunch?: () => void }> = ({ onLaunch 
 /* -------------------------------------------------------------------------- */
 /* Endfield Industrial Drafting Grid + Subtle Optical Edge Telemetry          */
 /* -------------------------------------------------------------------------- */
-export const MarketingBackdrop: React.FC<{ spotlight?: boolean }> = ({ spotlight = true }) => {
+export const MarketingBackdrop: React.FC<{ spotlight?: boolean; customBackdrop?: boolean }> = ({
+  spotlight = true,
+  customBackdrop = false,
+}) => {
   const reducedMotion = useReducedMotionSafe();
   const spotRef = useRef<HTMLDivElement>(null);
   const coordRef = useRef<HTMLSpanElement>(null);
@@ -258,12 +266,14 @@ export const MarketingBackdrop: React.FC<{ spotlight?: boolean }> = ({ spotlight
 
   return (
     <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
-      <div className="endfield-welcome-hero-glow absolute inset-0" />
-      {spotlight && fine && !reducedMotion && <div ref={spotRef} className="hud-layer hud-spotlight opacity-45" />}
+      {!customBackdrop && <div className="endfield-welcome-hero-glow absolute inset-0" />}
+      {!customBackdrop && spotlight && fine && !reducedMotion && (
+        <div ref={spotRef} className="hud-layer hud-spotlight opacity-45" />
+      )}
 
       {/* Subtle wide-desktop cockpit visor edge telemetry rulers */}
-      <div className="hidden xl:flex fixed left-2.5 top-20 bottom-8 w-5 flex-col items-center justify-between opacity-40 overflow-hidden select-none">
-        <span className="h-2 w-2 border-t border-l border-[#2CF6FF]/70" />
+      <div className="hidden xl:flex fixed left-2.5 top-20 bottom-8 w-5 flex-col items-center justify-between opacity-35 overflow-hidden select-none">
+        <span className="h-2 w-2 border-t border-l border-[#1456C6] dark:border-[#00F0FF]/70" />
         <div className="relative flex-1 w-full overflow-hidden my-3">
           <div
             className={`flex flex-col gap-6 whitespace-nowrap font-mono text-[9px] tracking-[0.18em] uppercase text-[var(--ink-muted)] ${
@@ -276,10 +286,10 @@ export const MarketingBackdrop: React.FC<{ spotlight?: boolean }> = ({ spotlight
             ))}
           </div>
         </div>
-        <span className="h-2 w-2 border-b border-l border-[#FF6B1A]/70" />
+        <span className="h-2 w-2 border-b border-l border-[#EA580C] dark:border-[#FF4D00]/70" />
       </div>
 
-      <div className="hidden xl:flex fixed right-2.5 top-20 bottom-8 w-5 flex-col items-center justify-between opacity-45 overflow-hidden select-none">
+      <div className="hidden xl:flex fixed right-2.5 top-20 bottom-8 w-5 flex-col items-center justify-between opacity-35 overflow-hidden select-none">
         <span
           ref={coordRef}
           className="font-mono text-[9px] tracking-[0.16em] uppercase text-[var(--ink-secondary)] whitespace-nowrap"
@@ -299,7 +309,7 @@ export const MarketingBackdrop: React.FC<{ spotlight?: boolean }> = ({ spotlight
             ))}
           </div>
         </div>
-        <span className="h-2 w-2 border-b border-r border-[#2CF6FF]/70" />
+        <span className="h-2 w-2 border-b border-r border-[#1456C6] dark:border-[#00F0FF]/70" />
       </div>
     </div>
   );
@@ -375,14 +385,14 @@ export const SectionTitle: React.FC<{ code: string; title: string; id?: string; 
 }) => (
   <div className="space-y-2.5 max-w-3xl">
     <div className="flex items-center gap-3">
-      <span className="endfield-invert-plate">
-        {kicker ? `${code} · ${kicker}` : code}
+      <span className="vossan-anchor-slab font-mono text-[10px] font-bold uppercase tracking-[0.16em]">
+        <span className="vossan-slant-inner">{kicker ? `${code} · ${kicker}` : code}</span>
       </span>
       <span
         aria-hidden="true"
         className="h-[1px] w-20 sm:w-32"
         style={{
-          background: 'linear-gradient(90deg, rgba(255, 107, 26, 0.72) 0%, rgba(44, 246, 255, 0.45) 55%, transparent 100%)',
+          background: 'linear-gradient(90deg, rgba(234, 88, 12, 0.78) 0%, rgba(0, 240, 255, 0.55) 55%, transparent 100%)',
         }}
       />
     </div>
@@ -397,13 +407,13 @@ export const SectionTitle: React.FC<{ code: string; title: string; id?: string; 
 /* Footer                                                                     */
 /* -------------------------------------------------------------------------- */
 export const MarketingFooter: React.FC = () => (
-  <div className="relative z-10 border-t border-[var(--border-subtle)] bg-[#F5F8FC] dark:bg-[#05080F]">
+  <div className="relative z-10 border-t border-[var(--border-subtle)] bg-[#EDF2F7] dark:bg-[#03060C]">
     <span
       aria-hidden="true"
       className="pointer-events-none absolute top-0 inset-x-0 h-[1.5px] opacity-65"
       style={{
         background:
-          'linear-gradient(90deg, transparent 0%, rgba(255, 107, 26, 0.55) 25%, rgba(44, 246, 255, 0.75) 55%, transparent 100%)',
+          'linear-gradient(90deg, transparent 0%, rgba(234, 88, 12, 0.55) 25%, rgba(0, 240, 255, 0.75) 55%, transparent 100%)',
       }}
     />
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-7 space-y-4">
@@ -427,10 +437,12 @@ export const MarketingFooter: React.FC = () => (
           href={GITHUB_URL}
           target="_blank"
           rel="noopener noreferrer"
-          className="mecha-keycap inline-flex items-center gap-2 min-h-[44px] sm:min-h-[36px] px-3.5 font-mono text-xs uppercase tracking-[0.1em] text-[var(--ink-primary)]"
+          className="vossan-slant-btn inline-flex items-center min-h-[44px] sm:min-h-[36px] px-3.5 font-mono text-xs uppercase tracking-[0.1em] text-[var(--ink-primary)]"
         >
-          <Github className="w-4 h-4 text-[var(--accent-primary)]" aria-hidden="true" />
-          <span>GitHub · Open source · {LICENSE_NAME}</span>
+          <span className="vossan-slant-inner">
+            <Github className="w-4 h-4 text-[var(--accent-primary)]" aria-hidden="true" />
+            <span>GitHub · Open source · {LICENSE_NAME}</span>
+          </span>
         </a>
       </div>
       <p className="text-xs leading-relaxed text-[var(--ink-muted)] max-w-4xl" data-testid="marketing-disclaimer-footnote">
@@ -448,16 +460,17 @@ export const MarketingLayout: React.FC<{
   children: React.ReactNode;
   onLaunch?: () => void;
   spotlight?: boolean;
+  customBackdrop?: boolean;
   mainClassName?: string;
-}> = ({ children, onLaunch, spotlight = true, mainClassName = '' }) => (
-  <div className="endfield-welcome-page relative min-h-screen flex flex-col bg-[#F5F8FC] dark:bg-[#05080F] text-[var(--ink-primary)] overflow-x-clip">
+}> = ({ children, onLaunch, spotlight = true, customBackdrop = false, mainClassName = '' }) => (
+  <div className="relative min-h-screen flex flex-col bg-[#EAF0F6] dark:bg-[#020408] text-[var(--ink-primary)] overflow-x-clip">
     <a
       href="#main-content"
       className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[70] focus:px-3 focus:py-2 focus:bg-[var(--surface-panel)] focus:text-[var(--ink-primary)]"
     >
       Skip to content
     </a>
-    <MarketingBackdrop spotlight={spotlight} />
+    <MarketingBackdrop spotlight={spotlight} customBackdrop={customBackdrop} />
     <MarketingHeader onLaunch={onLaunch} />
     <main id="main-content" className={`relative z-10 flex-1 w-full ${mainClassName}`}>
       {children}

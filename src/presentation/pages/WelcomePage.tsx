@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { ArrowDown } from 'lucide-react';
 import { CommandCore } from '../marketing/CommandCore';
@@ -8,6 +8,7 @@ import { Seo } from '../seo/Seo';
 import { buildOrganizationJsonLd, buildSoftwareApplicationJsonLd, buildFaqJsonLd } from '../seo/structuredData';
 import { useMagnetic } from '../marketing/WelcomeHeroParts';
 import { trackMarketingEvent } from '../marketing/analytics';
+const emitObsidianPulse = (x?: number, y?: number) => { if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('vossan:obsidian-pulse', { detail: { x, y } })); };
 import {
   FaqSection,
   FinalCtaSection,
@@ -19,15 +20,20 @@ import {
   SocialProofSection,
 } from '../marketing/WelcomeSections';
 
+const LazyObsidianPrismStage = React.lazy(() => import('../marketing/ObsidianPrismStage'));
+const LazyMechaVfxLayer = React.lazy(() =>
+  import('../design-system/MechaVfxLayer').then((m) => ({ default: m.MechaVfxLayer })),
+);
+
 const HERO_SPEC_ITEMS = [
-  { code: 'DB', label: 'Local IndexedDB', tone: 'var(--signal-emerald)' },
-  { code: 'ENC', label: 'AES-256-GCM', tone: 'var(--vossan-core-cyan)' },
-  { code: 'AI', label: 'BYOK AI', tone: 'var(--vossan-core-signal)' },
-  { code: 'COST', label: '$0 Forever', tone: 'var(--highlight-primary)' },
+  { code: 'DB', label: 'Local IndexedDB', tone: '#0EE89A' },
+  { code: 'ENC', label: 'AES-256-GCM', tone: '#00F0FF' },
+  { code: 'AI', label: 'BYOK AI', tone: '#FF4D00' },
+  { code: 'COST', label: '$0 Forever', tone: '#1456C6' },
 ] as const;
 
 /* -------------------------------------------------------------------------- */
-/* Screen 1: Welcome / AAA Sci-Fi Game Title Screen & Interactive Hangar      */
+/* Screen 1: Welcome — Open Macro Cut-Obsidian Stage + Articulated Mecha Core */
 /* -------------------------------------------------------------------------- */
 export const WelcomePage: React.FC = () => {
   const location = useLocation();
@@ -37,6 +43,7 @@ export const WelcomePage: React.FC = () => {
 
   const handleLaunch = useCallback(() => {
     trackMarketingEvent('hero_cta_click');
+    emitObsidianPulse();
     window.dispatchEvent(new Event('vossan:launch'));
   }, []);
 
@@ -67,7 +74,7 @@ export const WelcomePage: React.FC = () => {
   const [beforeHighlight, afterHighlight] = POSITIONING.oneLiner.split('heads-up');
 
   return (
-    <MarketingLayout onLaunch={handleLaunch}>
+    <MarketingLayout onLaunch={handleLaunch} customBackdrop>
       <Seo
         title="Vossan AI — Your life, on a heads-up display"
         description="Free, private AI Personal OS for habits, goals, focus, fitness and growth. Local-first, no account, bring your own AI key."
@@ -75,70 +82,65 @@ export const WelcomePage: React.FC = () => {
         jsonLd={[buildSoftwareApplicationJsonLd(), buildOrganizationJsonLd(), buildFaqJsonLd()]}
       />
 
-      {/* AAA Sci-Fi Game Title Screen / Interactive Hangar Portal Stage */}
-      <section
-        ref={heroRef}
-        aria-labelledby="hero-title"
-        className="relative max-w-7xl mx-auto px-4 sm:px-6 pt-5 sm:pt-8 lg:pt-6 xl:pt-8 pb-8 lg:pb-10"
-      >
-        <div className="vossan-visor-stage relative overflow-hidden px-4 sm:px-8 lg:px-10 py-5 sm:py-8 lg:py-9">
-          {/* Top Optical Conduit Edge */}
-          <div aria-hidden="true" className="endfield-optical-edge absolute top-0 left-0 right-0" />
+      {/* Lazy-mounted Additive Plasma Impact Engine for /welcome interactions */}
+      <Suspense fallback={null}>
+        <LazyMechaVfxLayer suppressAmbient />
+      </Suspense>
 
-          {/* Pure-SVG Hangar Blueprint Framing Underlay */}
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 1200 560"
-            preserveAspectRatio="none"
-            className="pointer-events-none absolute inset-0 h-full w-full opacity-70 dark:opacity-90"
-          >
-            <line x1="680" y1="0" x2="1200" y2="520" stroke="var(--endfield-accent)" strokeWidth="1" strokeOpacity="0.12" />
-            <line x1="728" y1="0" x2="1200" y2="472" stroke="var(--endfield-signal)" strokeWidth="1" strokeOpacity="0.12" />
-            <path d="M 980 0 A 220 220 0 0 0 1200 220" fill="none" stroke="var(--endfield-accent)" strokeWidth="1" strokeOpacity="0.16" strokeDasharray="6 6" />
-            <path d="M 0 380 A 180 180 0 0 1 180 560" fill="none" stroke="var(--endfield-signal)" strokeWidth="1" strokeOpacity="0.14" strokeDasharray="4 6" />
-          </svg>
+      {/* Open Macro Cut-Obsidian Architectural Zone spanning Hero + Live Cockpit */}
+      <div className="relative overflow-x-clip">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
+        >
+          <Suspense fallback={null}>
+            <LazyObsidianPrismStage />
+          </Suspense>
+        </div>
 
-          {/* Precision Visor Corner Brackets (Sole Framing Layer) */}
-          <span aria-hidden="true" className="pointer-events-none absolute top-3 left-3 w-4 h-4 border-t-2 border-l-2 border-[var(--vossan-core-cyan)]/70" />
-          <span aria-hidden="true" className="pointer-events-none absolute top-3 right-3 w-4 h-4 border-t-2 border-r-2 border-[var(--vossan-core-cyan)]/70" />
-          <span aria-hidden="true" className="pointer-events-none absolute bottom-3 left-3 w-4 h-4 border-b-2 border-l-2 border-[var(--vossan-core-signal)]/65" />
-          <span aria-hidden="true" className="pointer-events-none absolute bottom-3 right-3 w-4 h-4 border-b-2 border-r-2 border-[var(--vossan-core-signal)]/65" />
-
-          {/* Top Hangar Telemetry Horizon Bar */}
-          <div className="relative z-10 flex flex-wrap items-center justify-between gap-2.5 pb-4 mb-6 border-b border-[var(--border-subtle)]/80">
-            <div className="inline-flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
-              <span className="vossan-mecha-ribbon"><span>LOCAL-FIRST OS</span></span>
+        {/* Open Architectural Hero (Zero Nested Opaque Box Cages) */}
+        <section
+          ref={heroRef}
+          aria-labelledby="hero-title"
+          className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 pt-8 sm:pt-12 lg:pt-14 pb-10 lg:pb-14"
+        >
+          {/* Open Top Optical Hairline Bar */}
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-4 mb-8 border-b border-[var(--border-subtle)]/75">
+            <div className="inline-flex flex-wrap items-center gap-x-3 gap-y-1.5">
+              <span className="vossan-anchor-slab font-mono text-[10.5px] font-bold uppercase tracking-[0.18em]">
+                <span className="vossan-slant-inner">VOSSAN // OS</span>
+              </span>
               <span className="inline-flex items-center gap-2 font-mono text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-secondary)]">
                 <span
                   aria-hidden="true"
-                  className="h-1.5 w-1.5 rounded-full bg-[var(--signal-emerald)] shadow-[0_0_8px_var(--signal-emerald)] motion-safe:animate-pulse"
+                  className="h-1.5 w-1.5 bg-[#0EE89A]"
                 />
                 <span>NO BEHAVIORAL TRACKING</span>
                 <span aria-hidden="true" className="opacity-45">·</span>
-                <span className="text-[var(--signal-emerald)]">VAULT 0.2ms</span>
+                <span className="text-[#047857] dark:text-[#0EE89A]">VAULT 0.2ms</span>
               </span>
             </div>
-            <div className="hidden md:flex items-center gap-2.5 font-mono text-[10px] uppercase tracking-[0.15em] text-[var(--ink-muted)]">
-              <span>PORTAL 01</span>
-              <span className="endfield-state-tag" data-state="LIVE">ONLINE</span>
+            <div className="hidden md:flex items-center gap-2.5 font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--ink-muted)]">
+              <span>LOCAL-FIRST KERNEL</span>
+              <span className="text-[#047857] dark:text-[#0EE89A] font-bold">ONLINE</span>
             </div>
           </div>
 
-          <div className="relative z-10 grid lg:grid-cols-12 gap-8 lg:gap-10 items-center">
-            <div className="lg:col-span-7 min-w-0 space-y-5 relative">
-              <h1 id="hero-title" className="hud-display text-[var(--ink-primary)] hud-glitch-in">
+          <div className="grid lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+            <div className="lg:col-span-7 min-w-0 space-y-6">
+              <h1 id="hero-title" className="hud-display text-[var(--ink-primary)] uppercase tracking-[-0.02em]">
                 {beforeHighlight}
-                <span className="relative inline-block pb-1.5 text-[var(--vossan-core-cyan)] dark:drop-shadow-[0_0_24px_rgba(44,246,255,0.32)]">
+                <span className="relative inline-block pb-1.5 text-[#1456C6] dark:text-[#00F0FF]">
                   heads-up
                   <span
                     aria-hidden="true"
                     className="pointer-events-none absolute bottom-0 left-0 right-0 h-[3px]"
                     style={{
-                      background: 'linear-gradient(90deg, var(--vossan-core-signal) 0%, var(--vossan-core-cyan) 76%, transparent 100%)',
+                      background: 'linear-gradient(90deg, #FF4D00 0%, #00F0FF 76%, transparent 100%)',
                     }}
                   />
                 </span>
-                <span className="text-[var(--vossan-core-cyan)] dark:drop-shadow-[0_0_24px_rgba(44,246,255,0.28)]">
+                <span className="text-[#1456C6] dark:text-[#00F0FF]">
                   {afterHighlight}
                 </span>
               </h1>
@@ -147,7 +149,8 @@ export const WelcomePage: React.FC = () => {
                 {POSITIONING.sub}
               </p>
 
-              <div className="flex flex-col sm:flex-row sm:items-center gap-3 pt-1">
+              {/* Unified Sealed Double-Layer 45° Chamfer Action Triggers */}
+              <div className="flex flex-col sm:flex-row sm:items-center gap-3.5 pt-1">
                 <LaunchCta
                   onLaunch={handleLaunch}
                   label="LAUNCH VOSSAN"
@@ -157,31 +160,36 @@ export const WelcomePage: React.FC = () => {
                 />
                 <a
                   href="#demo"
-                  className="vossan-switch vossan-interactive inline-flex items-center justify-center gap-2 min-h-[48px] px-5 text-sm font-mono uppercase tracking-[0.1em] font-semibold text-[var(--ink-primary)] cursor-pointer"
+                  onClick={(e) => {
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    emitObsidianPulse(rect.left + rect.width / 2, rect.top + rect.height / 2);
+                  }}
+                  className="vossan-chamfer-btn vossan-chamfer-secondary min-h-[50px]"
                 >
-                  <span className="relative z-10 inline-flex items-center gap-2">
-                    Try the live demo <ArrowDown className="w-4 h-4 text-[var(--vossan-core-cyan)]" aria-hidden="true" />
+                  <span className="vossan-chamfer-face px-6 py-3 font-mono text-sm font-bold uppercase tracking-[0.12em]">
+                    <span>TRY LIVE COCKPIT</span>
+                    <ArrowDown className="w-4 h-4 text-[#1456C6] dark:text-[#00F0FF]" aria-hidden="true" />
                   </span>
                 </a>
               </div>
 
-              {/* Recessed Hardware-Mounted Architecture Spec Bar */}
+              {/* Unboxed Hairline Telemetry Spec Strip */}
               <ul
-                className="vossan-well grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2 p-2 sm:p-2.5 text-xs font-mono text-[var(--ink-secondary)]"
+                className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 border-t border-[var(--border-subtle)]/75 text-xs font-mono text-[var(--ink-secondary)]"
                 aria-label="Highlights"
               >
                 {HERO_SPEC_ITEMS.map((item) => (
-                  <li key={item.label} className="flex items-center gap-2 px-2 py-1">
+                  <li key={item.label} className="flex items-start gap-2.5">
                     <span
                       aria-hidden="true"
-                      className="h-2 w-2 shrink-0 rounded-[1px]"
-                      style={{ backgroundColor: item.tone, boxShadow: `0 0 8px ${item.tone}` }}
+                      className="mt-1 h-2 w-2 shrink-0"
+                      style={{ backgroundColor: item.tone }}
                     />
                     <span className="min-w-0">
-                      <span className="block text-[8.5px] uppercase tracking-[0.14em] text-[var(--ink-muted)] leading-none">
+                      <span className="block text-[9px] uppercase tracking-[0.16em] text-[var(--ink-muted)] leading-none">
                         {item.code}
                       </span>
-                      <span className="mt-0.5 block text-[10px] sm:text-[10.5px] font-semibold tracking-[0.04em] sm:tracking-[0.06em] uppercase text-[var(--ink-primary)] truncate">
+                      <span className="mt-1 block text-[11px] font-semibold tracking-[0.06em] uppercase text-[var(--ink-primary)] truncate">
                         {item.label}
                       </span>
                     </span>
@@ -190,24 +198,19 @@ export const WelcomePage: React.FC = () => {
               </ul>
             </div>
 
+            {/* Right: Articulated Mechanical CommandCore Floating in Open Obsidian Space */}
             <div className="lg:col-span-5 min-w-0 relative flex items-center justify-center">
-              {/* Controlled Cryo-Cyan / Signal-Orange Volumetric Halo behind Open 2.5D CommandCore */}
-              <div
-                aria-hidden="true"
-                data-testid="welcome-hero-optical-prism"
-                className="pointer-events-none absolute -inset-8 -z-10 opacity-45 dark:opacity-100"
-                style={{
-                  background:
-                    'radial-gradient(ellipse 68% 62% at 50% 44%, rgba(44, 246, 255, 0.22) 0%, rgba(255, 107, 26, 0.09) 50%, transparent 74%)',
-                }}
-              />
               <CommandCore poweredOn />
             </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      <div className="vossan-cv-auto"><LiveDemoSection onLaunch={handleLaunch} /></div>
+        {/* Playable Live Cockpit floating directly over the Macro Cut-Obsidian Stage */}
+        <div className="relative z-10">
+          <LiveDemoSection onLaunch={handleLaunch} />
+        </div>
+      </div>
+
       <div className="vossan-cv-auto"><ModulesSection /></div>
       <div className="vossan-cv-auto"><PrivacySection /></div>
       <div className="vossan-cv-auto"><HowItWorksSection /></div>
@@ -219,7 +222,7 @@ export const WelcomePage: React.FC = () => {
       {/* Sticky bottom CTA (mobile only, after the hero) */}
       <div
         inert={!showStickyCta}
-        className={`sm:hidden fixed inset-x-0 bottom-0 z-30 px-4 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] bg-[#F5F8FC] dark:bg-[#05080F] border-t border-[var(--border-strong)]/60 transition-transform duration-200 ${
+        className={`sm:hidden fixed inset-x-0 bottom-0 z-30 px-4 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] bg-[#F2F6FA] dark:bg-[#03060C] border-t border-[var(--border-strong)]/60 transition-transform duration-200 ${
           showStickyCta ? 'translate-y-0' : 'translate-y-full'
         }`}
         data-testid="welcome-sticky-cta"
