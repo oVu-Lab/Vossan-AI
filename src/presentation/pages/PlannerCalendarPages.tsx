@@ -134,6 +134,7 @@ export const DailyPlannerPage: React.FC = () => {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [draggedTaskId, setDraggedTaskId] = useState<string | null>(null);
+  const [justCompletedTaskIds, setJustCompletedTaskIds] = useState<Record<string, boolean>>({});
   const [dragOverBlock, setDragOverBlock] = useState<DayBlock | null>(null);
   const [openMenuTaskId, setOpenMenuTaskId] = useState<string | null>(null);
 
@@ -436,6 +437,15 @@ export const DailyPlannerPage: React.FC = () => {
       playInterfaceSound(willComplete ? 'complete' : 'toggle');
       triggerMicroHaptic(willComplete ? 'confirm' : 'detent');
       if (willComplete) {
+        setJustCompletedTaskIds((prev) => ({ ...prev, [task.id]: true }));
+        window.setTimeout(() => {
+          setJustCompletedTaskIds((prev) => {
+            if (!prev[task.id]) return prev;
+            const next = { ...prev };
+            delete next[task.id];
+            return next;
+          });
+        }, 420);
         emitMechaVfx({
           x: vfxX,
           y: vfxY,
@@ -855,6 +865,7 @@ export const DailyPlannerPage: React.FC = () => {
           void handleDropOnBlock(blockId, task.id);
         }}
         data-completed={task.completed ? 'true' : 'false'}
+        data-just-completed={justCompletedTaskIds[task.id] ? 'true' : undefined}
         style={{ '--habit-accent': task.completed ? 'var(--signal-emerald)' : PRIORITY_STRIPE[task.priority] } as React.CSSProperties}
         className={`group relative vossan-habit-bay px-3.5 py-2.5 flex items-center gap-3 ${menuOpen ? 'z-30' : ''}`}
       >
