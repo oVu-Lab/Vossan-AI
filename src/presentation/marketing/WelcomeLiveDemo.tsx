@@ -121,10 +121,10 @@ const REACTOR_TICKS = Array.from({ length: 60 }, (_, i) => {
 });
 
 const CARDINAL_STAMPS = [
-  { label: '00', x: 130, y: 68 },
-  { label: '15', x: 194, y: 134 },
-  { label: '30', x: 130, y: 199 },
-  { label: '45', x: 66, y: 134 },
+  { label: '0%', x: 130, y: 68 },
+  { label: '25%', x: 192, y: 134 },
+  { label: '50%', x: 130, y: 199 },
+  { label: '75%', x: 68, y: 134 },
 ];
 
 const PRIORITY_COLOR: Record<DemoTask['priority'], string> = {
@@ -134,11 +134,11 @@ const PRIORITY_COLOR: Record<DemoTask['priority'], string> = {
 };
 
 const EMERALD_RAMP = [
-  'var(--surface-subtle)',
-  'rgba(16, 185, 129, 0.28)',
-  'rgba(16, 185, 129, 0.50)',
-  'rgba(16, 185, 129, 0.75)',
-  '#10B981',
+  'var(--vossan-l1-well)',
+  'color-mix(in srgb, var(--endfield-accent) 22%, var(--vossan-l1-well))',
+  'color-mix(in srgb, var(--endfield-accent) 46%, var(--vossan-l1-well))',
+  'color-mix(in srgb, var(--endfield-accent) 74%, var(--vossan-l1-well))',
+  'var(--endfield-accent)',
 ];
 
 const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) => {
@@ -392,9 +392,9 @@ const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) => {
       <div aria-hidden="true" className="endfield-optical-edge absolute top-0 left-0 right-0" />
 
       {/* 1. Top Slanted Graphic Header Strip (Open Stage — No Nested Cards) */}
-      <div className="relative z-10 px-4 sm:px-7 py-4 border-b border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-4">
+      <div className="relative z-10 px-3 sm:px-7 py-2.5 sm:py-4 border-b border-[var(--border-subtle)] flex items-center justify-between gap-2 sm:gap-4">
         <div className="flex flex-wrap items-center gap-4 min-w-0">
-          <span className="vossan-slanted-slab font-hud text-xs sm:text-sm font-black tracking-[0.14em] uppercase shrink-0">
+          <span className="hidden sm:inline-flex vossan-slanted-slab font-hud text-xs sm:text-sm font-black tracking-[0.14em] uppercase shrink-0">
             <span>VOSSAN // OS</span>
           </span>
 
@@ -413,7 +413,7 @@ const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) => {
             <RpgTrailingXpBar
               percent={levelPct}
               label={`Demo level ${level} progress`}
-              className="w-24 sm:w-32 shrink-0"
+              className="hidden sm:block w-24 sm:w-32 shrink-0"
             />
             {xpPulse && (
               <span
@@ -431,7 +431,7 @@ const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) => {
         <div className="flex items-center gap-2 sm:gap-3">
           <span className="inline-flex items-center gap-1.5 font-mono text-xs font-bold text-[var(--endfield-signal)] vossan-tabular pr-2 border-r border-[var(--border-subtle)]">
             <Flame className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>{streakCount}D STREAK</span>
+            <span>{streakCount}D<span className="hidden sm:inline"> STREAK</span></span>
           </span>
           <button
             type="button"
@@ -445,7 +445,7 @@ const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) => {
             className="inline-flex items-center gap-1.5 min-h-[34px] px-2.5 font-mono text-[10.5px] font-bold uppercase tracking-[0.1em] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors cursor-pointer"
           >
             {sfxEnabled ? <Volume2 className="w-3.5 h-3.5 text-[var(--endfield-accent)]" /> : <VolumeX className="w-3.5 h-3.5" />}
-            <span>SFX {sfxEnabled ? 'ON' : 'OFF'}</span>
+            <span className="hidden sm:inline">SFX {sfxEnabled ? 'ON' : 'OFF'}</span>
           </button>
           <button
             type="button"
@@ -454,7 +454,7 @@ const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) => {
             className="inline-flex items-center gap-1.5 min-h-[34px] px-2.5 font-mono text-[10.5px] font-bold uppercase tracking-[0.1em] text-[var(--ink-secondary)] hover:text-[var(--endfield-accent)] transition-colors cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Reset</span>
+            <span className="hidden sm:inline">Reset</span>
           </button>
         </div>
       </div>
@@ -504,7 +504,7 @@ const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) => {
         </div>
 
         <span className="hidden md:inline font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">
-          CROSS-LINKED IN-MEMORY SANDBOX · CLICK TO TEST
+          INTERACTIVE SANDBOX · CLICK TO TEST
         </span>
       </div>
 
@@ -513,7 +513,7 @@ const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) => {
         id={`${baseId}-panel`}
         role="tabpanel"
         aria-labelledby={`${baseId}-tab-${activeTab}`}
-        className="relative z-10 px-4 sm:px-7 py-6 sm:py-8 min-h-[380px]"
+        className="relative z-10 px-4 sm:px-7 py-3 sm:py-5 min-h-[300px]"
       >
         <motion.div
           key={activeTab}
@@ -523,18 +523,18 @@ const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) => {
         >
           {/* MODULE 01 · PLANNER */}
           {activeTab === 'planner' && (
-            <div className="space-y-6">
+            <div className="space-y-4">
               {/* Integrated 06:00–23:00 SVG Flight-Time Chrono-Ruler + AM/PM/EV Load Bars */}
               <div className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-mono text-[10.5px] font-bold uppercase tracking-[0.14em] text-[var(--ink-secondary)]">
-                    FLIGHT-TIME CHRONO-RULER · 06:00 — 23:00
+                    TODAY'S TIMELINE · 06:00 — 23:00
                   </span>
                   <div className="flex items-center gap-4">
                     {blockLoads.map((b) => (
                       <div key={b.block} className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase">
                         <span className="text-[var(--ink-muted)] font-bold">{b.block}</span>
-                        <span className="w-10 h-1.5 bg-[var(--surface-subtle)] overflow-hidden inline-block">
+                        <span className="w-10 h-1.5 bg-[var(--vossan-l1-well)] border border-[var(--border-strong)]/45 overflow-hidden inline-block">
                           <span
                             className="block h-full bg-[var(--endfield-accent)] transition-all duration-200"
                             style={{ width: `${b.pct}%` }}
@@ -652,13 +652,13 @@ const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) => {
               </div>
 
               {/* Sleek 1-Line Inline Deploy Input */}
-              <form onSubmit={handleAddTask} className="flex items-center gap-2.5 border-b border-[var(--border-strong)] pb-2">
+              <form onSubmit={handleAddTask} className="vossan-command-well flex items-center gap-2.5 px-3 py-2">
                 <span className="font-mono text-xs font-bold text-[var(--endfield-accent)] shrink-0">+ DEPLOY</span>
                 <input
                   type="text"
                   value={newTaskTitle}
                   onChange={(e) => setNewTaskTitle(e.target.value)}
-                  placeholder="Add mission to today's plan…"
+                  placeholder="Deploy mission…"
                   aria-label="New mission title"
                   data-testid="demo-planner-input"
                   className="flex-1 min-w-0 bg-transparent text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none py-1"
@@ -666,7 +666,7 @@ const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) => {
                 <button
                   type="submit"
                   data-testid="demo-planner-add"
-                  className="inline-flex items-center gap-1 min-h-[34px] px-3.5 font-mono text-[11px] font-extrabold uppercase tracking-[0.1em] bg-[var(--mecha-plate-invert-bg)] text-[var(--mecha-plate-invert-ink)] hover:opacity-90 transition-opacity cursor-pointer"
+                  className="chamfer-xs inline-flex items-center gap-1 min-h-[34px] px-3.5 font-mono text-[11px] font-extrabold uppercase tracking-[0.1em] border border-[var(--endfield-accent)]/70 border-l-[3px] border-l-[var(--endfield-signal)] bg-[var(--vossan-l1-well)] text-[var(--ink-primary)] hover:bg-[var(--endfield-accent)] hover:text-[var(--vossan-l3-focal-ink)] active:translate-y-[1px] transition-all cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>ADD</span>
@@ -674,7 +674,7 @@ const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) => {
               </form>
 
               {/* Unboxed Chrono-Spine Task Strips (Dead-Center 0.0px Spine Alignment) */}
-              <div className="relative pl-6 space-y-2.5">
+              <div className="relative pl-6 space-y-2">
                 {/* Vertical Spine Rail at left=6px */}
                 <span
                   aria-hidden="true"
@@ -726,7 +726,7 @@ const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) => {
 
                         <span
                           className={`font-display text-sm sm:text-[15px] font-bold truncate ${
-                            task.done ? 'line-through text-[var(--ink-muted)]' : 'text-[var(--ink-primary)]'
+                            task.done ? 'text-[var(--ink-secondary)] opacity-75' : 'text-[var(--ink-primary)]'
                           }`}
                         >
                           {task.title}
@@ -747,7 +747,7 @@ const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) => {
                             type="button"
                             data-testid={`demo-task-focus-${task.id}`}
                             onClick={() => handleHandoffToFocus(task)}
-                            className="shrink-0 inline-flex items-center gap-1.5 min-h-[32px] px-3 font-mono text-[10.5px] font-extrabold uppercase tracking-[0.12em] border border-[var(--endfield-accent)]/60 bg-[var(--vossan-l1-well)] text-[var(--endfield-accent)] hover:bg-[var(--vossan-l3-focal)] hover:text-[var(--vossan-l3-focal-ink)] hover:border-[var(--vossan-l3-focal)] active:translate-y-[1px] transition-all cursor-pointer"
+                            className="chamfer-xs shrink-0 inline-flex items-center gap-1.5 min-h-[32px] px-3 font-mono text-[10.5px] font-extrabold uppercase tracking-[0.12em] border border-[var(--endfield-accent)]/60 bg-[var(--vossan-l1-well)] text-[var(--endfield-accent)] hover:bg-[var(--vossan-l3-focal)] hover:text-[var(--vossan-l3-focal-ink)] hover:border-[var(--vossan-l3-focal)] active:translate-y-[1px] transition-all cursor-pointer"
                           >
                             <span>FOCUS</span>
                             <Play className="w-3 h-3 fill-current" aria-hidden="true" />
@@ -768,12 +768,12 @@ const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) => {
 
           {/* MODULE 02 · FOCUS (Showpiece Centerpiece) */}
           {activeTab === 'focus' && (
-            <div className="max-w-5xl mx-auto grid gap-8 lg:grid-cols-12 items-center">
+            <div className="max-w-4xl mx-auto grid gap-6 lg:grid-cols-12 items-center py-2">
               {/* Left: Oversized 56px–64px Condensed Countdown + Synced Objective Banner + Tactile Controls */}
-              <div className="lg:col-span-6 space-y-6">
+              <div className="lg:col-span-6 space-y-5 lg:border-r lg:border-[var(--border-subtle)]/55 lg:pr-8">
                 <div className="space-y-2">
                   <span className="vossan-slanted-slab font-mono text-[10.5px] font-extrabold uppercase tracking-[0.14em]">
-                    <span>LOCKED OBJECTIVE</span>
+                    <span>ACTIVE MISSION</span>
                   </span>
                   <p
                     data-testid="demo-focus-objective"
@@ -787,17 +787,17 @@ const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) => {
                 <div className="flex items-baseline gap-4">
                   <span
                     data-testid="demo-focus-countdown"
-                    className="font-hud text-[56px] sm:text-[64px] font-black leading-none tracking-[0.04em] text-[var(--ink-primary)] vossan-tabular"
+                    className="font-display text-[56px] sm:text-[64px] font-black leading-none tracking-[0.02em] text-[var(--ink-primary)] vossan-tabular"
                   >
                     {focusMm}:{focusSs}
                   </span>
                   <span
                     data-testid="demo-focus-state"
                     className={`font-mono text-xs font-extrabold uppercase tracking-[0.16em] ${
-                      focusRunning ? 'text-[var(--signal-emerald)]' : 'text-[var(--endfield-accent)]'
+                      'text-[var(--endfield-accent)]'
                     }`}
                   >
-                    {focusRunning ? 'REACTOR ENGAGED' : 'STANDBY'}
+                    {focusRunning ? 'IN FOCUS' : 'READY'}
                   </span>
                 </div>
 
@@ -819,8 +819,8 @@ const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) => {
                         }}
                         className={`min-h-[38px] px-4 -skew-x-12 font-mono text-xs font-extrabold uppercase tracking-[0.12em] transition-colors cursor-pointer ${
                           active
-                            ? 'bg-[var(--mecha-plate-invert-bg)] text-[var(--mecha-plate-invert-ink)] border-l-[3px] border-l-[var(--endfield-signal)]'
-                            : 'border border-[var(--border-strong)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                            ? 'border border-[var(--endfield-accent)] bg-[var(--endfield-accent)]/15 text-[var(--endfield-accent)] border-l-[3px] border-l-[var(--endfield-signal)]'
+                            : 'border border-[var(--border-strong)] bg-[var(--vossan-l1-well)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--endfield-accent)]/60'
                         }`}
                       >
                         <span className="inline-block skew-x-12">{min}M</span>
@@ -831,7 +831,7 @@ const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) => {
 
                 {/* Session XP Stake Telemetry */}
                 <div className="inline-flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-[var(--ink-secondary)]">
-                  <span className="text-[var(--signal-emerald)]">+30 XP ON COMPLETION</span>
+                  <span className="text-[var(--endfield-accent)]">+30 XP ON COMPLETION</span>
                   <span aria-hidden="true" className="opacity-40">·</span>
                   <span>1.5X STREAK MULTIPLIER</span>
                 </div>
@@ -850,12 +850,12 @@ const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) => {
                     {focusRunning ? (
                       <>
                         <Pause className="w-4 h-4" aria-hidden="true" />
-                        <span>PAUSE REACTOR</span>
+                        <span>PAUSE</span>
                       </>
                     ) : (
                       <>
                         <Play className="w-4 h-4 fill-current" aria-hidden="true" />
-                        <span>ENGAGE REACTOR</span>
+                        <span>START FOCUS</span>
                       </>
                     )}
                   </button>
@@ -878,7 +878,7 @@ const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) => {
               {/* Right: Multi-Layered SVG Chrono-Reactor (60 Ticks, Clear Cardinal Stamps, Recessed Lens) */}
               <div className="lg:col-span-6 flex items-center justify-center">
                 <div
-                  className={`relative w-[240px] h-[240px] sm:w-[272px] sm:h-[272px] transition-opacity duration-300 ${
+                  className={`relative w-[264px] h-[264px] sm:w-[330px] sm:h-[330px] transition-opacity duration-300 ${
                     focusRunning ? 'opacity-100' : 'opacity-95'
                   }`}
                 >
@@ -889,9 +889,15 @@ const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) => {
                     aria-label={`Chrono-Reactor gauge at ${focusMm}:${focusSs}`}
                   >
                     <defs>
-                      <radialGradient id={`${baseId}-lens`} cx="50%" cy="45%" r="55%">
-                        <stop offset="0%" stopColor="var(--vossan-l2-chassis)" stopOpacity="0.95" />
+                      <linearGradient id={`${baseId}-bezel`} x1="12%" y1="8%" x2="88%" y2="92%">
+                        <stop offset="0%" stopColor="var(--vossan-core-bevel-hi)" stopOpacity="0.32" />
+                        <stop offset="50%" stopColor="var(--vossan-l2-chassis)" stopOpacity="0.96" />
                         <stop offset="100%" stopColor="var(--vossan-l1-well)" stopOpacity="0.98" />
+                      </linearGradient>
+                      <radialGradient id={`${baseId}-lens`} cx="50%" cy="32%" r="72%">
+                        <stop offset="0%" stopColor="var(--vossan-l2-chassis)" stopOpacity="0.98" />
+                        <stop offset="60%" stopColor="var(--vossan-l1-well)" stopOpacity="0.99" />
+                        <stop offset="100%" stopColor="var(--vossan-l0-void)" stopOpacity="1" />
                       </radialGradient>
                     </defs>
 
@@ -903,12 +909,22 @@ const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) => {
                       <circle
                         cx="130"
                         cy="130"
-                        r="120"
+                        r="124"
                         fill="none"
-                        stroke={focusRunning ? 'var(--signal-emerald)' : 'var(--endfield-accent)'}
-                        strokeOpacity={focusRunning ? '0.65' : '0.32'}
-                        strokeWidth="1.2"
+                        stroke={'var(--endfield-accent)'}
+                        strokeOpacity={focusRunning ? '0.72' : '0.38'}
+                        strokeWidth="1.4"
                         strokeDasharray="18 8 4 8"
+                      />
+                      <circle
+                        cx="130"
+                        cy="130"
+                        r="116"
+                        fill="none"
+                        stroke="var(--border-strong)"
+                        strokeOpacity="0.48"
+                        strokeWidth="0.9"
+                        strokeDasharray="2 6"
                       />
                     </g>
 
@@ -928,25 +944,68 @@ const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) => {
                       ))}
                     </g>
 
-                    {/* Recessed Radial Lens Well */}
+                    {/* Machined Outer Beveled Collar & Deep Recessed Radial Lens Chamber */}
                     <circle
                       cx="130"
                       cy="130"
-                      r="90"
-                      fill={`url(#${baseId}-lens)`}
-                      stroke="var(--border-subtle)"
+                      r="100"
+                      fill="none"
+                      stroke={`url(#${baseId}-bezel)`}
+                      strokeWidth="10"
+                    />
+                    <circle
+                      cx="130"
+                      cy="130"
+                      r="105"
+                      fill="none"
+                      stroke="var(--vossan-core-bevel-hi)"
+                      strokeOpacity="0.22"
                       strokeWidth="1"
                     />
+                    <circle
+                      cx="130"
+                      cy="130"
+                      r="93"
+                      fill={`url(#${baseId}-lens)`}
+                      stroke={'var(--endfield-accent)'}
+                      strokeOpacity="0.52"
+                      strokeWidth="1.8"
+                    />
+                    <circle
+                      cx="130"
+                      cy="130"
+                      r="68"
+                      fill="none"
+                      stroke="var(--endfield-accent)"
+                      strokeOpacity="0.24"
+                      strokeWidth="1"
+                      strokeDasharray="4 4"
+                    />
 
-                    {/* Full-Charge Remaining Arc */}
-                    <circle cx="130" cy="130" r={arcRadius} fill="none" stroke="var(--surface-subtle)" strokeWidth="6" />
+                    {/* Recessed Groove + Layered High-Contrast Energy Arc */}
+                    <circle cx="130" cy="130" r={arcRadius} fill="none" stroke="var(--vossan-l1-well)" strokeWidth="11" />
+                    <circle cx="130" cy="130" r={arcRadius} fill="none" stroke="var(--border-strong)" strokeOpacity="0.30" strokeWidth="9" strokeDasharray="3 4" />
                     <circle
                       cx="130"
                       cy="130"
                       r={arcRadius}
                       fill="none"
-                      stroke={focusRunning ? 'var(--signal-emerald)' : 'var(--endfield-accent)'}
-                      strokeWidth="6"
+                      stroke={'var(--endfield-accent)'}
+                      strokeWidth="15"
+                      strokeOpacity="0.18"
+                      strokeLinecap="butt"
+                      strokeDasharray={arcCirc}
+                      strokeDashoffset={arcCirc * (1 - focusRatio)}
+                      transform="rotate(-90 130 130)"
+                      style={{ transition: 'stroke-dashoffset 280ms cubic-bezier(0.16, 1, 0.3, 1)' }}
+                    />
+                    <circle
+                      cx="130"
+                      cy="130"
+                      r={arcRadius}
+                      fill="none"
+                      stroke={'var(--endfield-accent)'}
+                      strokeWidth="9"
                       strokeLinecap="butt"
                       strokeDasharray={arcCirc}
                       strokeDashoffset={arcCirc * (1 - focusRatio)}
@@ -973,10 +1032,10 @@ const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) => {
                     {/* Center Reactor Readout */}
                     <text
                       x="130"
-                      y="124"
+                      y="114"
                       textAnchor="middle"
                       fontFamily="var(--font-mono)"
-                      fontSize="10"
+                      fontSize="9"
                       fontWeight="700"
                       letterSpacing="2"
                       fill="var(--ink-muted)"
@@ -985,14 +1044,26 @@ const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) => {
                     </text>
                     <text
                       x="130"
-                      y="148"
+                      y="146"
                       textAnchor="middle"
                       fontFamily="var(--font-display)"
-                      fontSize="20"
+                      fontSize="30"
                       fontWeight="900"
-                      fill={focusRunning ? 'var(--signal-emerald)' : 'var(--endfield-accent)'}
+                      fill={focusRunning ? 'var(--endfield-accent)' : 'var(--ink-primary)'}
                     >
                       {Math.round(focusRatio * 100)}%
+                    </text>
+                    <text
+                      x="130"
+                      y="164"
+                      textAnchor="middle"
+                      fontFamily="var(--font-mono)"
+                      fontSize="8.5"
+                      fontWeight="700"
+                      letterSpacing="1.6"
+                      fill={'var(--endfield-accent)'}
+                    >
+                      {focusRunning ? 'LOCKED · ACTIVE' : 'ARMED · READY'}
                     </text>
                   </svg>
                 </div>
@@ -1007,9 +1078,9 @@ const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) => {
               <div className="lg:col-span-7 space-y-3">
                 <div className="flex items-center justify-between pb-2 border-b border-[var(--border-subtle)]">
                   <span className="font-mono text-[10.5px] font-bold uppercase tracking-[0.14em] text-[var(--ink-secondary)]">
-                    CADENCE PROTOCOLS · +20 XP PER LOCK
+                    DAILY HABITS · +20 XP EACH
                   </span>
-                  <span className="font-mono text-xs font-extrabold text-[var(--signal-emerald)] vossan-tabular">
+                  <span className="font-mono text-xs font-extrabold text-[var(--endfield-accent)] vossan-tabular">
                     {completedHabits}/{habits.length} LOCKED
                   </span>
                 </div>
@@ -1026,7 +1097,7 @@ const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) => {
                         data-just-completed={isFlashing ? 'true' : undefined}
                         className={`vossan-cockpit-row relative flex items-center justify-between gap-3 pl-4 pr-3 py-3 border-l-[3px] transition-colors ${
                           locked
-                            ? 'border-l-[var(--signal-emerald)] bg-[var(--signal-emerald)]/10'
+                            ? 'border-l-[var(--endfield-accent)] bg-[var(--endfield-accent)]/10'
                             : 'border-l-[var(--border-strong)] bg-[var(--surface-panel)]/55'
                         }`}
                       >
@@ -1057,10 +1128,10 @@ const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) => {
                           data-testid={`demo-habit-latch-${h.id}`}
                           aria-pressed={locked}
                           onClick={(e) => handleHabitAction(h, e)}
-                          className={`shrink-0 min-h-[36px] px-3.5 font-mono text-[11px] font-extrabold uppercase tracking-[0.12em] transition-all active:translate-y-[1px] cursor-pointer ${
+                          className={`chamfer-xs shrink-0 min-h-[36px] px-3.5 font-mono text-[11px] font-extrabold uppercase tracking-[0.12em] transition-all active:translate-y-[1px] cursor-pointer ${
                             locked
-                              ? 'bg-[var(--signal-emerald)] text-[#08090D]'
-                              : 'bg-[var(--mecha-plate-invert-bg)] text-[var(--mecha-plate-invert-ink)] hover:opacity-90'
+                              ? 'bg-[var(--endfield-accent)] text-[var(--vossan-l3-focal-ink)] border border-[var(--endfield-accent)]'
+                              : 'border border-[var(--endfield-accent)]/65 border-l-[3px] border-l-[var(--endfield-signal)] bg-[var(--vossan-l1-well)] text-[var(--ink-primary)] hover:bg-[var(--endfield-accent)] hover:text-[var(--vossan-l3-focal-ink)]'
                           }`}
                         >
                           {locked
@@ -1080,47 +1151,56 @@ const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) => {
               <div className="lg:col-span-5 lg:border-l lg:border-[var(--border-subtle)] lg:pl-7 space-y-4">
                 <div className="flex items-center justify-between">
                   <span className="font-mono text-[10.5px] font-bold uppercase tracking-[0.14em] text-[var(--ink-secondary)]">
-                    35-DAY CADENCE HEAT MATRIX
+                    35-DAY STREAK GRID
                   </span>
-                  <span className="font-mono text-[10.5px] font-bold text-[var(--signal-emerald)] vossan-tabular">
+                  <span className="font-mono text-[10.5px] font-bold text-[var(--endfield-accent)] vossan-tabular">
                     TODAY LVL {todayHeatLevel}/4
                   </span>
                 </div>
 
-                <div className="space-y-1.5 max-w-[300px]">
-                  <div className="grid grid-cols-7 gap-1.5 font-mono text-[9.5px] font-bold text-center text-[var(--ink-muted)]" aria-hidden="true">
+                <div className="space-y-1.5 max-w-[332px]">
+                  <div className="grid grid-cols-[24px_repeat(7,minmax(0,1fr))] gap-1.5 font-mono text-[9.5px] font-bold text-center text-[var(--ink-muted)]" aria-hidden="true">
+                    <span />
                     {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => (
                       <span key={i}>{d}</span>
                     ))}
                   </div>
                   <div
-                    className="grid grid-cols-7 gap-1.5"
+                    className="space-y-1.5"
                     role="img"
                     aria-label={`35-day habit cadence heat matrix, today intensity ${todayHeatLevel} of 4`}
                   >
-                    {DEMO_HEATMAP.slice(0, 35).map((val, idx) => {
-                      const isToday = idx === 34;
-                      const heat = isToday ? todayHeatLevel : Math.min(4, Math.max(0, val));
-                      return (
-                        <span
-                          key={idx}
-                          data-testid={isToday ? 'demo-heatmap-today' : undefined}
-                          data-heat={heat}
-                          className="relative aspect-square transition-colors duration-200"
-                          style={{
-                            backgroundColor: EMERALD_RAMP[heat],
-                            clipPath: isToday ? undefined : 'polygon(0 0, calc(100% - 3px) 0, 100% 3px, 100% 100%, 0 100%)',
-                          }}
-                        >
-                          {isToday && (
-                            <span
-                              aria-hidden="true"
-                              className="pointer-events-none absolute -inset-[2px] border-2 border-[var(--endfield-signal)]"
-                            />
-                          )}
+                    {[0, 1, 2, 3, 4].map((row) => (
+                      <div key={row} className="grid grid-cols-[24px_repeat(7,minmax(0,1fr))] gap-1.5 items-center">
+                        <span className="font-mono text-[9px] font-bold text-[var(--ink-muted)] vossan-tabular" aria-hidden="true">
+                          W{row + 1}
                         </span>
-                      );
-                    })}
+                        {DEMO_HEATMAP.slice(row * 7, row * 7 + 7).map((val, col) => {
+                          const idx = row * 7 + col;
+                          const isToday = idx === 34;
+                          const heat = isToday ? todayHeatLevel : Math.min(4, Math.max(0, val));
+                          return (
+                            <span
+                              key={idx}
+                              data-testid={isToday ? 'demo-heatmap-today' : undefined}
+                              data-heat={heat}
+                              className="relative aspect-square border border-[var(--border-subtle)]/50 transition-colors duration-200"
+                              style={{
+                                backgroundColor: EMERALD_RAMP[heat],
+                                clipPath: isToday ? undefined : 'polygon(0 0, calc(100% - 3px) 0, 100% 3px, 100% 100%, 0 100%)',
+                              }}
+                            >
+                              {isToday && (
+                                <span
+                                  aria-hidden="true"
+                                  className="pointer-events-none absolute -inset-[2px] border-2 border-[var(--endfield-signal)]"
+                                />
+                              )}
+                            </span>
+                          );
+                        })}
+                      </div>
+                    ))}
                   </div>
                 </div>
 
@@ -1129,9 +1209,9 @@ const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) => {
                     <p className="font-mono text-[9.5px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">ACTIVE STREAK</p>
                     <p className="font-hud text-xl font-black text-[var(--ink-primary)] vossan-tabular">{streakCount} DAYS</p>
                   </div>
-                  <div className="border-l-2 border-l-[var(--signal-emerald)] pl-3 py-1">
+                  <div className="border-l-2 border-l-[var(--endfield-accent)] pl-3 py-1">
                     <p className="font-mono text-[9.5px] uppercase tracking-[0.14em] text-[var(--ink-muted)]">35D CADENCE</p>
-                    <p className="font-hud text-xl font-black text-[var(--signal-emerald)] vossan-tabular">87%</p>
+                    <p className="font-hud text-xl font-black text-[var(--endfield-accent)] vossan-tabular">87%</p>
                   </div>
                 </div>
 
@@ -1152,7 +1232,7 @@ const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) => {
       {/* 4. Clean Launch Footer */}
       <div className="relative z-10 px-4 sm:px-7 py-4 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-3">
         <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-[var(--ink-secondary)]">
-          100% LOCAL INDEXEDDB · NO ACCOUNT REQUIRED · NO BEHAVIORAL TRACKING
+          100% PRIVATE ON YOUR DEVICE · NO ACCOUNT REQUIRED
         </p>
         <button
           type="button"
