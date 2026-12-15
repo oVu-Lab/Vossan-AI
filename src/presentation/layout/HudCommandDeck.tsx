@@ -593,7 +593,7 @@ export const HudCommandDock: React.FC<{
         {DisplayIcon && <DisplayIcon aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[var(--endfield-accent)]" />}
         <span className="truncate">{displayState.label}</span>
       </span>
-      {displayState.description && <span className="max-w-full truncate text-[11px] leading-tight text-[var(--ink-secondary)]">{displayState.description}</span>}
+      {displayState.description && testId !== 'hud-nav-info-display' && <span className="max-w-full truncate text-[11px] leading-tight text-[var(--ink-secondary)]">{displayState.description}</span>}
     </div>
   );
 
@@ -635,7 +635,7 @@ export const HudCommandDock: React.FC<{
           <div role="group" aria-label="Primary dock modules" className="flex items-center gap-1.5">
             {desktopItems.map((item) => renderIconButton(item, 'h-7 w-7', true, 'desktop'))}
           </div>
-          {renderInfoDisplay('hud-nav-info-display', 'h-[38px] w-[204px] shrink-0 px-3 py-0.5 justify-center gap-0')}
+          {renderInfoDisplay('hud-nav-info-display', 'h-[32px] w-auto min-w-[164px] max-w-[240px] shrink-0 px-3.5 py-0 justify-center gap-0')}
           {renderDockAction('Modules', 'Browse all modules and customize pinned routes', Boxes, moduleActive, () => setModulesOpen(true), 'h-7 px-2.5 !bg-none !bg-[var(--surface-panel)]/85 !border-[var(--border-strong)]/45 text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]', 'desktop')}
         </div>
 
@@ -718,80 +718,24 @@ export const HudViewport: React.FC<{
 
   return (
     <div className="hud-plate relative flex min-h-0 flex-1 flex-col">
-      {/* Signature 45° chamfered octagonal cockpit silhouette — unified, zero filler stamps */}
+      {/* Full-bleed breathable workspace canvas (zero outer box-in-box cage) */}
       <div className="relative min-h-0 flex-1">
-        <span aria-hidden="true" className="hud-plate-frame hud-octagon absolute" />
-        <span aria-hidden="true" className="hud-plate-fill hud-octagon absolute" />
-        <span aria-hidden="true" className="hud-plate-inset-line hud-octagon absolute" />
-        <span aria-hidden="true" className="hud-plate-notch n-tl opacity-90" />
-        <span aria-hidden="true" className="hud-plate-notch n-br opacity-90" />
-
-        {/* Diegetic Pure-SVG Mecha Visor / Hangar Blueprint Underlay (silent on /breathing & minimal HUD) */}
-        {routeKey !== '/breathing' && (
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 1440 820"
-            preserveAspectRatio="none"
-            className="vossan-mecha-visor-underlay hud-octagon pointer-events-none absolute inset-[2px] z-0 h-[calc(100%-4px)] w-[calc(100%-4px)]"
-          >
-            {/* Diagonal structural light-beam split & hangar drafting axes */}
-            <line x1="920" y1="0" x2="1440" y2="520" stroke="var(--endfield-accent)" strokeWidth="1" strokeOpacity="0.11" />
-            <line x1="968" y1="0" x2="1440" y2="472" stroke="var(--endfield-signal)" strokeWidth="1" strokeOpacity="0.10" />
-            <line x1="0" y1="620" x2="260" y2="820" stroke="var(--endfield-accent)" strokeWidth="1" strokeOpacity="0.09" />
-
-            {/* Corner technical concentric radar arcs */}
-            <path d="M 1220 0 A 220 220 0 0 0 1440 220" fill="none" stroke="var(--endfield-accent)" strokeWidth="1" strokeOpacity="0.14" strokeDasharray="6 6" />
-            <path d="M 1280 0 A 160 160 0 0 0 1440 160" fill="none" stroke="var(--endfield-signal)" strokeWidth="1.2" strokeOpacity="0.16" />
-            <path d="M 0 640 A 180 180 0 0 1 180 820" fill="none" stroke="var(--endfield-accent)" strokeWidth="1" strokeOpacity="0.12" strokeDasharray="4 6" />
-
-            {/* Left & Right Cockpit Pitch-Ladder Altitude Tick Rails */}
-            {[140, 185, 230, 275, 320, 365, 410, 455, 500, 545, 590, 635, 680].map((y, idx) => {
-              const isCenter = y === 410;
-              const isMajor = idx % 3 === 0;
-              const len = isCenter ? 14 : isMajor ? 9 : 5;
-              const color = isCenter ? 'var(--endfield-signal)' : 'var(--endfield-accent)';
-              const op = isCenter ? 0.55 : isMajor ? 0.28 : 0.16;
-              return (
-                <g key={y} stroke={color} strokeWidth={isCenter ? '1.5' : '1'} strokeOpacity={op}>
-                  <line x1="8" y1={y} x2={8 + len} y2={y} />
-                  <line x1={1432 - len} y1={y} x2="1432" y2={y} />
-                </g>
-              );
-            })}
-
-            {/* Precision Corner Registration Crosshairs (+) */}
-            <g stroke="var(--endfield-accent)" strokeWidth="1" strokeOpacity="0.32">
-              <line x1="28" y1="36" x2="38" y2="36" />
-              <line x1="33" y1="31" x2="33" y2="41" />
-              <line x1="1402" y1="784" x2="1412" y2="784" />
-              <line x1="1407" y1="779" x2="1407" y2="789" />
-            </g>
-            <g stroke="var(--endfield-signal)" strokeWidth="1" strokeOpacity="0.38">
-              <line x1="1402" y1="36" x2="1412" y2="36" />
-              <line x1="1407" y1="31" x2="1407" y2="41" />
-              <line x1="28" y1="784" x2="38" y2="784" />
-              <line x1="33" y1="779" x2="33" y2="789" />
-            </g>
-          </svg>
-        )}
-
         {/* Route-engage 2px glowing cryo-cyan horizontal optical scanline (380ms) */}
         {enableScanline && !reducedMotion && (
           <span
             aria-hidden="true"
-            className="hud-octagon pointer-events-none absolute inset-[2px] z-30 overflow-hidden"
-            style={{ '--hud-cut': 'var(--hud-plate-cut)' } as React.CSSProperties}
+            className="pointer-events-none absolute inset-0 z-30 overflow-hidden"
           >
             <span key={`scan-${triggerKey}`} className="mecha-route-scanline" />
           </span>
         )}
 
         {/* Content layer with generous viewport headroom (keep scrollContainerRef mounted across route changes) */}
-        <div className="absolute inset-0 z-[1] px-1.5 py-1 sm:px-2.5 sm:py-1.5">
+        <div className="absolute inset-0 z-[1] px-2 py-1 sm:px-4 sm:py-1.5">
           <div
             ref={scrollContainerRef}
             data-testid="hud-viewport-scroll"
-            className="hud-plate-content hud-workspace flex h-full min-h-0 flex-col"
+            className="hud-plate-content hud-workspace block h-full min-h-0"
           >
             <motion.div
               key={reducedMotion ? 'static' : `reveal-${triggerKey}`}
@@ -799,7 +743,7 @@ export const HudViewport: React.FC<{
               initial={reducedMotion ? false : { opacity: 0, x: direction * 14 }}
               animate={{ opacity: 1, x: 0 }}
               transition={reducedMotion ? { duration: 0 } : { duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-              className="flex min-h-full flex-1 flex-col"
+              className="flex min-h-full flex-col pb-[calc(var(--hud-dock-h,76px)+28px+env(safe-area-inset-bottom))] lg:pb-10"
             >
               {children}
             </motion.div>
