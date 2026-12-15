@@ -30,8 +30,8 @@ export const FEATURE_ICONS: Record<FeatureIconKey, React.ComponentType<{ classNa
 /** Module-Specific Dominant Spectral Accents (theme-aware where appropriate) */
 const MODULE_ACCENTS: Record<FeatureIconKey, { color: string; spectral?: boolean }> = {
   habits: { color: 'var(--signal-emerald)' },
-  coach: { color: '#7C6CFF', spectral: true },
-  goals: { color: '#7C6CFF' },
+  coach: { color: 'var(--endfield-accent)', spectral: true },
+  goals: { color: 'var(--endfield-accent)' },
   planner: { color: 'var(--endfield-signal)' },
   focus: { color: 'var(--endfield-accent)' },
   workouts: { color: 'var(--endfield-signal)' },
@@ -39,7 +39,7 @@ const MODULE_ACCENTS: Record<FeatureIconKey, { color: string; spectral?: boolean
   breathing: { color: 'var(--endfield-accent)' },
 };
 
-const sectionWrap = 'relative max-w-7xl mx-auto px-4 sm:px-6 py-14 sm:py-20 scroll-mt-24';
+const sectionWrap = 'relative max-w-7xl mx-auto px-4 sm:px-6 py-9 sm:py-14 scroll-mt-24';
 
 /* -------------------------------------------------------------------------- */
 /* 1. Code-Split Playable Game-OS Cockpit Demo (Lazy-Loaded)                  */
@@ -72,7 +72,7 @@ const LiveDemoSkeleton: React.FC = () => (
 );
 
 export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) => (
-  <section id="demo" aria-labelledby="demo-title" className={sectionWrap}>
+  <section id="demo" aria-labelledby="demo-title" className="relative max-w-7xl mx-auto px-4 sm:px-6 py-5 sm:py-10 scroll-mt-14">
     <SectionTitle
       id="demo-title"
       code="01 · LIVE COCKPIT"
@@ -115,7 +115,7 @@ const MicroInstrument: React.FC<{ icon: FeatureIconKey; accent: string }> = ({ i
   }
   if (icon === 'coach') {
     return (
-      <div aria-hidden="true" className="space-y-1 font-mono text-[10px] leading-snug border-l-2 border-l-[#7C6CFF] pl-2.5">
+      <div aria-hidden="true" className="space-y-1 font-mono text-[10px] leading-snug border-l-2 border-l-[var(--endfield-accent)] pl-2.5">
         <p className="text-[var(--ink-primary)] font-bold truncate">&gt; NEXT: 25M DEEP SPRINT · 10:30</p>
         <p className="text-[var(--ink-muted)] uppercase tracking-[0.08em]">BYOK DIRECT · 0 SERVER LOGS</p>
       </div>
@@ -432,7 +432,7 @@ export const PrivacySection: React.FC = () => {
                 and Optional E2EE Sync (AES-256-GCM encrypted tunnel where Vossan servers never see your key).
               </desc>
 
-              <path d="M210 132 L110 132 L110 92" fill="none" stroke="#7C6CFF" strokeWidth="1.6" strokeOpacity="0.45" />
+              <path d="M210 132 L110 132 L110 92" fill="none" stroke="var(--endfield-accent)" strokeWidth="1.6" strokeOpacity="0.45" />
               <path
                 d="M210 132 L110 132 L110 92"
                 fill="none"
@@ -478,7 +478,7 @@ export const PrivacySection: React.FC = () => {
                 <polygon
                   points="20,22 182,22 192,32 192,92 30,92 20,82"
                   fill="var(--vossan-l1-well)"
-                  stroke="#7C6CFF"
+                  stroke="var(--endfield-accent)"
                   strokeWidth="1.5"
                 />
                 <text x="106" y="52" textAnchor="middle" fill="var(--ink-primary)" fontWeight="600">
@@ -489,22 +489,23 @@ export const PrivacySection: React.FC = () => {
                 </text>
 
                 <polygon
-                  points="408,204 570,204 580,214 580,274 418,274 408,264"
+                  points="392,204 582,204 592,214 592,274 402,274 392,264"
                   fill="var(--vossan-l1-well)"
                   stroke={mode === 'e2ee' ? 'var(--signal-emerald)' : 'var(--border-strong)'}
                   strokeWidth="1.5"
                   strokeDasharray={mode === 'e2ee' ? undefined : '5 4'}
                   opacity={mode === 'e2ee' ? 1 : 0.65}
                 />
-                <text x="494" y="234" textAnchor="middle" fill="var(--ink-primary)" fontWeight="600">
+                <text x="492" y="234" textAnchor="middle" fill="var(--ink-primary)" fontWeight="600">
                   CLOUDFLARE E2EE
                 </text>
                 <text
-                  x="494"
+                  x="492"
                   y="254"
                   textAnchor="middle"
-                  fill={mode === 'e2ee' ? 'var(--signal-emerald)' : 'var(--ink-muted)'}
-                  fontSize="10"
+                  fill={mode === 'e2ee' ? 'var(--endfield-accent)' : 'var(--ink-muted)'}
+                  fontSize="8.5"
+                  letterSpacing="0.8"
                 >
                   {mode === 'e2ee' ? 'CIPHERTEXT BLOBS ONLY' : 'DISCONNECTED BY DEFAULT'}
                 </text>
@@ -545,14 +546,14 @@ export const PrivacySection: React.FC = () => {
             {
               icon: Brain,
               code: 'BYOK-02',
-              color: '#7C6CFF',
+              color: 'var(--endfield-accent)',
               title: 'Direct AI link',
               text: 'Browser-direct by default — your API key stays in your browser in default mode.',
             },
             {
               icon: Shield,
               code: 'E2EE-03',
-              color: 'var(--signal-emerald)',
+              color: 'var(--endfield-accent)',
               title: 'Encrypted sync, opt-in',
               text: 'Premium sync encrypts sensitive categories with AES-256-GCM before upload.',
             },
@@ -595,24 +596,38 @@ export const HowItWorksSection: React.FC = () => (
     <SectionTitle code="04" kicker="HOW IT WORKS" id="how-title" title="From zero to calibrated in two minutes" />
     <Reveal
       as="ul"
-      className="mt-8 grid md:grid-cols-3 border-y border-[var(--border-strong)]/70 divide-y md:divide-y-0 md:divide-x divide-[var(--border-subtle)] bg-[var(--vossan-l2-chassis)]/60"
+      className="relative mt-10 grid md:grid-cols-3 gap-8 md:gap-10 pt-6"
     >
-      {STEPS.map((s) => (
-        <RevealItem as="li" key={s.n} className="relative p-6 sm:p-8 flex flex-col justify-between gap-6">
-          <div className="flex items-center justify-between gap-3">
-            <span className="vossan-slanted-slab font-mono text-[10px] font-extrabold uppercase tracking-[0.14em]">
-              <span>{s.code}</span>
-            </span>
-            <span className="font-hud text-4xl font-black leading-none text-[var(--ink-primary)] opacity-20 vossan-tabular">
+      {/* Continuous horizontal tactical sequence rail */}
+      <span
+        aria-hidden="true"
+        className="hidden md:block pointer-events-none absolute top-[11px] left-0 right-0 h-[1.5px] bg-[var(--border-subtle)]"
+      >
+        <span
+          className="block h-full w-2/3"
+          style={{ background: 'linear-gradient(90deg, var(--endfield-signal) 0%, var(--endfield-accent) 65%, transparent 100%)' }}
+        />
+      </span>
+      {STEPS.map((s, idx) => (
+        <RevealItem as="li" key={s.n} className="relative flex flex-col gap-3.5">
+          {/* Diamond sequence node on rail */}
+          <span
+            aria-hidden="true"
+            className="hidden md:block absolute -top-[18px] left-0 h-2.5 w-2.5 rotate-45 border border-[var(--endfield-accent)] bg-[var(--vossan-l0-void)]"
+            style={idx === 0 ? { backgroundColor: 'var(--endfield-signal)', borderColor: 'var(--endfield-signal)' } : undefined}
+          />
+          <div className="flex items-baseline gap-3">
+            <span className="font-display text-3xl font-black leading-none text-[var(--endfield-accent)] vossan-tabular">
               {s.n}
             </span>
+            <span className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--ink-muted)]">
+              {s.code}
+            </span>
           </div>
-          <div className="space-y-2">
-            <h3 className="font-display text-xl font-extrabold text-[var(--ink-primary)] tracking-tight">
-              {s.title}
-            </h3>
-            <p className="text-sm sm:text-[15px] leading-relaxed text-[var(--ink-secondary)]">{s.text}</p>
-          </div>
+          <h3 className="font-display text-xl font-extrabold text-[var(--ink-primary)] tracking-tight">
+            {s.title}
+          </h3>
+          <p className="text-sm sm:text-[15px] leading-relaxed text-[var(--ink-secondary)]">{s.text}</p>
         </RevealItem>
       ))}
     </Reveal>
@@ -631,21 +646,21 @@ export const TESTIMONIALS: readonly Testimonial[] = [];
 
 export const SocialProofSection: React.FC = () => (
   <section id="proof" aria-labelledby="proof-title" className={sectionWrap}>
-    <SectionTitle code="05" kicker="VERIFIED OPEN SOURCE" id="proof-title" title="Built in the open, verified by automated tests" />
+    <SectionTitle code="05" kicker="VERIFIED OPEN SOURCE" id="proof-title" title="Open source, built to last" />
     <div className="mt-8 vossan-bay grid sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-subtle)]">
       <div className="p-6 sm:p-7 space-y-1.5">
         <p className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--ink-muted)]">Automated Verification</p>
         <p className="font-hud text-4xl sm:text-5xl font-black tabular-nums text-[var(--ink-primary)] leading-none">
           <Counter to={70} suffix="+" />
         </p>
-        <p className="text-sm text-[var(--ink-secondary)] pt-1">automated test suites</p>
+        <p className="text-sm text-[var(--ink-secondary)] pt-1">verified test suites</p>
       </div>
       <div className="p-6 sm:p-7 space-y-1.5">
         <p className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--ink-muted)]">Local-First Core</p>
         <p className="font-hud text-4xl sm:text-5xl font-black tabular-nums text-[var(--signal-emerald)] leading-none">
           <Counter to={0} prefix="$" />
         </p>
-        <p className="text-sm text-[var(--ink-secondary)] pt-1">to run locally, forever</p>
+        <p className="text-sm text-[var(--ink-secondary)] pt-1">free forever on your device</p>
       </div>
       <a
         href={GITHUB_URL}
@@ -661,19 +676,9 @@ export const SocialProofSection: React.FC = () => (
         <p className="text-sm text-[var(--ink-secondary)] pt-1">{LICENSE_NAME} · inspect on GitHub</p>
       </a>
     </div>
-    <ul className="mt-4 flex flex-wrap gap-2" aria-label="Security controls">
-      {['CSP: STRICT', 'E2EE: AES-256-GCM', 'CSRF: ENFORCED', 'TURNSTILE: BOT SHIELD'].map((c) => (
-        <li
-          key={c}
-          className="inline-flex items-center gap-1.5 px-3 py-1 -skew-x-12 border border-[var(--border-subtle)] bg-[var(--vossan-l2-chassis)] font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--signal-emerald)]"
-        >
-          <span className="inline-flex items-center gap-1.5 skew-x-12">
-            <span aria-hidden="true" className="h-1.5 w-1.5 bg-[var(--signal-emerald)]" />
-            <span>{c}</span>
-          </span>
-        </li>
-      ))}
-    </ul>
+    <p className="mt-4 font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--ink-muted)]" aria-label="Security controls">
+      Privacy &amp; Security: <span className="text-[var(--ink-secondary)]">Local-first storage · End-to-end encryption · Strict CSP</span>
+    </p>
     {TESTIMONIALS.length > 0 && (
       <ul className="mt-8 grid gap-3 md:grid-cols-3" data-testid="testimonials">
         {TESTIMONIALS.map((t) => (
