@@ -114,7 +114,7 @@ export const MarketingHeader: React.FC<{ onLaunch?: () => void }> = ({ onLaunch 
     }`;
 
   return (
-    <header className="sticky top-0 z-40 pt-safe border-b border-[var(--border-subtle)] bg-[#F5F8FC]/95 dark:bg-[#05080F]/95 backdrop-blur-md">
+    <header className="sticky top-0 z-40 pt-safe border-b border-[var(--border-subtle)] bg-[var(--surface-canvas)]/95 backdrop-blur-md">
       {/* 1px calm aerospace cryo-cyan optical hairline */}
       <span
         aria-hidden="true"
@@ -263,7 +263,7 @@ export const MarketingBackdrop: React.FC<{ spotlight?: boolean }> = ({ spotlight
 
       {/* Subtle wide-desktop cockpit visor edge telemetry rulers */}
       <div className="hidden xl:flex fixed left-2.5 top-20 bottom-8 w-5 flex-col items-center justify-between opacity-40 overflow-hidden select-none">
-        <span className="h-2 w-2 border-t border-l border-[#2CF6FF]/70" />
+        <span className="h-2 w-2 border-t border-l border-[var(--endfield-accent)]/70" />
         <div className="relative flex-1 w-full overflow-hidden my-3">
           <div
             className={`flex flex-col gap-6 whitespace-nowrap font-mono text-[9px] tracking-[0.18em] uppercase text-[var(--ink-muted)] ${
@@ -276,7 +276,7 @@ export const MarketingBackdrop: React.FC<{ spotlight?: boolean }> = ({ spotlight
             ))}
           </div>
         </div>
-        <span className="h-2 w-2 border-b border-l border-[#FF6B1A]/70" />
+        <span className="h-2 w-2 border-b border-l border-[var(--endfield-signal)]/70" />
       </div>
 
       <div className="hidden xl:flex fixed right-2.5 top-20 bottom-8 w-5 flex-col items-center justify-between opacity-45 overflow-hidden select-none">
@@ -299,7 +299,7 @@ export const MarketingBackdrop: React.FC<{ spotlight?: boolean }> = ({ spotlight
             ))}
           </div>
         </div>
-        <span className="h-2 w-2 border-b border-r border-[#2CF6FF]/70" />
+        <span className="h-2 w-2 border-b border-r border-[var(--endfield-accent)]/70" />
       </div>
     </div>
   );
@@ -382,7 +382,7 @@ export const SectionTitle: React.FC<{ code: string; title: string; id?: string; 
         aria-hidden="true"
         className="h-[1px] w-20 sm:w-32"
         style={{
-          background: 'linear-gradient(90deg, rgba(255, 107, 26, 0.72) 0%, rgba(44, 246, 255, 0.45) 55%, transparent 100%)',
+          background: 'linear-gradient(90deg, var(--endfield-signal) 0%, var(--endfield-accent) 55%, transparent 100%)',
         }}
       />
     </div>
@@ -397,13 +397,13 @@ export const SectionTitle: React.FC<{ code: string; title: string; id?: string; 
 /* Footer                                                                     */
 /* -------------------------------------------------------------------------- */
 export const MarketingFooter: React.FC = () => (
-  <div className="relative z-10 border-t border-[var(--border-subtle)] bg-[#F5F8FC] dark:bg-[#05080F]">
+  <div className="relative z-10 border-t border-[var(--border-subtle)] bg-[var(--surface-canvas)]">
     <span
       aria-hidden="true"
       className="pointer-events-none absolute top-0 inset-x-0 h-[1.5px] opacity-65"
       style={{
         background:
-          'linear-gradient(90deg, transparent 0%, rgba(255, 107, 26, 0.55) 25%, rgba(44, 246, 255, 0.75) 55%, transparent 100%)',
+          'linear-gradient(90deg, transparent 0%, var(--endfield-signal) 25%, var(--endfield-accent) 55%, transparent 100%)',
       }}
     />
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-7 space-y-4">
@@ -450,7 +450,7 @@ export const MarketingLayout: React.FC<{
   spotlight?: boolean;
   mainClassName?: string;
 }> = ({ children, onLaunch, spotlight = true, mainClassName = '' }) => (
-  <div className="endfield-welcome-page relative min-h-screen flex flex-col bg-[#F5F8FC] dark:bg-[#05080F] text-[var(--ink-primary)] overflow-x-clip">
+  <div className="endfield-welcome-page relative min-h-screen flex flex-col bg-[var(--surface-canvas)] text-[var(--ink-primary)] overflow-x-clip">
     <a
       href="#main-content"
       className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[70] focus:px-3 focus:py-2 focus:bg-[var(--surface-panel)] focus:text-[var(--ink-primary)]"

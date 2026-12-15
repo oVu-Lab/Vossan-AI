@@ -1,8 +1,6 @@
-import React, { Suspense, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion, useMotionValue, useSpring, useTransform } from 'motion/react';
 import { useReducedMotionSafe } from '../design-system/motion';
-
-const ParticleField = React.lazy(() => import('./ParticleField'));
 
 interface CoreSatellite {
   id: 'habits' | 'focus' | 'xp';
@@ -87,26 +85,6 @@ function useMediaQuery(query: string): boolean {
   return matches;
 }
 
-/** Desktop-only neural circuit field, requested after the browser is idle. */
-const IdleParticles: React.FC = () => {
-  const [ready, setReady] = useState(false);
-  useEffect(() => {
-    const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number };
-    if (typeof w.requestIdleCallback === 'function') {
-      const id = w.requestIdleCallback(() => setReady(true), { timeout: 2200 });
-      return () => (window as Window & { cancelIdleCallback?: (id: number) => void }).cancelIdleCallback?.(id);
-    }
-    const t = window.setTimeout(() => setReady(true), 1000);
-    return () => window.clearTimeout(t);
-  }, []);
-  if (!ready) return null;
-  return (
-    <Suspense fallback={null}>
-      <ParticleField />
-    </Suspense>
-  );
-};
-
 /**
  * Open 2.5D Layered SVG + CSS Tactical HUD Centerpiece (Endfield × Mecha BREAK × FUI):
  * - Sits directly inside the Hangar Visor Stage with zero nested rectangular boxes or competing brackets
@@ -162,8 +140,6 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
     >
       {/* Open Floating 2.5D Optical Instrument Assembly (Zero Nested Boxes / Zero Competing Corner Brackets) */}
       <div className="relative mx-auto w-full max-w-[304px] sm:max-w-[324px] aspect-square flex items-center justify-center">
-        {interactive && <IdleParticles />}
-
         <motion.div
           className="w-full h-full relative z-10"
           style={interactive ? { rotateX, rotateY, transformStyle: 'preserve-3d' } : undefined}
@@ -252,6 +228,17 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
               </g>
             )}
 
+            {/* Pure-SVG Tactical Coordinate Outer Ring (Zero Canvas) */}
+            <circle
+              cx="180"
+              cy="180"
+              r="168"
+              fill="none"
+              stroke="var(--vossan-core-cyan)"
+              strokeOpacity="0.18"
+              strokeWidth="0.9"
+              strokeDasharray="2 10"
+            />
             {/* Counter-Rotating Segmented Vernier Reticle */}
             <g className={reducedMotion ? undefined : 'hud-orbit-reverse'} style={{ transformOrigin: '180px 180px' }}>
               <circle
