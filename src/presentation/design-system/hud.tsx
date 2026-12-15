@@ -510,7 +510,7 @@ export const XpLevelRing: React.FC<{
   return (
     <span className="relative inline-flex shrink-0 items-center justify-center" style={{ width: size, height: size }}>
       <svg viewBox="0 0 48 48" className="h-full w-full -rotate-90" aria-hidden="true">
-        <circle cx="24" cy="24" r={radius} fill="none" stroke="var(--surface-subtle)" strokeWidth="3" />
+        <circle cx="24" cy="24" r={radius} fill="none" stroke="var(--vossan-l1-well)" strokeWidth="3" />
         <circle
           cx="24" cy="24" r={radius} fill="none" stroke="var(--accent-primary)" strokeWidth="3"
           strokeDasharray={`${circumference * committed / 100} ${circumference}`}
@@ -888,9 +888,9 @@ export const HexReactorDial: React.FC<{
           ? 'h-[236px] w-[236px] sm:h-[268px] sm:w-[268px]'
           : 'h-[162px] w-[162px]';
   const tracks: Array<{ id: 'habits' | 'tasks' | 'focus'; radius: number; value: number; color: string; width: number }> = [
-    { id: 'habits', radius: 94, value: habitPct, color: 'var(--endfield-accent)', width: 5.5 },
-    { id: 'tasks', radius: 82, value: taskPct, color: 'var(--signal-teal)', width: 4.5 },
-    { id: 'focus', radius: 71, value: focusPct, color: 'var(--signal-emerald)', width: 4 },
+    { id: 'habits', radius: 94, value: habitPct, color: 'var(--endfield-accent)', width: 7 },
+    { id: 'tasks', radius: 82, value: taskPct, color: calibrationRequired ? 'var(--endfield-accent)' : 'var(--signal-teal)', width: 5.5 },
+    { id: 'focus', radius: 71, value: focusPct, color: calibrationRequired ? 'var(--endfield-accent)' : 'var(--signal-emerald)', width: 4.5 },
   ];
 
   useEffect(() => {
@@ -1004,10 +1004,15 @@ export const HexReactorDial: React.FC<{
               <stop offset="48%" stopColor="var(--endfield-accent)" stopOpacity="0.24" />
               <stop offset="100%" stopColor="#08163A" stopOpacity="0" />
             </linearGradient>
-            <radialGradient id="vossan-hex-core" cx="50%" cy="38%" r="68%">
-              <stop offset="0%" stopColor="var(--surface-hover)" stopOpacity="1" />
-              <stop offset="62%" stopColor="var(--surface-panel)" stopOpacity="0.98" />
-              <stop offset="100%" stopColor="var(--surface-canvas)" stopOpacity="1" />
+            <linearGradient id="vossan-hex-bezel" x1="10%" y1="8%" x2="90%" y2="92%">
+              <stop offset="0%" stopColor="var(--vossan-core-bevel-hi)" stopOpacity="0.34" />
+              <stop offset="50%" stopColor="var(--vossan-l2-chassis)" stopOpacity="0.95" />
+              <stop offset="100%" stopColor="var(--vossan-l1-well)" stopOpacity="0.98" />
+            </linearGradient>
+            <radialGradient id="vossan-hex-core" cx="50%" cy="30%" r="74%">
+              <stop offset="0%" stopColor="var(--vossan-l2-chassis)" stopOpacity="0.98" />
+              <stop offset="58%" stopColor="var(--vossan-l1-well)" stopOpacity="0.99" />
+              <stop offset="100%" stopColor="var(--vossan-l0-void)" stopOpacity="1" />
             </radialGradient>
             <radialGradient id="vossan-core-glow" cx="50%" cy="50%" r="50%">
               <stop offset="0%" stopColor={primaryGlow} stopOpacity={chargeTier === 'overdrive' ? '0.46' : '0.36'} />
@@ -1103,6 +1108,24 @@ export const HexReactorDial: React.FC<{
             <text x="-6" y="120">W</text>
           </g>
 
+          {/* Machined Anodized Bezel Collar */}
+          <circle
+            cx="120"
+            cy="120"
+            r="102"
+            fill="none"
+            stroke="url(#vossan-hex-bezel)"
+            strokeWidth="6.5"
+          />
+          <circle
+            cx="120"
+            cy="120"
+            r="105.5"
+            fill="none"
+            stroke="var(--vossan-core-bevel-hi)"
+            strokeOpacity="0.20"
+            strokeWidth="0.9"
+          />
           {/* Ring 2: Middle Counter-Rotating Arc Ring (18s reverse) with Glowing Plasma Head Nodes */}
           <g className={animated ? 'mecha-reactor-ccw' : undefined}>
             <circle
@@ -1277,20 +1300,20 @@ export const HexReactorDial: React.FC<{
           )}
         </svg>
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center overflow-hidden">
-          {animated && <span aria-hidden="true" className="mecha-core-scan" />}
+          
           {calibrationRequired ? (
             <>
-              <span className="mecha-hero-numeral text-[34px] font-bold leading-none tracking-tight tabular-nums">
-                00%
+              <span className="font-display text-[22px] font-black leading-none tracking-[0.06em] uppercase text-[var(--ink-primary)]">
+                ARMED
               </span>
-              <span className="mt-1.5 inline-flex items-center gap-1 border border-[#2CF6FF]/60 bg-[rgba(44,246,255,0.14)] px-2 py-0.5 font-mono text-[8.5px] font-bold uppercase tracking-[0.18em] text-[var(--accent-strong)] dark:text-[#2CF6FF] shadow-[0_0_10px_rgba(44,246,255,0.28)]">
-                <span aria-hidden="true" className="h-[5px] w-[5px] rounded-full bg-[#2CF6FF] shadow-[0_0_7px_#2CF6FF]" />
-                STANDBY
+              <span className="mt-1.5 inline-flex items-center gap-1 bg-[var(--endfield-accent)]/12 px-2 py-0.5 font-mono text-[8.5px] font-bold uppercase tracking-[0.16em] text-[var(--endfield-accent)]">
+                <span aria-hidden="true" className="h-[4px] w-[4px] rounded-full bg-[var(--endfield-accent)]" />
+                +25 XP READY
               </span>
             </>
           ) : (
             <>
-              <span className="mecha-hero-numeral text-[34px] font-bold leading-none tracking-tight tabular-nums">
+              <span className="font-display text-[34px] font-black leading-none tracking-tight tabular-nums text-[var(--ink-primary)]">
                 {displayPct}%
               </span>
               <span
@@ -1379,7 +1402,7 @@ export const StreakEnergyMeter: React.FC<{
 export const AmbientCommandBackdrop: React.FC<{
   pathname?: string;
   reducedMotion?: boolean;
-}> = ({ pathname, reducedMotion = false }) => {
+}> = () => {
   useEffect(() => {
     const syncVisibility = () => {
       document.documentElement.dataset.pageHidden = document.hidden ? 'true' : 'false';
@@ -1389,143 +1412,12 @@ export const AmbientCommandBackdrop: React.FC<{
     return () => document.removeEventListener('visibilitychange', syncVisibility);
   }, []);
 
-  const isSereneRoute = Boolean(pathname?.startsWith('/breathing'));
-  const showOpticalStreams = !reducedMotion && !isSereneRoute;
-
-  const opticalLanes: Array<{
-    left: string;
-    signal?: boolean;
-    packets: Array<{ h: number; dur: string; delay: string }>;
-  }> = [
-    // Left flanking canyon (crisp outer rails)
-    { left: '2.8%', packets: [{ h: 68, dur: '5.2s', delay: '-0.8s' }, { h: 32, dur: '7.6s', delay: '-4.2s' }] },
-    { left: '6.4%', signal: true, packets: [{ h: 52, dur: '6.3s', delay: '-2.1s' }, { h: 26, dur: '8.9s', delay: '-6.0s' }] },
-    { left: '10.6%', packets: [{ h: 74, dur: '4.7s', delay: '-2.9s' }, { h: 36, dur: '8.1s', delay: '-0.5s' }] },
-    // Continuous mid-viewport depth conduits (softly visible through translucent cockpit)
-    { left: '19.5%', signal: true, packets: [{ h: 44, dur: '6.9s', delay: '-1.4s' }] },
-    { left: '30.0%', packets: [{ h: 60, dur: '5.8s', delay: '-3.5s' }] },
-    { left: '42.5%', signal: true, packets: [{ h: 46, dur: '7.4s', delay: '-4.8s' }] },
-    { left: '57.5%', packets: [{ h: 58, dur: '6.1s', delay: '-1.9s' }] },
-    { left: '70.0%', signal: true, packets: [{ h: 48, dur: '7.1s', delay: '-3.1s' }] },
-    { left: '80.5%', packets: [{ h: 62, dur: '5.5s', delay: '-0.6s' }] },
-    // Right flanking canyon (crisp outer rails)
-    { left: '89.4%', packets: [{ h: 72, dur: '4.6s', delay: '-2.2s' }, { h: 34, dur: '8.4s', delay: '-6.5s' }] },
-    { left: '93.6%', signal: true, packets: [{ h: 50, dur: '6.0s', delay: '-3.3s' }, { h: 28, dur: '9.2s', delay: '-0.9s' }] },
-    { left: '97.2%', packets: [{ h: 66, dur: '5.4s', delay: '-1.7s' }, { h: 30, dur: '7.8s', delay: '-5.1s' }] },
-  ];
-
-  const pulseNodes: Array<{ left: string; top: string; signal?: boolean; dur: string; delay: string }> = [
-    { left: '6.4%', top: '22%', dur: '4.8s', delay: '-0.6s' },
-    { left: '10.6%', top: '68%', signal: true, dur: '5.6s', delay: '-2.4s' },
-    { left: '30.0%', top: '34%', dur: '6.2s', delay: '-1.2s' },
-    { left: '57.5%', top: '74%', signal: true, dur: '5.9s', delay: '-3.7s' },
-    { left: '89.4%', top: '28%', signal: true, dur: '5.1s', delay: '-1.8s' },
-    { left: '93.6%', top: '76%', dur: '4.6s', delay: '-2.9s' },
-  ];
-
   return (
     <div
       aria-hidden="true"
       className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
     >
-      {/* Layer 1: Calm matte atmospheric horizon lighting (static, zero GPU repaint) */}
-      <div
-        className="absolute inset-0 opacity-35 dark:opacity-100"
-        style={{
-          background:
-            'radial-gradient(ellipse 58% 34% at 72% 12%, rgba(44, 246, 255, 0.08) 0%, rgba(26, 107, 255, 0.04) 42%, transparent 72%), radial-gradient(ellipse 46% 28% at 18% 8%, rgba(255, 107, 26, 0.05) 0%, transparent 66%)',
-        }}
-      />
-
-      {/* Layer 2: Subtle 48px architectural drafting grid + 192px registration crosshairs */}
-      <div className="absolute inset-0 mecha-coord-grid opacity-55 dark:opacity-65" />
-      <svg className="absolute inset-0 h-full w-full opacity-35 dark:opacity-55" aria-hidden="true">
-        <defs>
-          <pattern id="vossan-crosshair-192" width="192" height="192" patternUnits="userSpaceOnUse">
-            <path
-              d="M 192 0 L 185 0 M 0 0 L 7 0 M 0 192 L 0 185 M 0 0 L 0 7 M 96 92 L 96 100 M 92 96 L 100 96"
-              stroke="rgba(148, 186, 232, 0.22)"
-              strokeWidth="1"
-              fill="none"
-            />
-          </pattern>
-        </defs>
-        <rect width="100%" height="100%" fill="url(#vossan-crosshair-192)" />
-      </svg>
-
-      {/* Layer 3: Full-Viewport Pure-Optical Continuous Data-Stream Field (ZERO Text) */}
-      {showOpticalStreams && (
-        <div
-          data-testid="optical-data-stream-field"
-          className="vossan-optical-field"
-        >
-          {/* Seamless outer optical altitude tick rails (100px loop period, multiple of 20px) */}
-          <div className="vossan-stream-tick-rail left-1.5" />
-          <div className="vossan-stream-tick-rail right-1.5" />
-
-          {/* Subtle 45-degree diagonal aerospace data vectors */}
-          <div className="vossan-diag-vector vossan-diag-vector-a">
-            <span
-              className="vossan-diag-pulse"
-              style={{ '--stream-dur': '7.2s', '--stream-delay': '-1.4s' } as React.CSSProperties}
-            />
-          </div>
-          <div className="vossan-diag-vector vossan-diag-vector-b">
-            <span
-              className="vossan-diag-pulse vossan-diag-pulse-signal"
-              style={{ '--stream-dur': '8.6s', '--stream-delay': '-4.1s' } as React.CSSProperties}
-            />
-          </div>
-          <div className="vossan-diag-vector vossan-diag-vector-c">
-            <span
-              className="vossan-diag-pulse"
-              style={{ '--stream-dur': '6.8s', '--stream-delay': '-2.7s' } as React.CSSProperties}
-            />
-          </div>
-
-          {/* Continuous full-viewport vertical optical conduits & opposing luminous comet packets */}
-          {opticalLanes.map((lane, laneIdx) => (
-            <div
-              key={`lane-${laneIdx}`}
-              className={`vossan-stream-conduit${lane.signal ? ' vossan-stream-conduit-signal' : ''}`}
-              style={{ left: lane.left }}
-            >
-              {lane.packets.map((pkt, pktIdx) => (
-                <span
-                  key={`pkt-${laneIdx}-${pktIdx}`}
-                  className={`vossan-stream-packet${lane.signal ? ' vossan-stream-packet-signal' : ''}`}
-                  style={
-                    {
-                      height: `${pkt.h}px`,
-                      '--stream-dur': pkt.dur,
-                      '--stream-delay': pkt.delay,
-                    } as React.CSSProperties
-                  }
-                />
-              ))}
-            </div>
-          ))}
-
-          {/* Geometric dot-matrix optical pulse nodes */}
-          {pulseNodes.map((node, idx) => (
-            <span
-              key={`node-${idx}`}
-              className={`vossan-optical-node${node.signal ? ' vossan-optical-node-signal' : ''}`}
-              style={
-                {
-                  left: node.left,
-                  top: node.top,
-                  '--node-dur': node.dur,
-                  '--node-delay': node.delay,
-                } as React.CSSProperties
-              }
-            />
-          ))}
-        </div>
-      )}
-
-      {/* Static ultra-subtle architectural side framing */}
-      <SciFiSideEnvironments pathname={pathname} reducedMotion={reducedMotion} />
+      <div className="absolute inset-0 mecha-coord-grid opacity-20 dark:opacity-25" />
     </div>
   );
 };
