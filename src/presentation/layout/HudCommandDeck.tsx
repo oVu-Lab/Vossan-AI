@@ -411,7 +411,15 @@ export const HudCommandDock: React.FC<{
         }}
         className={`hud-icon-key hud-octagon-sm ${sizeClass} relative shrink-0`}
       >
-        <Icon aria-hidden="true" className="h-[14px] w-[14px] shrink-0" />
+        {isActive && (
+          <motion.span
+            layoutId={`hud-dock-active-slab-${layoutGroup}`}
+            transition={reducedMotion ? { duration: 0 } : MECHA_SPRING_SNAPPY}
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-[2px] -z-0 bg-[var(--endfield-accent)]/16 border-t border-[var(--endfield-accent)]/70 shadow-[inset_0_-2px_0_var(--endfield-signal)]"
+          />
+        )}
+        <Icon aria-hidden="true" className="relative z-10 h-[14px] w-[14px] shrink-0" />
         <span className="sr-only">{item.label}</span>
         <AnimatePresence>
           {showTooltip && (
@@ -783,9 +791,9 @@ export const HudViewport: React.FC<{
             <motion.div
               key={reducedMotion ? 'static' : `reveal-${triggerKey}`}
               data-route-direction={direction}
-              initial={reducedMotion ? false : { opacity: 0, x: direction * 26 }}
+              initial={reducedMotion ? false : { opacity: 0, x: direction * 14 }}
               animate={{ opacity: 1, x: 0 }}
-              transition={reducedMotion ? { duration: 0 } : MECHA_SPRING_SNAPPY}
+              transition={reducedMotion ? { duration: 0 } : { duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
               className="flex min-h-full flex-1 flex-col"
             >
               {children}
