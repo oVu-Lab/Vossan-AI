@@ -1,8 +1,6 @@
-import React, { Suspense, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion, useMotionValue, useSpring, useTransform } from 'motion/react';
 import { useReducedMotionSafe } from '../design-system/motion';
-
-const ParticleField = React.lazy(() => import('./ParticleField'));
 
 interface CoreSatellite {
   id: 'habits' | 'focus' | 'xp';
@@ -74,6 +72,22 @@ const AZIMUTH_TICKS = Array.from({ length: 60 }, (_, i) => {
   };
 });
 
+// Pure-SVG outer tactical coordinate ring (replaces floating canvas particles with razor-sharp vector geometry)
+const OUTER_COORD_TICKS = Array.from({ length: 24 }, (_, i) => {
+  const rad = ((i * 15 - 90) * Math.PI) / 180;
+  const isQuad = i % 6 === 0;
+  const r1 = isQuad ? 186 : 191;
+  const r2 = 197;
+  return {
+    i,
+    isQuad,
+    x1: +(210 + Math.cos(rad) * r1).toFixed(2),
+    y1: +(210 + Math.sin(rad) * r1).toFixed(2),
+    x2: +(210 + Math.cos(rad) * r2).toFixed(2),
+    y2: +(210 + Math.sin(rad) * r2).toFixed(2),
+  };
+});
+
 function useMediaQuery(query: string): boolean {
   const [matches, setMatches] = useState(false);
   useEffect(() => {
@@ -87,29 +101,10 @@ function useMediaQuery(query: string): boolean {
   return matches;
 }
 
-/** Desktop-only neural circuit field, requested after the browser is idle. */
-const IdleParticles: React.FC = () => {
-  const [ready, setReady] = useState(false);
-  useEffect(() => {
-    const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number };
-    if (typeof w.requestIdleCallback === 'function') {
-      const id = w.requestIdleCallback(() => setReady(true), { timeout: 2200 });
-      return () => (window as Window & { cancelIdleCallback?: (id: number) => void }).cancelIdleCallback?.(id);
-    }
-    const t = window.setTimeout(() => setReady(true), 1000);
-    return () => window.clearTimeout(t);
-  }, []);
-  if (!ready) return null;
-  return (
-    <Suspense fallback={null}>
-      <ParticleField />
-    </Suspense>
-  );
-};
-
 /**
  * Open 2.5D Layered SVG + CSS Tactical HUD Centerpiece (Endfield × Mecha BREAK × FUI):
- * - Sits directly inside the Hangar Visor Stage with zero nested rectangular boxes or competing brackets
+ * - Sits directly inside the Hangar Visor Stage with zero nested rectangular boxes or floating particle canvases
+ * - Razor-sharp pure-SVG tactical coordinate rings replace cheap particle dots
  * - Theme-aware optical tokens (deep cobalt in Aerospace Ceramic Light Mode, luminous cryo-cyan in Dark Mode)
  * - 3 tactile mechanical channel lock-on switches that energize the radial instrument on hover or lock
  */
@@ -160,9 +155,59 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
       data-testid="welcome-command-core"
       style={{ perspective: 960 }}
     >
-      {/* Open Floating 2.5D Optical Instrument Assembly (Zero Nested Boxes / Zero Competing Corner Brackets) */}
+      {/* Open Floating 2.5D Optical Instrument Assembly with Pure-SVG Tactical Coordinate Rings */}
       <div className="relative mx-auto w-full max-w-[304px] sm:max-w-[324px] aspect-square flex items-center justify-center">
-        {interactive && <IdleParticles />}
+        {/* Razor-sharp pure-SVG tactical coordinate rings (zero <canvas> particles) */}
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 420 420"
+          data-testid="command-core-coordinate-rings"
+          className="pointer-events-none absolute -inset-5 w-[calc(100%+2.5rem)] h-[calc(100%+2.5rem)] opacity-75 dark:opacity-85"
+        >
+          {/* Outer calibrated coordinate halo */}
+          <circle
+            cx="210"
+            cy="210"
+            r="197"
+            fill="none"
+            stroke="var(--vossan-core-cyan)"
+            strokeOpacity="0.18"
+            strokeWidth="0.9"
+            strokeDasharray="28 10 4 10"
+          />
+          <circle
+            cx="210"
+            cy="210"
+            r="183"
+            fill="none"
+            stroke="var(--border-strong)"
+            strokeOpacity="0.28"
+            strokeWidth="0.75"
+          />
+          {/* 24 tactical degree ticks */}
+          {OUTER_COORD_TICKS.map((t) => (
+            <line
+              key={t.i}
+              x1={t.x1}
+              y1={t.y1}
+              x2={t.x2}
+              y2={t.y2}
+              stroke={t.isQuad ? 'var(--vossan-core-signal)' : 'var(--vossan-core-cyan)'}
+              strokeWidth={t.isQuad ? '1.6' : '0.85'}
+              strokeOpacity={t.isQuad ? '0.68' : '0.32'}
+            />
+          ))}
+          {/* Corner registration brackets */}
+          <path d="M 38 78 L 38 38 L 78 38" fill="none" stroke="var(--vossan-core-cyan)" strokeOpacity="0.32" strokeWidth="1" />
+          <path d="M 342 38 L 382 38 L 382 78" fill="none" stroke="var(--vossan-core-cyan)" strokeOpacity="0.32" strokeWidth="1" />
+          <path d="M 38 342 L 38 382 L 78 382" fill="none" stroke="var(--vossan-core-signal)" strokeOpacity="0.30" strokeWidth="1" />
+          <path d="M 342 382 L 382 382 L 382 342" fill="none" stroke="var(--vossan-core-signal)" strokeOpacity="0.30" strokeWidth="1" />
+          {/* Intercardinal corner bearing indices (zero collision with N/E/S/W) */}
+          <text x="44" y="31" textAnchor="start" fill="var(--ink-muted)" fontSize="8" fontFamily="var(--font-mono)" letterSpacing="0.14em" opacity="0.72">315°</text>
+          <text x="376" y="31" textAnchor="end" fill="var(--ink-muted)" fontSize="8" fontFamily="var(--font-mono)" letterSpacing="0.14em" opacity="0.72">045°</text>
+          <text x="44" y="395" textAnchor="start" fill="var(--ink-muted)" fontSize="8" fontFamily="var(--font-mono)" letterSpacing="0.14em" opacity="0.65">225°</text>
+          <text x="376" y="395" textAnchor="end" fill="var(--ink-muted)" fontSize="8" fontFamily="var(--font-mono)" letterSpacing="0.14em" opacity="0.65">135°</text>
+        </svg>
 
         <motion.div
           className="w-full h-full relative z-10"

@@ -1,0 +1,582 @@
+/* ==========================================================================
+   Vossan OS Live Terminal (/welcome #demo) — AAA Anime-Mecha Game-OS Craft
+   Scoped (.vld-*) stylesheet loaded lazily alongside WelcomeLiveDemo.tsx
+   Arknights: Endfield × Mecha BREAK × ZZZ × PGR Materiality (Dark & Light)
+   ========================================================================== */
+
+/* 1. Outer Anodized Double-Bezel Hardware Chassis */
+.vld-chassis {
+  --vld-cut-tr: 20px;
+  --vld-cut-bl: 16px;
+  --vld-border: rgba(186, 222, 255, 0.24);
+  --vld-accent: #00E8FF;
+  --vld-signal: #FF5C1A;
+  --vld-emerald: #0EE89A;
+  --vld-amber: #FFB62E;
+  --vld-plate: linear-gradient(168deg, #151E2E 0%, #0E1522 52%, #0A101B 100%);
+  --vld-well: #050911;
+  --vld-well-border: rgba(186, 222, 255, 0.14);
+  --vld-gutter-hatch: repeating-linear-gradient(
+    -45deg,
+    rgba(186, 224, 255, 0.045) 0px,
+    rgba(186, 224, 255, 0.045) 1px,
+    transparent 1px,
+    transparent 6px
+  );
+  /* Cohesive 5-step optical cadence matrix ramp (Dark) */
+  --vld-heat-0: #111928;
+  --vld-heat-1: #0D3D35;
+  --vld-heat-2: #0D7A5E;
+  --vld-heat-3: #0CB682;
+  --vld-heat-4: #0EE89A;
+
+  position: relative;
+  isolation: isolate;
+  padding: 1px;
+  background: linear-gradient(
+    138deg,
+    rgba(218, 240, 255, 0.44) 0%,
+    rgba(0, 232, 255, 0.36) 22%,
+    rgba(140, 178, 220, 0.16) 56%,
+    rgba(255, 92, 26, 0.36) 100%
+  );
+  clip-path: polygon(
+    0 0,
+    calc(100% - var(--vld-cut-tr)) 0,
+    100% var(--vld-cut-tr),
+    100% 100%,
+    var(--vld-cut-bl) 100%,
+    0 calc(100% - var(--vld-cut-bl))
+  );
+  box-shadow: 0 32px 72px -34px rgba(0, 0, 0, 0.92);
+}
+
+:root:not(.dark) .vld-chassis {
+  --vld-border: rgba(12, 24, 48, 0.22);
+  --vld-accent: #1456C6;
+  --vld-signal: #EA580C;
+  --vld-emerald: #046C4E;
+  --vld-amber: #B45309;
+  --vld-plate: linear-gradient(168deg, #FFFFFF 0%, #F7FAFF 58%, #EFF4FB 100%);
+  --vld-well: #EEF2F7;
+  --vld-well-border: rgba(12, 24, 48, 0.15);
+  --vld-gutter-hatch: repeating-linear-gradient(
+    -45deg,
+    rgba(12, 24, 48, 0.042) 0px,
+    rgba(12, 24, 48, 0.042) 1px,
+    transparent 1px,
+    transparent 6px
+  );
+  /* Cohesive 5-step optical cadence matrix ramp (Light) */
+  --vld-heat-0: #DFE6F0;
+  --vld-heat-1: #9CE4C8;
+  --vld-heat-2: #38B88C;
+  --vld-heat-3: #0C8A62;
+  --vld-heat-4: #046C4E;
+
+  background: linear-gradient(
+    138deg,
+    rgba(10, 16, 29, 0.38) 0%,
+    rgba(20, 86, 198, 0.44) 26%,
+    rgba(10, 16, 29, 0.18) 62%,
+    rgba(234, 88, 12, 0.38) 100%
+  );
+  box-shadow: 0 28px 58px -32px rgba(10, 18, 36, 0.24);
+}
+
+.vld-chassis-body {
+  position: relative;
+  overflow: hidden;
+  background-image: var(--vossan-micro-grain), var(--vld-plate);
+  clip-path: polygon(
+    0 0,
+    calc(100% - (var(--vld-cut-tr) - 0.7px)) 0,
+    100% calc(var(--vld-cut-tr) - 0.7px),
+    100% 100%,
+    calc(var(--vld-cut-bl) - 0.7px) 100%,
+    0 calc(100% - (var(--vld-cut-bl) - 0.7px))
+  );
+  box-shadow: inset 0 1px 0 rgba(226, 246, 255, 0.24);
+}
+
+:root:not(.dark) .vld-chassis-body {
+  box-shadow: inset 0 1.5px 0 #FFFFFF;
+}
+
+/* 2. Recessed Brushed-Hatch Header Gutter (Top Telemetry Bar) */
+.vld-header-gutter {
+  position: relative;
+  background-color: rgba(5, 9, 17, 0.88);
+  background-image: var(--vld-gutter-hatch);
+  border-bottom: 1px solid var(--vld-well-border);
+}
+
+:root:not(.dark) .vld-header-gutter {
+  background-color: #E7EDF6;
+  background-image: var(--vld-gutter-hatch);
+  border-bottom: 1px solid rgba(10, 16, 29, 0.14);
+}
+
+/* Inverted Graphic OS Anchor Slab */
+.vld-os-badge {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.32rem 0.7rem 0.32rem 0.8rem;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  line-height: 1;
+  background-color: #F2F7FD;
+  color: #060A12;
+  clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 0 100%);
+}
+
+.vld-os-badge::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background-color: var(--vld-signal);
+}
+
+:root:not(.dark) .vld-os-badge {
+  background-color: #090C12;
+  color: #FFFFFF;
+}
+
+/* 3. Commanding Module Switcher Rail & Chamfered Armor Tab Slider */
+.vld-switcher-rail {
+  background: rgba(8, 13, 24, 0.76);
+  border-bottom: 1px solid var(--vld-well-border);
+}
+
+:root:not(.dark) .vld-switcher-rail {
+  background: #F4F7FC;
+  border-bottom: 1px solid rgba(10, 16, 29, 0.13);
+}
+
+.vld-tab-btn {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-height: 44px;
+  padding: 0.5rem 0.5rem;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--ink-secondary);
+  cursor: pointer;
+  transition: color 140ms var(--ease-out);
+}
+
+@media (min-width: 640px) {
+  .vld-tab-btn {
+    gap: 0.5rem;
+    padding: 0.55rem 1rem;
+    font-size: 11px;
+    letter-spacing: 0.12em;
+  }
+}
+
+@media (hover: hover) {
+  .vld-tab-btn:hover:not(:disabled) {
+    color: var(--ink-primary);
+  }
+}
+
+.vld-tab-btn[aria-selected='true'] {
+  color: var(--ink-primary);
+}
+
+.vld-tab-slider {
+  position: absolute;
+  inset: 3px 0;
+  z-index: -1;
+  background: linear-gradient(180deg, rgba(22, 33, 52, 0.96) 0%, rgba(13, 20, 34, 0.98) 100%);
+  border: 1px solid rgba(0, 232, 255, 0.44);
+  border-top: 2px solid var(--vld-accent);
+  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
+  box-shadow: inset 0 1px 0 rgba(215, 245, 255, 0.18);
+}
+
+:root:not(.dark) .vld-tab-slider {
+  background: linear-gradient(180deg, #FFFFFF 0%, #F1F6FE 100%);
+  border: 1px solid rgba(20, 86, 198, 0.38);
+  border-top: 2px solid #1456C6;
+  box-shadow: 0 2px 8px -3px rgba(10, 18, 36, 0.14), inset 0 1px 0 #FFFFFF;
+}
+
+/* 4. Recessed Inner Viewport Well + Controlled Internal Radial Focal Light Pool */
+.vld-inner-well {
+  position: relative;
+  background-color: var(--vld-well);
+  border: 1px solid var(--vld-well-border);
+  box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.55);
+}
+
+:root:not(.dark) .vld-inner-well {
+  background-color: #EEF2F7;
+  border: 1px solid rgba(10, 16, 29, 0.14);
+  box-shadow: inset 0 2px 6px rgba(10, 18, 36, 0.08);
+}
+
+.vld-stage-pool {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  opacity: 0.95;
+  transition: opacity 240ms var(--ease-out);
+}
+
+.vld-stage-pool[data-module='planner'] {
+  background: radial-gradient(460px circle at 24% 26%, rgba(0, 232, 255, 0.085) 0%, transparent 66%);
+}
+
+.vld-stage-pool[data-module='focus'] {
+  background: radial-gradient(380px circle at 30% 50%, rgba(0, 232, 255, 0.16) 0%, rgba(14, 232, 154, 0.05) 44%, transparent 72%);
+}
+
+.vld-stage-pool[data-module='habits'] {
+  background: radial-gradient(420px circle at 76% 48%, rgba(14, 232, 154, 0.09) 0%, rgba(0, 232, 255, 0.04) 46%, transparent 72%);
+}
+
+:root:not(.dark) .vld-stage-pool[data-module='planner'] {
+  background: radial-gradient(460px circle at 24% 26%, rgba(20, 86, 198, 0.06) 0%, transparent 66%);
+}
+
+:root:not(.dark) .vld-stage-pool[data-module='focus'] {
+  background: radial-gradient(380px circle at 30% 50%, rgba(20, 86, 198, 0.1) 0%, rgba(4, 108, 78, 0.04) 46%, transparent 72%);
+}
+
+:root:not(.dark) .vld-stage-pool[data-module='habits'] {
+  background: radial-gradient(420px circle at 76% 48%, rgba(4, 108, 78, 0.07) 0%, rgba(20, 86, 198, 0.03) 48%, transparent 72%);
+}
+
+/* 5. Raised Machined Armor Sub-Plates (L2 over L1 Recessed Well) */
+.vld-plate {
+  position: relative;
+  background: linear-gradient(168deg, rgba(20, 28, 44, 0.96) 0%, rgba(13, 19, 32, 0.98) 100%);
+  border: 1px solid rgba(186, 222, 255, 0.17);
+  box-shadow: inset 0 1px 0 rgba(226, 246, 255, 0.12);
+}
+
+:root:not(.dark) .vld-plate {
+  background: #FFFFFF;
+  border: 1px solid rgba(10, 16, 29, 0.15);
+  box-shadow: 0 2px 6px -2px rgba(10, 18, 36, 0.08), inset 0 1px 0 #FFFFFF;
+}
+
+.vld-plate-chamfer {
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+}
+
+/* 6. Planner Chrono-Ruler + Spine Task Strips */
+.vld-ruler-shell {
+  position: relative;
+  border: 1px solid rgba(186, 222, 255, 0.22);
+  background-color: #0D1422;
+  background-image: var(--vld-gutter-hatch);
+  box-shadow: inset 0 1px 0 rgba(226, 246, 255, 0.14);
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%);
+}
+
+:root:not(.dark) .vld-ruler-shell {
+  border-color: rgba(10, 16, 29, 0.19);
+  background-color: #FFFFFF;
+  background-image: var(--vld-gutter-hatch);
+  box-shadow: inset 0 1px 0 #FFFFFF;
+}
+
+.vld-phase-btn {
+  position: relative;
+  border-right: 1px solid var(--vld-well-border);
+  border-top: 2px solid transparent;
+  border-bottom: 2px solid transparent;
+  transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out);
+  cursor: pointer;
+}
+
+.vld-phase-btn[data-active='true'] {
+  border-top-color: var(--vld-accent);
+  border-bottom-color: var(--vld-accent);
+  background-color: rgba(0, 232, 255, 0.09);
+}
+
+:root:not(.dark) .vld-phase-btn[data-active='true'] {
+  background-color: rgba(20, 86, 198, 0.08);
+}
+
+@media (hover: hover) {
+  .vld-phase-btn:hover:not(:disabled):not([data-active='true']) {
+    background-color: rgba(186, 222, 255, 0.05);
+  }
+  :root:not(.dark) .vld-phase-btn:hover:not(:disabled):not([data-active='true']) {
+    background-color: rgba(20, 86, 198, 0.04);
+  }
+}
+
+.vld-task-strip {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgba(186, 222, 255, 0.16);
+  background: linear-gradient(166deg, rgba(18, 26, 41, 0.94) 0%, rgba(12, 18, 30, 0.97) 100%);
+  box-shadow: inset 0 1px 0 rgba(226, 246, 255, 0.1);
+  transition: border-color 140ms var(--ease-out), background-color 140ms var(--ease-out);
+}
+
+:root:not(.dark) .vld-task-strip {
+  background: #FFFFFF;
+  border-color: rgba(10, 16, 29, 0.14);
+  box-shadow: 0 1px 3px rgba(10, 18, 36, 0.05);
+}
+
+.vld-task-strip[data-done='true'] {
+  border-color: rgba(14, 232, 154, 0.34);
+  background: linear-gradient(166deg, rgba(9, 28, 24, 0.72) 0%, rgba(10, 18, 26, 0.92) 100%);
+}
+
+:root:not(.dark) .vld-task-strip[data-done='true'] {
+  border-color: rgba(4, 108, 78, 0.34);
+  background: linear-gradient(166deg, #F3FBF8 0%, #FFFFFF 100%);
+}
+
+@media (hover: hover) {
+  .vld-task-strip:hover {
+    border-color: rgba(0, 232, 255, 0.38);
+  }
+  :root:not(.dark) .vld-task-strip:hover {
+    border-color: rgba(20, 86, 198, 0.38);
+  }
+}
+
+/* 7. Tactical Lock-On Reticle Contraction + Razor Horizontal Optical Confirmation Sweep */
+@keyframes vldReticleContract {
+  0% {
+    opacity: 0;
+    transform: scale(1.16);
+  }
+  25% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  80% {
+    opacity: 0.92;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}
+
+@keyframes vldOpticalSweep {
+  0% {
+    opacity: 0.95;
+    transform: translateX(-105%) skewX(-18deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(130%) skewX(-18deg);
+  }
+}
+
+.vld-lock-reticle {
+  pointer-events: none;
+  position: absolute;
+  inset: 2px;
+  z-index: 20;
+  animation: vldReticleContract 520ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.vld-lock-reticle::before,
+.vld-lock-reticle::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(to right, var(--vld-emerald) 10px, transparent 10px) 0 0 / 100% 2px no-repeat,
+    linear-gradient(to left, var(--vld-emerald) 10px, transparent 10px) 0 0 / 100% 2px no-repeat,
+    linear-gradient(to bottom, var(--vld-emerald) 10px, transparent 10px) 0 0 / 2px 100% no-repeat,
+    linear-gradient(to bottom, var(--vld-emerald) 10px, transparent 10px) 100% 0 / 2px 100% no-repeat;
+}
+
+.vld-lock-reticle::after {
+  background:
+    linear-gradient(to right, var(--vld-emerald) 10px, transparent 10px) 0 100% / 100% 2px no-repeat,
+    linear-gradient(to left, var(--vld-emerald) 10px, transparent 10px) 0 100% / 100% 2px no-repeat,
+    linear-gradient(to top, var(--vld-emerald) 10px, transparent 10px) 0 100% / 2px 100% no-repeat,
+    linear-gradient(to top, var(--vld-emerald) 10px, transparent 10px) 100% 100% / 2px 100% no-repeat;
+}
+
+.vld-optical-sweep {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  width: 55%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(14, 232, 154, 0.16) 44%,
+    rgba(14, 232, 154, 0.52) 50%,
+    rgba(0, 232, 255, 0.14) 58%,
+    transparent 100%
+  );
+  animation: vldOpticalSweep 440ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+:root:not(.dark) .vld-optical-sweep {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(4, 108, 78, 0.12) 44%,
+    rgba(4, 108, 78, 0.38) 50%,
+    rgba(20, 86, 198, 0.1) 58%,
+    transparent 100%
+  );
+}
+
+/* 8. Focus Chrono-Reactor Counter-Rotating Rings & Peripheral Dimming */
+.vld-focus-peripheral {
+  transition: opacity 280ms var(--ease-out);
+}
+
+.vld-focus-stage[data-engaged='true'] .vld-focus-peripheral {
+  opacity: 0.42;
+}
+
+.vld-focus-stage[data-engaged='true'] .vld-focus-peripheral:hover,
+.vld-focus-stage[data-engaged='true'] .vld-focus-peripheral:focus-within {
+  opacity: 0.92;
+}
+
+@keyframes vldSpinCw {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes vldSpinCcw {
+  from { transform: rotate(360deg); }
+  to { transform: rotate(0deg); }
+}
+
+.vld-spin-cw {
+  animation: vldSpinCw 24s linear infinite;
+}
+
+.vld-spin-ccw {
+  animation: vldSpinCcw 16s linear infinite;
+}
+
+/* 9. Habit Mechanical Arming Latch & 35D Matrix Cell Ramp */
+.vld-arm-latch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-height: 40px;
+  min-width: 92px;
+  padding: 0 0.8rem;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  border: 1px solid rgba(0, 232, 255, 0.45);
+  background: linear-gradient(180deg, rgba(18, 30, 48, 0.95) 0%, rgba(11, 19, 34, 0.98) 100%);
+  color: var(--ink-primary);
+  clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 0 100%);
+  cursor: pointer;
+  transition: border-color 140ms var(--ease-out), background-color 140ms var(--ease-out), transform 110ms var(--ease-out);
+}
+
+:root:not(.dark) .vld-arm-latch {
+  border-color: rgba(20, 86, 198, 0.45);
+  background: linear-gradient(180deg, #FFFFFF 0%, #EDF3FC 100%);
+  color: #0A101D;
+}
+
+@media (hover: hover) {
+  .vld-arm-latch:hover:not(:disabled) {
+    border-color: var(--vld-accent);
+    background: rgba(0, 232, 255, 0.14);
+  }
+  :root:not(.dark) .vld-arm-latch:hover:not(:disabled) {
+    border-color: #1456C6;
+    background: rgba(20, 86, 198, 0.1);
+  }
+}
+
+.vld-arm-latch:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.vld-arm-latch[data-locked='true'] {
+  border-color: var(--vld-emerald);
+  background: rgba(14, 232, 154, 0.14);
+  color: var(--vld-emerald);
+}
+
+:root:not(.dark) .vld-arm-latch[data-locked='true'] {
+  border-color: #046C4E;
+  background: rgba(4, 108, 78, 0.12);
+  color: #046C4E;
+}
+
+.vld-heat-cell {
+  display: block;
+  aspect-ratio: 1 / 1;
+  border: 1px solid rgba(186, 222, 255, 0.08);
+  transition: background-color 200ms var(--ease-out), border-color 200ms var(--ease-out);
+}
+
+:root:not(.dark) .vld-heat-cell {
+  border-color: rgba(10, 16, 29, 0.08);
+}
+
+.vld-heat-cell[data-heat='0'] { background-color: var(--vld-heat-0); }
+.vld-heat-cell[data-heat='1'] { background-color: var(--vld-heat-1); }
+.vld-heat-cell[data-heat='2'] { background-color: var(--vld-heat-2); }
+.vld-heat-cell[data-heat='3'] { background-color: var(--vld-heat-3); }
+.vld-heat-cell[data-heat='4'] { background-color: var(--vld-heat-4); }
+
+.vld-heat-cell[data-today='true'] {
+  border: 2px solid var(--vld-accent);
+  box-shadow: 0 0 0 1px var(--vld-well);
+}
+
+:root:not(.dark) .vld-heat-cell[data-today='true'] {
+  border: 2px solid #090C12;
+  box-shadow: 0 0 0 1px #FFFFFF;
+}
+
+/* 10. Reduced Motion Compliance */
+@media (prefers-reduced-motion: reduce) {
+  .vld-lock-reticle,
+  .vld-optical-sweep,
+  .vld-spin-cw,
+  .vld-spin-ccw {
+    animation: none !important;
+  }
+  .vld-lock-reticle,
+  .vld-optical-sweep {
+    display: none !important;
+  }
+  .vld-arm-latch:active:not(:disabled) {
+    transform: none !important;
+  }
+}
