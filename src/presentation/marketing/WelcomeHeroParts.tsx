@@ -164,16 +164,13 @@ export const Counter: React.FC<{ to: number; suffix?: string; prefix?: string; c
   const [display, setDisplay] = useState(to);
 
   useEffect(() => {
-    if (reducedMotion) {
+    if (reducedMotion || !inView) {
       setDisplay(to);
       return;
     }
-    if (!inView) {
-      setDisplay(0);
-      return;
-    }
+    mv.set(to > 0 ? Math.max(1, Math.round(to * 0.6)) : 0);
     const unsub = mv.on('change', (v) => setDisplay(Math.round(v)));
-    const controls = animate(mv, to, { duration: 0.9, ease: [0.16, 1, 0.3, 1] });
+    const controls = animate(mv, to, { duration: 0.75, ease: [0.16, 1, 0.3, 1] });
     return () => {
       controls.stop();
       unsub();

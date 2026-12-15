@@ -166,9 +166,15 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
                 <stop offset="56%" stopColor="var(--vossan-core-cyan)" stopOpacity="0.06" />
                 <stop offset="100%" stopColor="var(--surface-canvas)" stopOpacity="0" />
               </radialGradient>
-              <radialGradient id="vossanLensWell" cx="50%" cy="34%" r="66%">
-                <stop offset="0%" stopColor="var(--surface-elevated)" stopOpacity="0.98" />
-                <stop offset="100%" stopColor="var(--surface-panel)" stopOpacity="0.98" />
+              <linearGradient id="vossanBezelMetal" x1="12%" y1="8%" x2="88%" y2="92%">
+                <stop offset="0%" stopColor="var(--vossan-core-bevel-hi)" stopOpacity="0.34" />
+                <stop offset="48%" stopColor="var(--vossan-l2-chassis)" stopOpacity="0.95" />
+                <stop offset="100%" stopColor="var(--vossan-l1-well)" stopOpacity="0.98" />
+              </linearGradient>
+              <radialGradient id="vossanLensWell" cx="50%" cy="32%" r="72%">
+                <stop offset="0%" stopColor="var(--vossan-l2-chassis)" stopOpacity="0.98" />
+                <stop offset="58%" stopColor="var(--vossan-l1-well)" stopOpacity="0.99" />
+                <stop offset="100%" stopColor="var(--vossan-l0-void)" stopOpacity="1" />
               </radialGradient>
               <linearGradient id="vossanRadarWedge" x1="0%" y1="0%" x2="100%" y2="100%">
                 <stop offset="0%" stopColor="var(--vossan-core-cyan)" stopOpacity="0.28" />
@@ -284,94 +290,153 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
               );
             })}
 
-            {/* Recessed Central Optical Lens Housing */}
+            {/* Machined Outer Beveled Collar + Recessed Central Optical Lens Chamber */}
             <circle
               cx="180"
               cy="180"
-              r="96"
+              r="105"
+              fill="none"
+              stroke="url(#vossanBezelMetal)"
+              strokeWidth="11"
+            />
+            <circle
+              cx="180"
+              cy="180"
+              r="110.5"
+              fill="none"
+              stroke="var(--vossan-core-bevel-hi)"
+              strokeOpacity="0.22"
+              strokeWidth="1"
+            />
+            <circle
+              cx="180"
+              cy="180"
+              r="98"
               fill="url(#vossanLensWell)"
               stroke={activeAccent}
-              strokeOpacity={activeSat ? '0.84' : '0.46'}
-              strokeWidth="1.8"
+              strokeOpacity={activeSat ? '0.92' : '0.58'}
+              strokeWidth="2.2"
+            />
+            {/* Sunken Instrument Groove */}
+            <circle
+              cx="180"
+              cy="180"
+              r="86"
+              fill="none"
+              stroke="var(--vossan-l1-well)"
+              strokeWidth="12"
             />
             <circle
               cx="180"
               cy="180"
               r="86"
               fill="none"
-              stroke="var(--surface-subtle)"
-              strokeWidth="8"
+              stroke="var(--border-strong)"
+              strokeOpacity="0.32"
+              strokeWidth="10"
+              strokeDasharray="4 4"
             />
-            {/* Precision Energy Gauge Arc */}
+            {/* Precision Layered Energy Gauge Arc (Outer Bloom + Bold Core) */}
             <path
               d="M106 223 A86 86 0 1 1 254 223"
               fill="none"
-              stroke="url(#vossanCoreArc)"
-              strokeWidth="8"
+              stroke={activeAccent}
+              strokeWidth="16"
+              strokeOpacity="0.18"
               strokeLinecap="butt"
               strokeDasharray="410"
               strokeDashoffset={activeSat ? activeSat.arcOffset : 76}
               style={{ transition: 'stroke-dashoffset 260ms cubic-bezier(0.22, 1, 0.36, 1)' }}
             />
-            {/* Inner Specular Glass Ring */}
+            <path
+              d="M106 223 A86 86 0 1 1 254 223"
+              fill="none"
+              stroke="url(#vossanCoreArc)"
+              strokeWidth="10"
+              strokeLinecap="butt"
+              strokeDasharray="410"
+              strokeDashoffset={activeSat ? activeSat.arcOffset : 76}
+              style={{ transition: 'stroke-dashoffset 260ms cubic-bezier(0.22, 1, 0.36, 1)' }}
+            />
+            {/* Outer Precision 24-Tick Vernier Calibration */}
+            {Array.from({ length: 24 }, (_, idx) => {
+              const rad = (idx * 15 * Math.PI) / 180;
+              const major = idx % 6 === 0;
+              const rIn = major ? 125 : 128;
+              const rOut = 134;
+              return (
+                <line
+                  key={idx}
+                  x1={180 + Math.cos(rad) * rIn}
+                  y1={180 + Math.sin(rad) * rIn}
+                  x2={180 + Math.cos(rad) * rOut}
+                  y2={180 + Math.sin(rad) * rOut}
+                  stroke={major ? 'var(--vossan-core-signal)' : 'var(--border-strong)'}
+                  strokeWidth={major ? '1.6' : '0.8'}
+                  strokeOpacity={major ? '0.78' : '0.42'}
+                />
+              );
+            })}
+
+            {/* Inner Specular Glass Ring (Clear of Telemetry Text) */}
             <circle
               cx="180"
               cy="180"
-              r="74"
+              r="78"
               fill="none"
               stroke="var(--vossan-core-cyan)"
-              strokeWidth="1"
-              strokeOpacity="0.34"
+              strokeWidth="0.9"
+              strokeOpacity="0.28"
             />
 
             {/* Top Lock Diamond */}
             <polygon points="180,68 186,76 180,84 174,76" fill={activeSat ? activeSat.color : 'var(--vossan-core-signal)'} />
 
-            {/* Crisp High-Legibility Center Telemetry Readout */}
+            {/* Crisp High-Legibility Center Telemetry Readout (Zero Ring Collision) */}
             <text
               x="180"
-              y="148"
+              y="138"
               textAnchor="middle"
               fill="var(--ink-muted)"
-              fontSize="10.5"
+              fontSize="10"
               fontWeight="700"
-              letterSpacing="0.18em"
+              letterSpacing="0.16em"
               fontFamily="var(--font-mono)"
             >
               {activeSat ? activeSat.code : 'VOSSAN OS'}
             </text>
             <text
               x="180"
-              y="186"
+              y="174"
               textAnchor="middle"
               fill={activeSat ? activeSat.color : 'var(--ink-primary)'}
-              fontSize={activeSat ? '34' : '32'}
+              fontSize={activeSat ? '38' : '40'}
               fontWeight="800"
-              letterSpacing="0.04em"
+              letterSpacing="0.06em"
               fontFamily="var(--font-display)"
             >
               {activeSat ? activeSat.centerPrimary : '87%'}
             </text>
             <text
               x="180"
-              y="207"
+              y="192"
               textAnchor="middle"
               fill="var(--ink-secondary)"
-              fontSize="9"
+              fontSize="8.5"
               fontWeight="600"
-              letterSpacing="0.10em"
+              letterSpacing="0.08em"
               fontFamily="var(--font-mono)"
             >
               {activeSat ? activeSat.centerSub : 'DAILY CORE · +320 XP'}
             </text>
             <text
               x="180"
-              y="223"
+              y="206"
               textAnchor="middle"
               fill="var(--signal-emerald)"
-              fontSize="8.5"
+              fontSize="7.5"
               fontWeight="700"
-              letterSpacing="0.12em"
+              letterSpacing="0.07em"
               fontFamily="var(--font-mono)"
             >
               {activeSat ? 'CHANNEL LOCKED' : '21D STREAK · 4 SESSIONS'}
@@ -380,7 +445,7 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
         </motion.div>
       </div>
 
-      {/* Tactile Mechanical Channel Lock-On Switchgear */}
+      {/* Machined L2 Channel Lock-On Switchgear */}
       <div className="relative z-20 w-full grid grid-cols-3 gap-2">
         {SATELLITES.map((sat) => {
           const locked = activeId === sat.id;
@@ -397,17 +462,16 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
               onMouseLeave={() => setHoverId((prev) => (prev === sat.id ? null : prev))}
               onFocus={() => setHoverId(sat.id)}
               onBlur={() => setHoverId((prev) => (prev === sat.id ? null : prev))}
-              className="vossan-switch vossan-interactive group px-2.5 py-2.5 text-left cursor-pointer"
-              style={{
-                borderColor: locked ? sat.color : undefined,
-              }}
+              className={`vossan-bay relative group px-3 py-2.5 text-left transition-all cursor-pointer overflow-hidden ${
+                locked ? 'ring-1 ring-[var(--endfield-accent)]/60' : 'hover:border-[var(--endfield-accent)]/45'
+              }`}
             >
               <span
                 aria-hidden="true"
                 className="pointer-events-none absolute top-0 left-0 right-0 h-[2.5px] transition-opacity"
                 style={{
                   backgroundColor: sat.color,
-                  opacity: locked ? 1 : 0.62,
+                  opacity: locked ? 1 : 0.45,
                   boxShadow: locked ? `0 0 10px ${sat.color}` : undefined,
                 }}
               />
@@ -417,10 +481,10 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
                 </span>
                 <span
                   aria-hidden="true"
-                  className="h-2 w-2 shrink-0 rounded-[1px]"
+                  className="h-1.5 w-1.5 shrink-0 rounded-[1px]"
                   style={{
                     backgroundColor: sat.color,
-                    boxShadow: locked ? `0 0 8px ${sat.color}` : undefined,
+                    opacity: locked ? 1 : 0.75,
                   }}
                 />
               </div>
@@ -430,9 +494,7 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
               >
                 {sat.value}
               </p>
-              <span className="mt-1 block font-mono text-[8.5px] tracking-[0.12em] text-[var(--ink-muted)]">
-                {sat.code}
-              </span>
+
             </button>
           );
         })}
@@ -453,7 +515,7 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
             }}
           />
           <span className="truncate text-[var(--ink-primary)]">
-            {activeSat ? activeSat.telemetryLine : 'DAILY LOOP ACTIVE · SELECT CHANNEL TO INSPECT'}
+            {activeSat ? activeSat.telemetryLine : 'TAP A CHANNEL TO INSPECT'}
           </span>
         </span>
         {activeSat && (

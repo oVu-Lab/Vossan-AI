@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
-import { Github, Menu } from 'lucide-react';
+import { Github, Menu, Moon, Sun } from 'lucide-react';
 import { motion, type Variants } from 'motion/react';
 import { LegalFooter } from '../components/LegalFooter';
 import { MeridianMark } from '../design-system/BrandMark';
@@ -48,7 +48,7 @@ export const LaunchCta: React.FC<{
   magneticRef?: React.Ref<HTMLButtonElement>;
 }> = ({ onLaunch, label = 'LAUNCH VOSSAN', size = 'sm', className = '', testId, magneticRef }) => {
   const cls = `group mecha-btn mecha-btn-primary hud-sheen inline-flex items-center justify-center gap-2 font-mono uppercase tracking-[0.12em] font-bold whitespace-nowrap cursor-pointer select-none ${
-    size === 'lg' ? 'min-h-[48px] px-7 text-sm sm:text-[15px]' : 'min-h-[44px] sm:min-h-[36px] px-4 text-xs'
+    size === 'lg' ? 'min-h-[48px] px-7 text-sm sm:text-[15px]' : 'min-h-[38px] sm:min-h-[36px] px-2.5 sm:px-4 text-[11px] sm:text-xs'
   } ${className}`;
   const inner = (
     <>
@@ -57,7 +57,7 @@ export const LaunchCta: React.FC<{
         className="pointer-events-none absolute left-[3px] top-[6px] bottom-[6px] w-[2.5px] bg-[var(--endfield-signal)] opacity-95 shadow-[0_0_8px_rgba(255,107,26,0.55)]"
       />
       <svg className="w-3.5 h-3.5 shrink-0 relative z-10" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 3l5 5-5 5M9 3l5 5-5 5" stroke="currentColor" strokeWidth="2.2" strokeLinecap="square" /></svg>
-      <span className="relative z-10">{label}</span>
+      <span className="relative z-10">{label === "LAUNCH VOSSAN" ? (<>LAUNCH<span className="hidden sm:inline"> VOSSAN</span></>) : label}</span>
     </>
   );
   if (onLaunch) {
@@ -79,8 +79,18 @@ export const LaunchCta: React.FC<{
 /* -------------------------------------------------------------------------- */
 export const MarketingHeader: React.FC<{ onLaunch?: () => void }> = ({ onLaunch }) => {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [isDark, setIsDark] = useState(() =>
+    typeof document !== 'undefined' ? document.documentElement.classList.contains('dark') : true,
+  );
   const progressRef = useRef<HTMLSpanElement>(null);
   const reducedMotion = useReducedMotionSafe();
+
+  const toggleTheme = () => {
+    if (typeof document === 'undefined') return;
+    const nextDark = !document.documentElement.classList.contains('dark');
+    document.documentElement.classList.toggle('dark', nextDark);
+    setIsDark(nextDark);
+  };
 
   useEffect(() => {
     if (typeof window === 'undefined' || reducedMotion) return;
@@ -132,7 +142,7 @@ export const MarketingHeader: React.FC<{ onLaunch?: () => void }> = ({ onLaunch 
           className="group inline-flex items-center gap-2.5 min-h-[44px] shrink-0"
         >
           <MeridianMark className="w-6 h-6 transition-transform duration-150 group-hover:scale-105" />
-          <span className="hidden min-[400px]:inline font-hud text-[14px] font-bold tracking-[0.22em] text-[var(--ink-primary)]">
+          <span className="inline font-hud text-[13px] sm:text-[14px] font-bold tracking-[0.18em] sm:tracking-[0.22em] text-[var(--ink-primary)]">
             VOSSAN
           </span>
           <span className="hidden md:inline-flex endfield-invert-plate">
@@ -169,6 +179,15 @@ export const MarketingHeader: React.FC<{ onLaunch?: () => void }> = ({ onLaunch 
         </nav>
 
         <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            data-testid="marketing-theme-toggle"
+            aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+            className="mecha-keycap hidden sm:inline-flex min-h-[36px] min-w-[36px] items-center justify-center text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer"
+          >
+            {isDark ? <Sun className="w-4 h-4" aria-hidden="true" /> : <Moon className="w-4 h-4" aria-hidden="true" />}
+          </button>
           <LaunchCta onLaunch={onLaunch} label="LAUNCH VOSSAN" testId="marketing-header-launch" />
           <button
             type="button"
@@ -319,8 +338,8 @@ export function useRevealVariants(): { container: Variants; item: Variants } {
   return {
     container: { hidden: {}, visible: { transition: { staggerChildren: 0.05 } } },
     item: {
-      hidden: { opacity: 0, y: 14 },
-      visible: { opacity: 1, y: 0, transition: { duration: 0.36, ease: HERO_EASE } },
+      hidden: { opacity: 1, y: 10 },
+      visible: { opacity: 1, y: 0, transition: { duration: 0.32, ease: HERO_EASE } },
     },
   };
 }
@@ -341,7 +360,7 @@ export const Reveal: React.FC<{
       variants={container}
       initial="hidden"
       whileInView="visible"
-      viewport={{ once: true, amount: 0.25 }}
+      viewport={{ once: true, amount: 0.05 }}
       {...rest}
     >
       {children}
@@ -374,13 +393,18 @@ export const SectionTitle: React.FC<{ code: string; title: string; id?: string; 
   kicker,
 }) => (
   <div className="space-y-2.5 max-w-3xl">
-    <div className="flex items-center gap-3">
-      <span className="endfield-invert-plate">
-        {kicker ? `${code} · ${kicker}` : code}
+    <div className="flex items-center gap-2.5 flex-wrap">
+      <span className="endfield-invert-plate whitespace-nowrap">
+        {code}
       </span>
+      {kicker && (
+        <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--endfield-accent)]">
+          {kicker}
+        </span>
+      )}
       <span
         aria-hidden="true"
-        className="h-[1px] w-20 sm:w-32"
+        className="h-[1px] w-16 sm:w-28"
         style={{
           background: 'linear-gradient(90deg, var(--endfield-signal) 0%, var(--endfield-accent) 55%, transparent 100%)',
         }}
