@@ -416,10 +416,15 @@ export const HudCommandDock: React.FC<{
             layoutId={`hud-dock-active-slab-${layoutGroup}`}
             transition={reducedMotion ? { duration: 0 } : MECHA_SPRING_SNAPPY}
             aria-hidden="true"
-            className="pointer-events-none absolute inset-[2px] -z-0 bg-[var(--endfield-accent)]/16 border-t border-[var(--endfield-accent)]/70 shadow-[inset_0_-2px_0_var(--endfield-signal)]"
+            className="pointer-events-none absolute inset-[1px] z-0 bg-[var(--vossan-l3-focal)] shadow-[inset_0_1px_0_rgba(255,255,255,0.45),inset_0_-2.5px_0_var(--endfield-signal)]"
           />
         )}
-        <Icon aria-hidden="true" className="relative z-10 h-[14px] w-[14px] shrink-0" />
+        <Icon
+          aria-hidden="true"
+          className={`relative z-10 h-[14px] w-[14px] shrink-0 transition-colors ${
+            isActive ? 'text-[var(--vossan-l3-focal-ink)]' : ''
+          }`}
+        />
         <span className="sr-only">{item.label}</span>
         <AnimatePresence>
           {showTooltip && (
@@ -526,7 +531,7 @@ export const HudCommandDock: React.FC<{
                     aria-pressed={pinned}
                     aria-label={`${pinned ? 'Unpin' : 'Pin'} ${item.label} ${pinned ? 'from' : 'to'} desktop dock`}
                     className={`inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center border-l border-[var(--border-subtle)] cursor-pointer transition-colors ${
-                      pinned ? 'text-[var(--accent-primary)]' : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
+                      pinned ? 'text-[var(--endfield-accent)]' : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
                     }`}
                   >
                     {pinned ? <PinOff className="h-4 w-4" /> : <Pin className="h-4 w-4" />}
@@ -576,7 +581,7 @@ export const HudCommandDock: React.FC<{
       {routePulse > 1 && !reducedMotion && (
         <span key={`dock-scan-${routePulse}`} aria-hidden="true" className="hud-transition-scan pointer-events-none absolute top-0 inset-x-0 h-[1.5px]" />
       )}
-      <span key={infoSwapKey} className={`flex max-w-full min-w-0 items-center gap-1.5 font-display text-[13px] font-bold leading-tight uppercase text-[var(--ink-primary)] ${reducedMotion ? '' : 'hud-info-text-swap'}`}>
+      <span key={infoSwapKey} className={`flex max-w-full min-w-0 items-center gap-1.5 font-hud text-[12px] font-black tracking-[0.08em] leading-tight uppercase text-[var(--ink-primary)] ${reducedMotion ? '' : 'hud-info-text-swap'}`}>
         <span
           aria-hidden="true"
           className="h-[5px] w-[5px] rounded-full shrink-0"
@@ -585,7 +590,7 @@ export const HudCommandDock: React.FC<{
             boxShadow: isPreviewMode ? '0 0 6px var(--accent-primary)' : '0 0 6px var(--signal-emerald)',
           }}
         />
-        {DisplayIcon && <DisplayIcon aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" />}
+        {DisplayIcon && <DisplayIcon aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[var(--endfield-accent)]" />}
         <span className="truncate">{displayState.label}</span>
       </span>
       {displayState.description && <span className="max-w-full truncate text-[11px] leading-tight text-[var(--ink-secondary)]">{displayState.description}</span>}
@@ -617,7 +622,7 @@ export const HudCommandDock: React.FC<{
           aria-hidden="true"
           className="pointer-events-none absolute top-[1px] left-5 right-5 z-[2] h-[1px]"
           style={{
-            background: 'linear-gradient(90deg, transparent 0%, rgba(186, 222, 255, 0.35) 24%, rgba(44, 246, 255, 0.62) 50%, rgba(186, 222, 255, 0.35) 76%, transparent 100%)',
+            background: 'linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--endfield-signal) 45%, transparent) 22%, var(--endfield-accent) 50%, color-mix(in srgb, var(--endfield-accent) 45%, transparent) 78%, transparent 100%)',
           }}
         />
 
@@ -685,10 +690,10 @@ export const HudCommandDock: React.FC<{
           </div>
         ) : (
           <div className="grid gap-2 sm:grid-cols-2">
-            <NavLink to="/planner" onClick={() => setQuickAddOpen(false)} className="flex min-h-[48px] items-center gap-2 border border-[var(--border-subtle)] bg-[var(--surface-scrim)] px-3 text-sm text-[var(--ink-primary)]"><Plus className="h-4 w-4 text-[var(--accent-primary)]" />New Task</NavLink>
-            <button type="button" onClick={() => setHabitPickerOpen(true)} className="flex min-h-[48px] items-center gap-2 border border-[var(--border-subtle)] bg-[var(--surface-scrim)] px-3 text-left text-sm text-[var(--ink-primary)]"><Repeat className="h-4 w-4 text-[var(--accent-primary)]" />Log Habit</button>
-            <NavLink to="/focus" onClick={() => setQuickAddOpen(false)} className="flex min-h-[48px] items-center gap-2 border border-[var(--border-subtle)] bg-[var(--surface-scrim)] px-3 text-sm text-[var(--ink-primary)]"><Timer className="h-4 w-4 text-[var(--accent-primary)]" />Start Focus</NavLink>
-            <NavLink to="/coach" onClick={() => setQuickAddOpen(false)} className="flex min-h-[48px] items-center gap-2 border border-[var(--border-subtle)] bg-[var(--surface-scrim)] px-3 text-sm text-[var(--ink-primary)]"><MessageSquare className="h-4 w-4 text-[var(--accent-primary)]" />Ask Coach</NavLink>
+            <NavLink to="/planner" onClick={() => setQuickAddOpen(false)} className="flex min-h-[48px] items-center gap-2 border border-[var(--border-subtle)] bg-[var(--surface-scrim)] px-3 text-sm text-[var(--ink-primary)]"><Plus className="h-4 w-4 text-[var(--endfield-accent)]" />New Task</NavLink>
+            <button type="button" onClick={() => setHabitPickerOpen(true)} className="flex min-h-[48px] items-center gap-2 border border-[var(--border-subtle)] bg-[var(--surface-scrim)] px-3 text-left text-sm text-[var(--ink-primary)]"><Repeat className="h-4 w-4 text-[var(--endfield-accent)]" />Log Habit</button>
+            <NavLink to="/focus" onClick={() => setQuickAddOpen(false)} className="flex min-h-[48px] items-center gap-2 border border-[var(--border-subtle)] bg-[var(--surface-scrim)] px-3 text-sm text-[var(--ink-primary)]"><Timer className="h-4 w-4 text-[var(--endfield-accent)]" />Start Focus</NavLink>
+            <NavLink to="/coach" onClick={() => setQuickAddOpen(false)} className="flex min-h-[48px] items-center gap-2 border border-[var(--border-subtle)] bg-[var(--surface-scrim)] px-3 text-sm text-[var(--ink-primary)]"><MessageSquare className="h-4 w-4 text-[var(--endfield-accent)]" />Ask Coach</NavLink>
           </div>
         )}
       </Sheet>

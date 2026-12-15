@@ -45,7 +45,7 @@ export const SciFiSideEnvironments: React.FC<SciFiSideEnvironmentsProps> = ({
             stroke="var(--border-subtle)"
             strokeWidth="1"
           />
-          <line x1="28" y1="480" x2="212" y2="480" stroke={env.harmonicAccent} strokeOpacity="0.22" strokeWidth="1" />
+          <line x1="28" y1="480" x2="212" y2="480" stroke="var(--endfield-accent)" strokeOpacity="0.22" strokeWidth="1" />
         </svg>
 
         <div
@@ -56,15 +56,15 @@ export const SciFiSideEnvironments: React.FC<SciFiSideEnvironmentsProps> = ({
         >
           <span
             className="absolute right-0 top-0 bottom-0 w-[2px]"
-            style={{ backgroundColor: env.harmonicAccent, opacity: 0.65 }}
+            style={{ backgroundColor: 'var(--endfield-accent)', opacity: 0.65 }}
           />
           <span
             className="absolute right-0 top-0 h-[1px] w-[8px]"
-            style={{ backgroundColor: env.harmonicAccent, opacity: 0.5 }}
+            style={{ backgroundColor: 'var(--endfield-accent)', opacity: 0.5 }}
           />
           <span
             className="absolute right-0 bottom-0 h-[1px] w-[8px]"
-            style={{ backgroundColor: env.harmonicAccent, opacity: 0.5 }}
+            style={{ backgroundColor: 'var(--endfield-accent)', opacity: 0.5 }}
           />
         </div>
       </div>
@@ -87,7 +87,7 @@ export const SciFiSideEnvironments: React.FC<SciFiSideEnvironmentsProps> = ({
             stroke="var(--border-subtle)"
             strokeWidth="1"
           />
-          <line x1="8" y1="480" x2="192" y2="480" stroke={env.harmonicAccent} strokeOpacity="0.22" strokeWidth="1" />
+          <line x1="8" y1="480" x2="192" y2="480" stroke="var(--endfield-accent)" strokeOpacity="0.22" strokeWidth="1" />
         </svg>
 
         <div
@@ -98,15 +98,15 @@ export const SciFiSideEnvironments: React.FC<SciFiSideEnvironmentsProps> = ({
         >
           <span
             className="absolute left-0 top-0 bottom-0 w-[2px]"
-            style={{ backgroundColor: env.harmonicAccent, opacity: 0.65 }}
+            style={{ backgroundColor: 'var(--endfield-accent)', opacity: 0.65 }}
           />
           <span
             className="absolute left-0 top-0 h-[1px] w-[8px]"
-            style={{ backgroundColor: env.harmonicAccent, opacity: 0.5 }}
+            style={{ backgroundColor: 'var(--endfield-accent)', opacity: 0.5 }}
           />
           <span
             className="absolute left-0 bottom-0 h-[1px] w-[8px]"
-            style={{ backgroundColor: env.harmonicAccent, opacity: 0.5 }}
+            style={{ backgroundColor: 'var(--endfield-accent)', opacity: 0.5 }}
           />
         </div>
       </div>
