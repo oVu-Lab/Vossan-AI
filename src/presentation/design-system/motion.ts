@@ -47,9 +47,20 @@ export const STAGGER_CONTAINER_VARIANTS = {
 };
 
 export const DIALOG_VARIANTS = {
-  hidden: { opacity: 0, scale: 0.97, y: 8 },
-  visible: { opacity: 1, scale: 1, y: 0, transition: MOTION_TRANSITIONS.panel },
-  exit: { opacity: 0, scale: 0.98, y: 4, transition: MOTION_TRANSITIONS.fast },
+  hidden: { opacity: 0, y: 6, clipPath: 'inset(0% 0% 100% 0%)' },
+  visible: {
+    opacity: 1,
+    y: 0,
+    clipPath: 'inset(0% 0% 0% 0%)',
+    transition: { duration: 0.18, ease: [0.16, 1, 0.3, 1] as const },
+    transitionEnd: { clipPath: 'none' },
+  },
+  exit: {
+    opacity: 0,
+    y: 4,
+    clipPath: 'inset(0% 0% 100% 0%)',
+    transition: MOTION_TRANSITIONS.fast,
+  },
 };
 
 export const TOAST_VARIANTS = {

@@ -3,8 +3,7 @@ import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { AnimatePresence, motion, useDragControls, type PanInfo } from 'motion/react';
 import { useModalFocus } from './modalFocus';
-import { MOTION_TRANSITIONS, useReducedMotionSafe } from './motion';
-import { MECHA_SPRING_DRAWER } from './interactionCraft';
+import { INSTRUMENT_EASE, MOTION_TRANSITIONS, useReducedMotionSafe } from './motion';
 
 export interface SheetProps {
   open: boolean;
@@ -32,7 +31,10 @@ export const Sheet: React.FC<SheetProps> = ({ open, onClose, title, side = 'righ
     }
   };
 
-  const offscreen = side === 'right' ? { x: '100%' } : { y: '100%' };
+  const offscreen =
+    side === 'right'
+      ? { x: 20, opacity: 0.4, clipPath: 'inset(0% 0% 0% 100%)' }
+      : { y: 20, opacity: 0.4, clipPath: 'inset(100% 0% 0% 0%)' };
   const dragEnabled = !reducedMotion && !fullScreen;
   const overlay = (
     <AnimatePresence>
@@ -55,9 +57,13 @@ export const Sheet: React.FC<SheetProps> = ({ open, onClose, title, side = 'righ
             aria-labelledby={titleId}
             tabIndex={-1}
             initial={reducedMotion ? { opacity: 0 } : offscreen}
-            animate={reducedMotion ? { opacity: 1 } : { x: 0, y: 0 }}
+            animate={
+              reducedMotion
+                ? { opacity: 1 }
+                : { x: 0, y: 0, opacity: 1, clipPath: 'inset(0% 0% 0% 0%)', transitionEnd: { clipPath: 'none' } }
+            }
             exit={reducedMotion ? { opacity: 0 } : offscreen}
-            transition={reducedMotion ? { duration: 0.12 } : MECHA_SPRING_DRAWER}
+            transition={reducedMotion ? { duration: 0.12 } : { duration: 0.18, ease: INSTRUMENT_EASE }}
             drag={dragEnabled ? (side === 'bottom' ? 'y' : 'x') : false}
             dragControls={dragControls}
             dragListener={false}
@@ -76,8 +82,8 @@ export const Sheet: React.FC<SheetProps> = ({ open, onClose, title, side = 'righ
           >
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute top-0 left-0 right-0 h-[2px]"
-              style={{ background: 'linear-gradient(90deg, var(--accent-primary) 0%, transparent 78%)' }}
+              className="mecha-dialog-blade pointer-events-none absolute top-0 left-0 right-0 h-[2px]"
+              style={{ background: 'linear-gradient(90deg, var(--endfield-accent, var(--accent-primary)) 0%, transparent 78%)' }}
             />
             <div
               onPointerDown={(e) => {

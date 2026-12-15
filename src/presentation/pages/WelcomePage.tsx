@@ -219,7 +219,7 @@ export const WelcomePage: React.FC = () => {
       {/* Sticky bottom CTA (mobile only, after the hero) */}
       <div
         inert={!showStickyCta}
-        className={`sm:hidden fixed inset-x-0 bottom-0 z-30 px-4 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] bg-[#F5F8FC] dark:bg-[#05080F] border-t border-[var(--border-strong)]/60 transition-transform duration-200 ${
+        className={`sm:hidden fixed inset-x-0 bottom-0 z-30 px-4 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] bg-[var(--surface-canvas)] border-t border-[var(--border-strong)]/60 transition-transform duration-200 ${
           showStickyCta ? 'translate-y-0' : 'translate-y-full'
         }`}
         data-testid="welcome-sticky-cta"
