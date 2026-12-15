@@ -719,8 +719,7 @@ export const AppShell: React.FC = () => {
             data-vfx-xp-target="true"
             data-testid={isCompact ? undefined : 'sidebar-xp-card'}
             aria-label={`Operator rank clearance: ${levelInfo.title}, level ${levelInfo.level}, ${xpSummary.displayedXp} XP`}
-            className="group inline-flex h-[24px] items-center gap-2 border border-[var(--endfield-hairline)] bg-[var(--vossan-l2-chassis)] px-2.5 transition-colors hover:border-[var(--endfield-accent)]"
-            style={{ clipPath: 'polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 0 100%)' }}
+            className="mecha-xp-pill group inline-flex h-[24px] items-center gap-2 px-2.5"
           >
             <span className="font-mono text-[9.5px] font-bold uppercase tracking-[0.14em] text-[var(--endfield-accent)] tabular-nums">
               LV {String(levelInfo.level).padStart(2, '0')}
