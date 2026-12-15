@@ -831,10 +831,10 @@ export const DailyPlannerPage: React.FC = () => {
     cat: string;
     pri: PriorityLevel;
   }> = [
-    { title: 'Deep Focus Block', mins: 45, block: 'morning', timeCoord: '06:00 AM', cat: 'Focus', pri: 'high' },
-    { title: 'Inbox & Triage', mins: 20, block: 'morning', timeCoord: '09:00 AM', cat: 'Admin', pri: 'medium' },
-    { title: 'Movement & Walk', mins: 25, block: 'afternoon', timeCoord: '12:00 PM', cat: 'Health', pri: 'medium' },
-    { title: 'Evening Shutdown', mins: 15, block: 'evening', timeCoord: '18:00 EV', cat: 'Planning', pri: 'low' },
+    { title: 'Deep Focus Block', mins: 45, block: 'morning', timeCoord: '06:00', cat: 'Focus', pri: 'high' },
+    { title: 'Inbox & Triage', mins: 20, block: 'morning', timeCoord: '09:00', cat: 'Admin', pri: 'medium' },
+    { title: 'Movement & Walk', mins: 25, block: 'afternoon', timeCoord: '12:00', cat: 'Health', pri: 'medium' },
+    { title: 'Evening Shutdown', mins: 15, block: 'evening', timeCoord: '18:00', cat: 'Planning', pri: 'low' },
   ];
 
   const renderTaskRow = (task: Task, blockId: DayBlock, visibleIndex: number, totalVisible: number) => {
@@ -1047,10 +1047,10 @@ export const DailyPlannerPage: React.FC = () => {
               aria-expanded={debriefOpen}
               aria-controls="planner-debrief-console"
               data-testid="planner-debrief-toggle"
-              className="inline-flex items-center gap-1.5 min-h-[28px] px-2 sm:px-2.5 font-mono text-[10.5px] uppercase tracking-[0.08em] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)] transition-colors cursor-pointer"
+              className="hidden sm:inline-flex items-center gap-1.5 min-h-[28px] px-2.5 font-mono text-[10.5px] uppercase tracking-[0.08em] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)] transition-colors cursor-pointer"
             >
               <FileText className="w-3 h-3 text-[var(--endfield-accent)]" aria-hidden="true" />
-              <span className="hidden sm:inline">Debrief</span>
+              <span>Debrief</span>
               {overdueTasks.length > 0 && (
                 <span className="font-semibold text-[var(--highlight-primary)] vossan-tabular">
                   {overdueTasks.length}
@@ -1060,7 +1060,7 @@ export const DailyPlannerPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setAiModalOpen(true)}
-              className="inline-flex items-center gap-1.5 min-h-[28px] px-2.5 font-mono text-[10.5px] uppercase tracking-[0.08em] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)] transition-colors cursor-pointer"
+              className="hidden sm:inline-flex items-center gap-1.5 min-h-[28px] px-2.5 font-mono text-[10.5px] uppercase tracking-[0.08em] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)] transition-colors cursor-pointer"
             >
               <Sparkles className="w-3 h-3 text-[var(--endfield-accent)]" aria-hidden="true" />
               <span>AI Plan</span>
@@ -1082,7 +1082,7 @@ export const DailyPlannerPage: React.FC = () => {
       <nav
         aria-label="Day time blocks"
         data-testid="planner-chrono-horizon"
-        className="shrink-0 vossan-chrono-ruler flex items-stretch h-[60px] sm:h-[64px] overflow-hidden"
+        className="shrink-0 vossan-chrono-ruler flex items-stretch h-[46px] sm:h-[58px] overflow-hidden"
       >
         {/* Left Anchor: ALL DAY Switch */}
         <button
@@ -1235,19 +1235,19 @@ export const DailyPlannerPage: React.FC = () => {
             );
           })}
 
-          {/* Live Real-Time NOW Cursor Needle */}
+          {/* Live Real-Time NOW Cursor Needle (anchored to bottom rail, zero label collision) */}
           {selectedDate === todayKey && (
             <div
               data-testid="planner-now-badge"
               aria-label={`Current time ${flightClock.hhmm}`}
-              style={{ left: `clamp(3px, ${flightClock.pct}%, calc(100% - 3px))` }}
-              className="pointer-events-none absolute inset-y-0 z-20"
+              style={{ left: `clamp(4px, ${flightClock.pct}%, calc(100% - 4px))` }}
+              className="pointer-events-none absolute bottom-0 h-[18px] z-20"
             >
               <span className="block w-[5px] h-[5px] bg-[var(--signal-emerald)] -translate-x-1/2" />
-              <span className="block w-px h-full bg-[var(--signal-emerald)]/90 -translate-x-1/2" />
+              <span className="block w-[1.5px] h-[13px] bg-[var(--signal-emerald)] -translate-x-1/2" />
               <span
-                className={`absolute bottom-[11px] font-mono text-[9px] font-semibold leading-none tracking-[0.04em] vossan-tabular text-[var(--signal-emerald)] bg-[var(--surface-canvas)]/95 border border-[var(--signal-emerald)]/35 px-1 py-[2px] whitespace-nowrap ${
-                  flightClock.pct > 82 ? 'right-1.5' : 'left-1.5'
+                className={`hidden sm:inline-block absolute bottom-[4px] font-mono text-[8.5px] font-bold leading-none tracking-[0.04em] vossan-tabular text-[var(--signal-emerald)] bg-[var(--vossan-l1-well)]/95 px-1 py-[1px] whitespace-nowrap ${
+                  flightClock.pct > 80 ? 'right-1.5' : 'left-1.5'
                 }`}
               >
                 {flightClock.hhmm}
@@ -1275,7 +1275,7 @@ export const DailyPlannerPage: React.FC = () => {
               type="text"
               value={quickDeployTitle}
               onChange={(e) => setQuickDeployTitle(e.target.value)}
-              placeholder="Add a task and press Enter…"
+              placeholder="Add a task…"
               aria-label="Quick add task"
               className="flex-1 min-w-0 bg-transparent text-[13px] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none"
             />
@@ -1284,26 +1284,26 @@ export const DailyPlannerPage: React.FC = () => {
               data-testid="planner-quick-block-cycle"
               onClick={cycleQuickBlock}
               title="Click to cycle time block"
-              aria-label={`Target block: ${activeQuickBlockLabel}. Click to cycle`}
+              aria-label={`Target block: $<span className="sm:hidden">{activeQuickBlock === "morning" ? "AM" : activeQuickBlock === "afternoon" ? "PM" : "EV"}</span><span className="hidden sm:inline">{activeQuickBlockLabel}</span>. Click to cycle`}
               className="shrink-0 h-7 px-2 sm:px-2.5 font-mono text-[9.5px] sm:text-[10px] uppercase tracking-[0.06em] sm:tracking-[0.08em] border border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:border-[var(--endfield-accent)] hover:text-[var(--ink-primary)] transition-colors cursor-pointer"
             >
               {activeQuickBlockLabel}
             </button>
             <button
+              type="button"
+              onClick={() => openNewTask(activeQuickBlock, quickDeployTitle.trim())}
+              className="hidden sm:inline-flex shrink-0 font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)] hover:text-[var(--endfield-accent)] transition-colors cursor-pointer px-1.5"
+            >
+              Details
+            </button>
+            <button
               type="submit"
               disabled={!quickDeployTitle.trim()}
               data-testid="planner-quick-add-submit"
-              className="vossan-arm-latch h-7 px-2.5 sm:px-3 text-[10.5px] sm:text-[11px] shrink-0 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              className="vossan-arm-latch h-7 px-2.5 sm:px-3 text-[10.5px] sm:text-[11px] shrink-0 cursor-pointer disabled:opacity-75 disabled:cursor-not-allowed"
             >
               <Plus className="w-3 h-3" />
               <span>Add</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => openNewTask(activeQuickBlock, quickDeployTitle.trim())}
-              className="hidden sm:inline-flex shrink-0 font-mono text-[10.5px] uppercase tracking-[0.08em] text-[var(--ink-muted)] hover:text-[var(--endfield-accent)] transition-colors cursor-pointer pl-1"
-            >
-              Details…
             </button>
           </form>
 
@@ -1404,10 +1404,10 @@ export const DailyPlannerPage: React.FC = () => {
                     />
                     <div className="min-w-0">
                       <h2 className="font-hud text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--ink-primary)]">
-                        Flight Plan Standby
+                        Today's Runway
                       </h2>
                       <p className="text-xs text-[var(--ink-muted)] mt-0.5">
-                        Type above or slot a starter block along today&apos;s chrono-spine.
+                        Add a block above or quick-start below.
                       </p>
                     </div>
                     <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-muted)] vossan-tabular shrink-0">
@@ -1415,7 +1415,7 @@ export const DailyPlannerPage: React.FC = () => {
                     </span>
                   </div>
 
-                  <div className="space-y-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {starterPresets.map((preset) => {
                       const targetBlock = plannerView === 'all' ? preset.block : plannerView;
                       const targetMeta = BLOCKS.find((b) => b.id === targetBlock) ?? BLOCKS[0];
@@ -1423,7 +1423,7 @@ export const DailyPlannerPage: React.FC = () => {
                         <div
                           key={preset.title}
                           style={{ '--habit-accent': targetMeta.accent } as React.CSSProperties}
-                          className="relative vossan-habit-bay px-3.5 py-2.5 flex items-center justify-between gap-3"
+                          className="relative vossan-habit-bay px-3 py-2 flex items-center justify-between gap-2.5"
                         >
                           <span
                             aria-hidden="true"
@@ -1434,19 +1434,16 @@ export const DailyPlannerPage: React.FC = () => {
                             className="pointer-events-none absolute -left-[12px] top-1/2 -translate-y-1/2 w-[12px] h-px bg-[var(--border-subtle)]"
                           />
                           <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-2 min-w-0">
-                              <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--endfield-accent)] vossan-tabular shrink-0">
-                                {preset.timeCoord}
-                              </span>
-                              <p className="text-[13.5px] font-medium text-[var(--ink-primary)] truncate">
-                                {preset.title}
-                              </p>
-                            </div>
-                            <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--ink-muted)] mt-0.5">
-                              {preset.cat}
+                            <p className="text-[13.5px] font-semibold text-[var(--ink-primary)] truncate">
+                              {preset.title}
+                            </p>
+                            <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--ink-muted)] mt-0.5 flex items-center gap-2">
+                              <span className="text-[var(--endfield-accent)] vossan-tabular">{preset.timeCoord}</span>
+                              <span>·</span>
+                              <span>{preset.cat}</span>
                             </p>
                           </div>
-                          <div className="flex items-center gap-3 shrink-0">
+                          <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
                             <span className="font-hud text-sm font-bold tabular-nums text-[var(--ink-secondary)]">
                               {preset.mins}m
                             </span>
@@ -1640,40 +1637,58 @@ export const DailyPlannerPage: React.FC = () => {
         <aside
           aria-label="Flight clock and active execution bay"
           data-testid="planner-telemetry-rail"
-          className="lg:col-span-4 flex flex-col justify-between gap-4 min-w-0 lg:border-l lg:border-[var(--border-subtle)]/75 lg:pl-5 pt-3 lg:pt-0 border-t lg:border-t-0 border-[var(--border-subtle)]/75"
+          className="lg:col-span-4 flex flex-col gap-4 min-w-0 lg:border-l lg:border-[var(--border-subtle)]/75 lg:pl-5 pt-3 lg:pt-0 border-t lg:border-t-0 border-[var(--border-subtle)]/75"
         >
           <div className="space-y-4">
-            {/* 1. Chamfered Flight Clock Plate (PL-02) */}
-            <div className="vossan-chrono-clock-plate p-3.5 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className="endfield-invert-plate">PL-02</span>
-                  <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-secondary)]">
-                    FLIGHT CLOCK
-                  </span>
-                </div>
-                <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--signal-emerald)] shrink-0">
-                  <span className="h-[5px] w-[5px] bg-[var(--signal-emerald)]" aria-hidden="true" />
-                  <span>{(activeWindow ?? flightClock.block).toUpperCase()}</span>
+            {/* 1. Compact Today's Progress Summary (Zero Clock Duplication) */}
+            <div className="vossan-chrono-clock-plate px-3.5 py-3 flex items-center justify-between gap-3">
+              <div className="space-y-0.5">
+                <span className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-muted)]">
+                  TODAY&apos;S PROGRESS
                 </span>
-              </div>
-
-              <div className="flex items-end justify-between gap-3">
-                <span
-                  data-testid="planner-flight-clock"
-                  className="font-hud text-[42px] font-bold leading-none tracking-tight tabular-nums text-[var(--ink-primary)]"
-                >
-                  {flightClock.hhmm}
-                </span>
-                <div className="text-right shrink-0">
-                  <p className="font-hud text-xl font-bold leading-none tabular-nums text-[var(--ink-primary)]">
-                    {completedCount}
-                    <span className="text-[var(--ink-muted)] font-medium">/{dayTasks.length}</span>
-                  </p>
-                  <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)] vossan-tabular">
+                <p className="font-display text-2xl font-bold leading-none tabular-nums text-[var(--ink-primary)]">
+                  {completedCount}
+                  <span className="text-[var(--ink-muted)] font-medium">/{dayTasks.length}</span>
+                  <span className="ml-2 font-mono text-[10.5px] font-normal uppercase tracking-[0.08em] text-[var(--ink-muted)]">
                     {formatPlannedMinutes(totalMinutes)} planned
-                  </p>
-                </div>
+                  </span>
+                </p>
+              </div>
+              <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--signal-emerald)] shrink-0">
+                <span className="h-[5px] w-[5px] bg-[var(--signal-emerald)]" aria-hidden="true" />
+                <span>{(activeWindow ?? flightClock.block).toUpperCase()}</span>
+              </span>
+            </div>
+
+            {/* 1b. Compact Flight-Window Capacity Breakdown (Recessed L1 Well) */}
+            <div className="vossan-well px-3.5 py-2.5 space-y-2">
+              <div className="flex items-center justify-between font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-muted)]">
+                <span>SECTOR LOAD</span>
+                <span className="vossan-tabular">{dayTasks.length > 0 ? `${Math.round((completedCount / Math.max(1, dayTasks.length)) * 100)}% CLEARED` : 'READY FOR DEPLOY'}</span>
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                {BLOCKS.map((blk) => {
+                  const blkTasks = dayTasks.filter((t) => t.block === blk.id);
+                  const blkMins = blkTasks.reduce((sum, t) => sum + (t.estimatedMinutes || 0), 0);
+                  const blkDone = blkTasks.filter((t) => t.completed).length;
+                  const isCurrent = (activeWindow ?? flightClock.block) === blk.id;
+                  return (
+                    <div
+                      key={blk.id}
+                      className={`px-2 py-1.5 border ${isCurrent ? 'border-[var(--endfield-accent)]/60 bg-[var(--surface-panel)]' : 'border-[var(--border-subtle)]/70 bg-[var(--surface-panel)]/55'}`}
+                    >
+                      <span className="block font-mono text-[8.5px] font-bold uppercase tracking-[0.12em] text-[var(--ink-muted)]">
+                        {blk.label}
+                      </span>
+                      <span className="block font-display text-xs font-bold tabular-nums text-[var(--ink-primary)] mt-0.5">
+                        {blkTasks.length > 0 ? `${blkDone}/${blkTasks.length}` : '0'}
+                        <span className="ml-1 font-mono text-[9px] font-normal text-[var(--ink-muted)]">
+                          {blkMins > 0 ? `${blkMins}m` : 'open'}
+                        </span>
+                      </span>
+                    </div>
+                  );
+                })}
               </div>
             </div>
 
