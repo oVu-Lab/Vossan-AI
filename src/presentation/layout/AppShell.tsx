@@ -55,6 +55,7 @@ import {
   scheduleIdleWorkspacePreload,
 } from '../routing/workspacePreload';
 import { MechaVfxLayer } from '../design-system/MechaVfxLayer';
+import { KineticNumber, RpgTrailingXpBar } from '../design-system/KineticNumber';
 import { Sheet } from '../design-system/Sheet';
 import {
   HudCommandDock,
@@ -718,14 +719,25 @@ export const AppShell: React.FC = () => {
         </div>
 
         <div className="hidden min-w-0 flex-1 items-center justify-center gap-1.5 overflow-hidden px-1 sm:flex">
-          <span data-vfx-xp-target="true" className="inline-flex">
+          <span data-vfx-xp-target="true" className="inline-flex items-center gap-1.5">
             <TelemetryChip
               to="/achievements"
               testId={isCompact ? undefined : 'sidebar-xp-card'}
               compact
               label="RANK"
               tone="accent"
-              value={`LV ${String(levelInfo.level).padStart(2, '0')} · ${xpSummary.displayedXp} XP`}
+              value={
+                <span className="inline-flex items-center gap-1.5">
+                  <span>LV {String(levelInfo.level).padStart(2, '0')} ·</span>
+                  <KineticNumber value={xpSummary.displayedXp} className="vossan-tabular" />
+                  <span>XP</span>
+                  <RpgTrailingXpBar
+                    percent={levelInfo.progressPercent}
+                    label={`Level ${levelInfo.level} XP progress`}
+                    className="hidden lg:block !h-[5px] !w-12"
+                  />
+                </span>
+              }
               ariaLabel={`Operator rank clearance: ${levelInfo.title}, level ${levelInfo.level}, ${xpSummary.displayedXp} XP`}
               animateChange={hudIntensity.level !== 'minimal'}
             />
