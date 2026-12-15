@@ -40,7 +40,7 @@ export const TelemetryChip: React.FC<TelemetryChipProps> = ({
   const [highlighted, setHighlighted] = useState(false);
   const previousValue = useRef(value);
   const tones = {
-    accent: 'var(--accent-primary)',
+    accent: 'var(--endfield-accent)',
     amber: 'var(--state-warning)',
     emerald: 'var(--signal-emerald)',
     magenta: 'var(--signal-magenta)',
@@ -709,15 +709,15 @@ export const CommandHeader: React.FC<CommandHeaderProps> = ({
   <header className={`endfield-command-header shrink-0 ${className}`}>
     <span
       aria-hidden="true"
-      className="pointer-events-none absolute left-0 -bottom-px flex items-center gap-[2px] h-[2px] w-14"
+      className="pointer-events-none absolute left-0 -bottom-px flex items-center gap-[2px] h-[2.5px] w-20"
     >
-      <span className="h-full w-4 bg-[var(--endfield-signal)]" />
+      <span className="h-full w-5 bg-[var(--endfield-signal)]" />
       <span className="h-full flex-1 bg-[var(--endfield-accent)]" />
     </span>
     <div className="flex items-center gap-2.5 min-w-0">
       <span className="endfield-invert-plate shrink-0">{code}</span>
       <div className="min-w-0">
-        <h1 className="font-display text-base sm:text-[18px] font-bold tracking-tight text-[var(--ink-primary)] leading-tight truncate">
+        <h1 className="font-display text-base sm:text-[19px] font-extrabold tracking-tight text-[var(--ink-primary)] leading-tight truncate">
           {title}
         </h1>
         {subtitle && (
@@ -888,9 +888,9 @@ export const HexReactorDial: React.FC<{
           ? 'h-[236px] w-[236px] sm:h-[268px] sm:w-[268px]'
           : 'h-[162px] w-[162px]';
   const tracks: Array<{ id: 'habits' | 'tasks' | 'focus'; radius: number; value: number; color: string; width: number }> = [
-    { id: 'habits', radius: 94, value: habitPct, color: '#2CF6FF', width: 5.5 },
-    { id: 'tasks', radius: 82, value: taskPct, color: '#00D4FF', width: 4.5 },
-    { id: 'focus', radius: 71, value: focusPct, color: '#22FF9B', width: 4 },
+    { id: 'habits', radius: 94, value: habitPct, color: 'var(--endfield-accent)', width: 5.5 },
+    { id: 'tasks', radius: 82, value: taskPct, color: 'var(--signal-teal)', width: 4.5 },
+    { id: 'focus', radius: 71, value: focusPct, color: 'var(--signal-emerald)', width: 4 },
   ];
 
   useEffect(() => {
@@ -980,14 +980,14 @@ export const HexReactorDial: React.FC<{
     chargeTier === 'overdrive'
       ? '#FFB020'
       : chargeTier === 'high'
-        ? '#FF6B1A'
-        : '#2CF6FF';
+        ? 'var(--endfield-signal)'
+        : 'var(--endfield-accent)';
   const coreRimColor =
     chargeTier === 'overdrive'
       ? '#FFB020'
       : chargeTier === 'high'
-        ? '#00D4FF'
-        : '#2CF6FF';
+        ? 'var(--endfield-signal)'
+        : 'var(--endfield-accent)';
 
   return (
     <div
@@ -1001,7 +1001,7 @@ export const HexReactorDial: React.FC<{
           <defs>
             <linearGradient id="vossan-radar-sweep" x1="120" y1="120" x2="196" y2="52" gradientUnits="userSpaceOnUse">
               <stop offset="0%" stopColor={coreRimColor} stopOpacity="0.62" />
-              <stop offset="48%" stopColor="#00D4FF" stopOpacity="0.28" />
+              <stop offset="48%" stopColor="var(--endfield-accent)" stopOpacity="0.24" />
               <stop offset="100%" stopColor="#08163A" stopOpacity="0" />
             </linearGradient>
             <radialGradient id="vossan-hex-core" cx="50%" cy="38%" r="68%">
@@ -1011,8 +1011,8 @@ export const HexReactorDial: React.FC<{
             </radialGradient>
             <radialGradient id="vossan-core-glow" cx="50%" cy="50%" r="50%">
               <stop offset="0%" stopColor={primaryGlow} stopOpacity={chargeTier === 'overdrive' ? '0.46' : '0.36'} />
-              <stop offset="46%" stopColor="#00D4FF" stopOpacity="0.18" />
-              <stop offset="78%" stopColor={chargeTier === 'high' || chargeTier === 'overdrive' ? '#FF6B1A' : '#1858E8'} stopOpacity="0.08" />
+              <stop offset="46%" stopColor="var(--endfield-accent)" stopOpacity="0.16" />
+              <stop offset="78%" stopColor={chargeTier === 'high' || chargeTier === 'overdrive' ? 'var(--endfield-signal)' : 'var(--endfield-accent)'} stopOpacity="0.08" />
               <stop offset="100%" stopColor="#04070E" stopOpacity="0" />
             </radialGradient>
           </defs>
@@ -1071,7 +1071,7 @@ export const HexReactorDial: React.FC<{
                       : highlightedChannel === 'goals' && isMajor
                         ? '#FFB020'
                         : isCardinal
-                          ? '#2CF6FF'
+                          ? 'var(--endfield-accent)'
                           : isMajor
                             ? 'var(--mecha-tick-major)'
                             : 'var(--mecha-tick-minor)'
@@ -1081,10 +1081,10 @@ export const HexReactorDial: React.FC<{
                 />
               );
             })}
-            <circle cx="120" cy="3" r="2.6" fill="#2CF6FF" />
-            <circle cx="237" cy="120" r="2.6" fill={chargeTier === 'high' || chargeTier === 'overdrive' ? '#FF6B1A' : '#2CF6FF'} />
-            <circle cx="120" cy="237" r="2.6" fill="#2CF6FF" />
-            <circle cx="3" cy="120" r="2.6" fill={chargeTier === 'high' || chargeTier === 'overdrive' ? '#FF6B1A' : '#2CF6FF'} />
+            <circle cx="120" cy="3" r="2.6" fill="var(--endfield-accent)" />
+            <circle cx="237" cy="120" r="2.6" fill={chargeTier === 'high' || chargeTier === 'overdrive' ? 'var(--endfield-signal)' : 'var(--endfield-accent)'} />
+            <circle cx="120" cy="237" r="2.6" fill="var(--endfield-accent)" />
+            <circle cx="3" cy="120" r="2.6" fill={chargeTier === 'high' || chargeTier === 'overdrive' ? 'var(--endfield-signal)' : 'var(--endfield-accent)'} />
           </g>
 
           {/* Static N / E / S / W cardinal markers */}
@@ -1118,15 +1118,15 @@ export const HexReactorDial: React.FC<{
             <polygon
               points="120,21 206,70.5 206,169.5 120,219 34,169.5 34,70.5"
               fill="none"
-              stroke={chargeTier === 'high' || chargeTier === 'overdrive' ? '#FFB020' : '#2CF6FF'}
+              stroke={chargeTier === 'high' || chargeTier === 'overdrive' ? '#FFB020' : 'var(--endfield-accent)'}
               strokeWidth="1.1"
               strokeDasharray="8 16"
               strokeOpacity="0.52"
             />
             {/* Glowing plasma head nodes on middle orbital ring */}
-            <circle cx="120" cy="18.5" r="3.4" fill="#2CF6FF" fillOpacity="0.38" />
+            <circle cx="120" cy="18.5" r="3.4" fill="var(--endfield-accent)" fillOpacity="0.38" />
             <circle cx="120" cy="18.5" r="1.9" fill="#F4FAFF" />
-            <circle cx="120" cy="221.5" r="3.4" fill="#FF6B1A" fillOpacity="0.4" />
+            <circle cx="120" cy="221.5" r="3.4" fill="var(--endfield-signal)" fillOpacity="0.4" />
             <circle cx="120" cy="221.5" r="1.8" fill="#FFB020" />
           </g>
 
@@ -1256,7 +1256,7 @@ export const HexReactorDial: React.FC<{
           <polygon
             points="120,66 167,93 167,147 120,174 73,147 73,93"
             fill="none"
-            stroke={chargeTier === 'high' || chargeTier === 'overdrive' ? '#FFB020' : '#2CF6FF'}
+            stroke={chargeTier === 'high' || chargeTier === 'overdrive' ? '#FFB020' : 'var(--endfield-accent)'}
             strokeWidth="1.35"
             strokeDasharray="6 3"
             strokeOpacity="0.85"

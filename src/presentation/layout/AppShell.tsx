@@ -728,13 +728,13 @@ export const AppShell: React.FC = () => {
               tone="accent"
               value={
                 <span className="inline-flex items-center gap-1.5">
-                  <span>LV {String(levelInfo.level).padStart(2, '0')} ·</span>
+                  <span className="font-hud font-black text-[var(--endfield-accent)]">LV {String(levelInfo.level).padStart(2, '0')}</span><span className="opacity-40">·</span>
                   <KineticNumber value={xpSummary.displayedXp} className="vossan-tabular" />
                   <span>XP</span>
                   <RpgTrailingXpBar
                     percent={levelInfo.progressPercent}
                     label={`Level ${levelInfo.level} XP progress`}
-                    className="hidden lg:block !h-[5px] !w-12"
+                    className="hidden lg:block !h-[6px] !w-16"
                   />
                 </span>
               }
