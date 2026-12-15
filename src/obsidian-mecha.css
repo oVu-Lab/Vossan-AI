@@ -654,12 +654,14 @@
   background: linear-gradient(
     180deg,
     transparent 0%,
-    rgba(44, 246, 255, 0.10) 42%,
-    rgba(44, 246, 255, 0.36) 88%,
-    rgba(244, 250, 255, 0.98) 94%,
-    #2CF6FF 100%
+    color-mix(in srgb, var(--endfield-accent, #00F0FF) 12%, transparent) 42%,
+    color-mix(in srgb, var(--endfield-accent, #00F0FF) 38%, transparent) 88%,
+    rgba(244, 250, 255, 0.96) 94%,
+    var(--endfield-accent, #00F0FF) 100%
   );
-  box-shadow: 0 2px 16px rgba(44, 246, 255, 0.72);
+  box-shadow:
+    0 2px 16px color-mix(in srgb, var(--endfield-accent, #00F0FF) 70%, transparent),
+    0 1px 0 var(--endfield-signal, #FF4D00);
 }
 
 /* Active Perimeter Energy Conduit Pulse (56px x 2px optical bead gliding every 4.2s) */
