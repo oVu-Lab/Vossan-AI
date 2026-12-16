@@ -5,9 +5,6 @@ import { useReducedMotionSafe } from '../design-system/motion';
 import { playInterfaceSound } from '../design-system/sound';
 import { emitMechaVfx } from '../design-system/MechaVfxLayer';
 import { DEMO_FOCUS, DEMO_HABITS, DEMO_HEATMAP, type DemoHabitItem } from './demoData';
-if (typeof import.meta !== 'undefined' && (import.meta as { env?: unknown }).env) {
-  void import('./welcomeCockpit.css');
-}
 
 export type CockpitTabId = 'planner' | 'focus' | 'habits';
 

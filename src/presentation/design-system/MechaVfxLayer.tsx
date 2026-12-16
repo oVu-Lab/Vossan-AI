@@ -1,8 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-if (typeof import.meta !== 'undefined' && (import.meta as { env?: unknown }).env) {
-  void import('./mechaVfxLayer.css');
-}
 
 export const MECHA_VFX_EVENT = 'vossan:mecha-vfx';
 export const MECHA_REACTOR_SURGE_EVENT = 'vossan:reactor-surge';

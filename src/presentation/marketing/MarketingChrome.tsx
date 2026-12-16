@@ -9,9 +9,6 @@ import { Sheet } from '../design-system/Sheet';
 import { useSoundSettings } from '../design-system/sound';
 import { FEATURE_MODULES } from './featuresData';
 import { GITHUB_URL, LEGAL_DISCLAIMERS, LICENSE_NAME } from './marketingConfig';
-if (typeof import.meta !== 'undefined' && (import.meta as { env?: unknown }).env) {
-  void import('./welcomeObsidian.css');
-}
 
 export const MARKETING_NAV = [
   { to: '/about', label: 'About' },

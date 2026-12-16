@@ -41,15 +41,7 @@ if (fontNames.some((name) => !name)) throw new Error('Expected self-hosted Latin
 const fontPreloads = fontNames
   .map((name) => `<link rel="preload" href="/assets/${name}" as="font" type="font/woff2" crossorigin />`)
   .join('\n    ');
-const welcomeObsidianCss = assetNames.find(
-  (name) => name.startsWith('welcomeObsidian-') && name.endsWith('.css'),
-);
-const marketingCssLinks =
-  welcomeObsidianCss && !baseHtml.includes(`/assets/${welcomeObsidianCss}`)
-    ? `<link rel="stylesheet" crossorigin href="/assets/${welcomeObsidianCss}" />`
-    : '';
-const headInjections = [fontPreloads, marketingCssLinks].filter(Boolean).join('\n    ');
-const htmlTemplate = baseHtml.replace('</head>', `    ${headInjections}\n  </head>`);
+const htmlTemplate = baseHtml.replace('</head>', `    ${fontPreloads}\n  </head>`);
 
 function extractPrerenderHead(markup) {
   const tags = [];
