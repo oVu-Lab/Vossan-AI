@@ -1,1 +1,275 @@
-export const WELCOME_OBSIDIAN_CSS = "@layer components {\n/* ==========================================================================\n * Vossan AI — /welcome Cut-Obsidian (Dark) & Honed Ceramic-Titanium (Light)\n * Scoped stylesheet imported directly by WelcomePage.tsx (zero global bloat,\n * zero FOUC coupling with lazy chunks).\n * ========================================================================== */\n\n.obsidian-welcome-root {\n  --obs-bg: #f3f6fa;\n  --obs-plate: #ffffff;\n  --obs-plate-recess: #e8eef6;\n  --obs-plate-border: #c5d1e0;\n  --obs-plate-border-hi: #0b1220;\n  --obs-anchor-bg: #0b1220;\n  --obs-anchor-ink: #f8fafc;\n  --obs-ink: #0a101b;\n  --obs-ink-2: #334155;\n  --obs-ink-muted: #3b4b60;\n  --obs-cyan: #0052cc;\n  --obs-emerald: #047857;\n  --obs-signal: #d9480f;\n  --obs-grid: rgba(11, 18, 32, 0.045);\n  --obs-specular: rgba(255, 255, 255, 0.9);\n  --obs-shadow: 0 22px 46px -24px rgba(11, 18, 32, 0.2), 0 2px 6px rgba(11, 18, 32, 0.06);\n  background-color: var(--obs-bg);\n  color: var(--obs-ink);\n}\n\n.dark .obsidian-welcome-root {\n  --obs-bg: #05070c;\n  --obs-plate: #0a0f18;\n  --obs-plate-recess: #060910;\n  --obs-plate-border: rgba(132, 168, 206, 0.22);\n  --obs-plate-border-hi: rgba(44, 246, 255, 0.56);\n  --obs-anchor-bg: #eef4fb;\n  --obs-anchor-ink: #05070c;\n  --obs-ink: #eef4fb;\n  --obs-ink-2: #d4e1f0;\n  --obs-ink-muted: #b8cae0;\n  --obs-cyan: #2cf6ff;\n  --obs-emerald: #0ee89a;\n  --obs-signal: #ff6b1a;\n  --obs-grid: rgba(148, 194, 232, 0.055);\n  --obs-specular: rgba(214, 244, 255, 0.12);\n  --obs-shadow: 0 28px 64px -24px rgba(0, 0, 0, 0.88), inset 0 1px 0 rgba(214, 244, 255, 0.08);\n}\n\n/* Razor-clean architectural drafting grid (zero muddy haze, zero gradient banding) */\n.obsidian-backdrop-grid {\n  background-color: var(--obs-bg);\n  background-image:\n    linear-gradient(to right, var(--obs-grid) 1px, transparent 1px),\n    linear-gradient(to bottom, var(--obs-grid) 1px, transparent 1px);\n  background-size: 48px 48px;\n}\n\n/* Cut-Obsidian / Honed Ceramic Hero Stage — sealed orthogonal armor + specular bevel */\n.obsidian-hero-stage {\n  position: relative;\n  background: var(--obs-plate);\n  border: 1px solid var(--obs-plate-border);\n  box-shadow: var(--obs-shadow);\n}\n\n.dark .obsidian-hero-stage {\n  background: linear-gradient(168deg, #0d1422 0%, #090e17 52%, #060a11 100%);\n}\n\n.obsidian-hero-stage::before {\n  content: '';\n  position: absolute;\n  inset: 0 0 auto 0;\n  height: 2px;\n  pointer-events: none;\n  background: linear-gradient(90deg, var(--obs-signal) 0%, var(--obs-cyan) 44%, transparent 100%);\n}\n\n/* Sealed chamfered slab (double-layer outer border + inset fill, never snipped by clip-path) */\n.obsidian-slab {\n  position: relative;\n  background: var(--obs-plate-border);\n  padding: 1px;\n  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px));\n}\n\n.obsidian-slab-inner {\n  background: var(--obs-plate);\n  clip-path: polygon(0 0, calc(100% - 11px) 0, 100% 11px, 100% 100%, 11px 100%, 0 calc(100% - 11px));\n}\n\n.dark .obsidian-slab-inner {\n  background: linear-gradient(175deg, #0d1421 0%, #080c14 100%);\n}\n\n/* High-contrast pitch-black anchor badge (Light) / luminous frost plate (Dark) */\n.obsidian-anchor-tag {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  padding: 3px 9px;\n  background: var(--obs-anchor-bg);\n  color: var(--obs-anchor-ink);\n  font-family: var(--font-mono);\n  font-size: 10px;\n  font-weight: 700;\n  letter-spacing: 0.14em;\n  text-transform: uppercase;\n  line-height: 1.2;\n}\n\n/* Recessed precision instrument well */\n.obsidian-well {\n  background: var(--obs-plate-recess);\n  border: 1px solid var(--obs-plate-border);\n  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.12);\n}\n\n.dark .obsidian-well {\n  box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.65);\n}\n\n/* Orthogonal precision tactical button — ZERO skewX, crisp press depth */\n.obsidian-btn-secondary {\n  position: relative;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  gap: 8px;\n  background: var(--obs-plate);\n  border: 1px solid var(--obs-plate-border);\n  color: var(--obs-ink);\n  font-family: var(--font-mono);\n  font-weight: 600;\n  text-transform: uppercase;\n  letter-spacing: 0.1em;\n  transition: border-color 140ms ease, background-color 140ms ease, transform 90ms ease;\n}\n\n.obsidian-btn-secondary:hover {\n  border-color: var(--obs-cyan);\n  background: var(--obs-plate-recess);\n}\n\n.obsidian-btn-secondary:active {\n  transform: translateY(1px);\n}\n\n/* Focal Primary CTA — Single centered-square perimeter energy beam (never clips on wide buttons) */\n.obsidian-cta-focal {\n  position: relative;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  gap: 8px;\n  overflow: hidden;\n  padding: 1.5px;\n  background: var(--obs-plate-border);\n  isolation: isolate;\n  transition: transform 90ms ease, box-shadow 180ms ease;\n}\n\n.obsidian-cta-focal:active {\n  transform: translateY(1px);\n}\n\n.obsidian-cta-focal-beam {\n  position: absolute;\n  left: 50%;\n  top: 50%;\n  width: max(145%, 280px);\n  aspect-ratio: 1 / 1;\n  transform: translate(-50%, -50%);\n  background: conic-gradient(\n    from 0deg,\n    transparent 0deg,\n    var(--obs-cyan) 42deg,\n    var(--obs-signal) 86deg,\n    transparent 130deg,\n    transparent 360deg\n  );\n  animation: obsidian-beam-spin 4.2s linear infinite;\n  pointer-events: none;\n  z-index: 0;\n}\n\n.obsidian-cta-focal-face {\n  position: relative;\n  z-index: 1;\n  width: 100%;\n  height: 100%;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  gap: 8px;\n  background: #0b1220;\n  color: #f8fafc;\n  font-family: var(--font-mono);\n  font-weight: 700;\n  text-transform: uppercase;\n  letter-spacing: 0.12em;\n}\n\n.dark .obsidian-cta-focal-face {\n  background: linear-gradient(180deg, #101b2e 0%, #09101c 100%);\n  color: #eef8ff;\n}\n\n.obsidian-cta-focal:hover .obsidian-cta-focal-face {\n  background: #132038;\n}\n\n/* Standard primary action button (non-beam, orthogonal precision) */\n.obsidian-btn-primary {\n  position: relative;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  gap: 8px;\n  background: #0b1220;\n  color: #f8fafc;\n  border: 1px solid #0b1220;\n  font-family: var(--font-mono);\n  font-weight: 700;\n  text-transform: uppercase;\n  letter-spacing: 0.11em;\n  transition: background-color 140ms ease, border-color 140ms ease, transform 90ms ease;\n}\n\n.dark .obsidian-btn-primary {\n  background: linear-gradient(180deg, #122238 0%, #0b1524 100%);\n  border-color: rgba(44, 246, 255, 0.55);\n  color: #eef8ff;\n}\n\n.obsidian-btn-primary:hover {\n  border-color: var(--obs-cyan);\n  background: #142640;\n}\n\n.obsidian-btn-primary:active {\n  transform: translateY(1px);\n}\n\n/* Orthogonal channel switch tile */\n.obsidian-switch {\n  position: relative;\n  background: var(--obs-plate);\n  border: 1px solid var(--obs-plate-border);\n  transition: border-color 140ms ease, background-color 140ms ease, transform 90ms ease;\n}\n\n.dark .obsidian-switch {\n  background: linear-gradient(180deg, #0e1624 0%, #090e18 100%);\n}\n\n.obsidian-switch:hover {\n  border-color: var(--obs-cyan);\n}\n\n.obsidian-switch[data-locked='true'] {\n  background: var(--obs-plate-recess);\n}\n\n.dark .obsidian-switch[data-locked='true'] {\n  background: linear-gradient(180deg, #122136 0%, #0b1422 100%);\n}\n\n/* Cockpit Frame */\n.obsidian-cockpit {\n  position: relative;\n  background: var(--obs-plate);\n  border: 1px solid var(--obs-plate-border);\n  box-shadow: var(--obs-shadow);\n}\n\n.dark .obsidian-cockpit {\n  background: linear-gradient(172deg, #0c1320 0%, #080c14 55%, #06090f 100%);\n}\n\n.obsidian-cockpit::before {\n  content: '';\n  position: absolute;\n  inset: 0 0 auto 0;\n  height: 2px;\n  pointer-events: none;\n  background: linear-gradient(90deg, var(--obs-cyan) 0%, var(--obs-emerald) 55%, var(--obs-signal) 100%);\n}\n\n/* Orthogonal Checkbox */\n.obsidian-check {\n  width: 22px;\n  height: 22px;\n  flex-shrink: 0;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  border: 1.5px solid var(--obs-plate-border);\n  background: var(--obs-plate-recess);\n  transition: background-color 140ms ease, border-color 140ms ease;\n}\n\n.obsidian-check[data-checked='true'] {\n  background: var(--obs-emerald);\n  border-color: var(--obs-emerald);\n  color: #ffffff;\n}\n\n.dark .obsidian-check[data-checked='true'] {\n  color: #03110a;\n}\n\n/* Trailing XP Surge Bar */\n.obsidian-xp-track {\n  position: relative;\n  overflow: hidden;\n  background: var(--obs-plate-recess);\n  border: 1px solid var(--obs-plate-border);\n}\n\n.obsidian-xp-trail {\n  position: absolute;\n  inset: 0 auto 0 0;\n  background: var(--obs-signal);\n  transition: width 120ms ease-out;\n}\n\n.obsidian-xp-fill {\n  position: absolute;\n  inset: 0 auto 0 0;\n  background: linear-gradient(90deg, var(--obs-cyan) 0%, var(--obs-emerald) 100%);\n  transition: width 520ms cubic-bezier(0.22, 1, 0.36, 1);\n}\n\n/* Theme-aware lazy skeleton (never flashes black in Light Mode) */\n.obsidian-skeleton {\n  background: var(--obs-plate);\n  border: 1px solid var(--obs-plate-border);\n}\n\n.obsidian-skeleton-bar {\n  background: var(--obs-plate-recess);\n}\n\n/* Portal XP Pop Override for Crisp Light & Dark Readability (Strictly Orthogonal) */\n.obsidian-vfx-xp-badge {\n  position: fixed;\n  transform: translate(-50%, 0);\n  padding: 3px 9px;\n  font-family: var(--font-mono);\n  font-size: 11px;\n  font-weight: 800;\n  letter-spacing: 0.1em;\n  background: #0b1220;\n  color: #ffffff;\n  border: 1.5px solid #0052cc;\n  box-shadow: 0 4px 14px rgba(11, 18, 32, 0.32);\n  pointer-events: none;\n  white-space: nowrap;\n  animation: obsidian-xp-float 720ms cubic-bezier(0.16, 1, 0.3, 1) forwards;\n}\n\n.dark .obsidian-vfx-xp-badge {\n  background: #060c16;\n  color: #ffffff;\n  border: 1.5px solid #2cf6ff;\n  box-shadow: 0 0 14px rgba(44, 246, 255, 0.38);\n}\n\n\n}\n\n@keyframes obsidian-beam-spin {\n  to {\n    transform: translate(-50%, -50%) rotate(360deg);\n  }\n}\n\n@keyframes obsidian-xp-float {\n  0% {\n    opacity: 1;\n    transform: translate(-50%, -2px) scale(0.96);\n  }\n  16% {\n    opacity: 1;\n    transform: translate(-50%, -10px) scale(1.03);\n  }\n  74% {\n    opacity: 1;\n    transform: translate(-50%, -24px) scale(1);\n  }\n  100% {\n    opacity: 0;\n    transform: translate(-50%, -36px) scale(0.98);\n  }\n}\n\n@media (prefers-reduced-motion: reduce) {\n  .obsidian-cta-focal-beam {\n    animation: none;\n  }\n  .obsidian-xp-trail,\n  .obsidian-xp-fill {\n    transition: none;\n  }\n}\n";
+export const WELCOME_OBSIDIAN_CSS = `@layer components {
+.obsidian-welcome-root {
+  --obs-bg: #edf1f6;
+  --obs-plate: #ffffff;
+  --obs-plate-elev: #f7f9fc;
+  --obs-plate-recess: #e3e9f2;
+  --obs-hairline: rgba(11, 18, 32, 0.11);
+  --obs-hairline-strong: rgba(11, 18, 32, 0.22);
+  --obs-anchor-bg: #0b1220;
+  --obs-anchor-ink: #f8fafc;
+  --obs-ink: #0a101b;
+  --obs-ink-2: #334155;
+  --obs-ink-muted: #4b5c73;
+  --obs-cyan: #0052cc;
+  --obs-emerald: #047857;
+  --obs-signal: #d9480f;
+  --obs-grid: rgba(11, 18, 32, 0.042);
+  --obs-specular-edge: rgba(255, 255, 255, 0.95);
+  --obs-plane-shadow: 0 24px 56px -28px rgba(11, 18, 32, 0.16), 0 1px 2px rgba(11, 18, 32, 0.05);
+  --ptr-x: 50%;
+  --ptr-y: 18%;
+  background-color: var(--obs-bg);
+  color: var(--obs-ink);
+}
+
+.dark .obsidian-welcome-root {
+  --obs-bg: #04060b;
+  --obs-plate: #090e18;
+  --obs-plate-elev: #0e1523;
+  --obs-plate-recess: #060911;
+  --obs-hairline: rgba(148, 194, 232, 0.13);
+  --obs-hairline-strong: rgba(148, 194, 232, 0.26);
+  --obs-anchor-bg: #eef4fb;
+  --obs-anchor-ink: #04060b;
+  --obs-ink: #eef4fb;
+  --obs-ink-2: #cedbeb;
+  --obs-ink-muted: #93a8c2;
+  --obs-cyan: #2cf6ff;
+  --obs-emerald: #0ee89a;
+  --obs-signal: #ff6b1a;
+  --obs-grid: rgba(148, 194, 232, 0.048);
+  --obs-specular-edge: rgba(214, 244, 255, 0.16);
+  --obs-plane-shadow: 0 32px 72px -30px rgba(0, 0, 0, 0.92), inset 0 1px 0 var(--obs-specular-edge);
+}
+
+/* Architectural Obsidian Backdrop: restrained faceted planes + 0fps pointer specular sheen */
+.obsidian-backdrop-grid {
+  background-color: var(--obs-bg);
+  background-image:
+    radial-gradient(540px circle at var(--ptr-x, 50%) var(--ptr-y, 18%), rgba(0, 82, 204, 0.055), transparent 68%),
+    linear-gradient(118deg, rgba(11, 18, 32, 0.03) 0%, transparent 38%, rgba(0, 82, 204, 0.025) 68%, transparent 100%),
+    linear-gradient(to right, var(--obs-grid) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--obs-grid) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 64px 64px, 64px 64px;
+}
+
+.dark .obsidian-backdrop-grid {
+  background-image:
+    radial-gradient(580px circle at var(--ptr-x, 50%) var(--ptr-y, 18%), rgba(44, 246, 255, 0.075), transparent 66%),
+    linear-gradient(122deg, rgba(44, 246, 255, 0.04) 0%, transparent 36%, rgba(255, 107, 26, 0.025) 72%, transparent 100%),
+    linear-gradient(to right, var(--obs-grid) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--obs-grid) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 64px 64px, 64px 64px;
+}
+
+/* De-Boxed Monolithic Cut-Obsidian / Honed Ceramic Tonal Plane (no 4-sided 1px cage) */
+.obsidian-plane {
+  position: relative;
+  background: var(--obs-plate);
+  box-shadow: var(--obs-plane-shadow);
+}
+
+.dark .obsidian-plane {
+  background: linear-gradient(172deg, #0d1422 0%, #090e18 48%, #060a12 100%);
+}
+
+.obsidian-plane::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 2px;
+  pointer-events: none;
+  background: linear-gradient(90deg, var(--obs-signal) 0%, var(--obs-cyan) 42%, transparent 100%);
+}
+
+/* Subtle Tonal Surface (elevation without 4-sided border cages) */
+.obsidian-surface {
+  background: var(--obs-plate-elev);
+  box-shadow: inset 0 1px 0 var(--obs-specular-edge);
+}
+
+.obsidian-recess {
+  background: var(--obs-plate-recess);
+}
+
+/* High-contrast pitch-black anchor badge (Light) / luminous frost plate (Dark) */
+.obsidian-anchor-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  background: var(--obs-anchor-bg);
+  color: var(--obs-anchor-ink);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  line-height: 1.2;
+}
+
+/* Orthogonal precision tactical button — ZERO skewX */
+.obsidian-btn-secondary {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: var(--obs-plate-elev);
+  border: 1px solid var(--obs-hairline-strong);
+  color: var(--obs-ink);
+  font-family: var(--font-mono);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  transition: border-color 140ms ease, background-color 140ms ease, transform 90ms ease;
+}
+
+.obsidian-btn-secondary:hover {
+  border-color: var(--obs-cyan);
+  background: var(--obs-plate-recess);
+}
+
+.obsidian-btn-secondary:active {
+  transform: translateY(1px);
+}
+
+/* Focal Primary CTA — Single centered-square perimeter energy beam */
+.obsidian-cta-focal {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 1.5px;
+  background: var(--obs-hairline-strong);
+  isolation: isolate;
+  transition: transform 90ms ease;
+}
+
+.obsidian-cta-focal:active {
+  transform: translateY(1px);
+}
+
+.obsidian-cta-focal-beam {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: max(145%, 280px);
+  aspect-ratio: 1 / 1;
+  transform: translate(-50%, -50%);
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    var(--obs-cyan) 42deg,
+    var(--obs-signal) 86deg,
+    transparent 130deg,
+    transparent 360deg
+  );
+  animation: obsidian-beam-spin 4.2s linear infinite;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.obsidian-cta-focal-face {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: #0b1220;
+  color: #f8fafc;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+
+.dark .obsidian-cta-focal-face {
+  background: linear-gradient(180deg, #101b2e 0%, #09101c 100%);
+  color: #eef8ff;
+}
+
+.obsidian-cta-focal:hover .obsidian-cta-focal-face {
+  background: #132038;
+}
+
+/* Standard primary action button */
+.obsidian-btn-primary {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: #0b1220;
+  color: #f8fafc;
+  border: 1px solid #0b1220;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.11em;
+  transition: background-color 140ms ease, border-color 140ms ease, transform 90ms ease;
+}
+
+.dark .obsidian-btn-primary {
+  background: linear-gradient(180deg, #122238 0%, #0b1524 100%);
+  border-color: rgba(44, 246, 255, 0.52);
+  color: #eef8ff;
+}
+
+.obsidian-btn-primary:hover {
+  border-color: var(--obs-cyan);
+  background: #142640;
+}
+
+.obsidian-btn-primary:active {
+  transform: translateY(1px);
+}
+
+/* De-boxed tonal channel switch (top accent edge + tonal lift, zero 4-sided cage) */
+.obsidian-switch {
+  position: relative;
+  background: var(--obs-plate-elev);
+  box-shadow: inset 0 1px 0 var(--obs-specular-edge);
+  transition: background-color 140ms ease, transform 90ms ease;
+}
+
+.obsidian-switch:hover {
+  background: var(--obs-plate-recess);
+}
+
+.obsidian-switch[data-locked='true'] {
+  background: var(--obs-plate-recess);
+}
+
+.dark .obsidian-switch[data-locked='true'] {
+  background: #121f33;
+}
+
+/* Theme-aware lazy skeleton */
+.obsidian-skeleton {
+  background: var(--obs-plate);
+  box-shadow: var(--obs-plane-shadow);
+}
+
+.obsidian-skeleton-bar {
+  background: var(--obs-plate-recess);
+}
+}
+
+@keyframes obsidian-beam-spin {
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .obsidian-cta-focal-beam {
+    animation: none;
+  }
+}
+`;

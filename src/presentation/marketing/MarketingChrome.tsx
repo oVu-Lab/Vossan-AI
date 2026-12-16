@@ -161,7 +161,7 @@ export const MarketingHeader: React.FC<{ onLaunch?: () => void }> = ({ onLaunch 
     }`;
 
   return (
-    <header className="sticky top-0 z-40 pt-safe border-b border-[var(--obs-plate-border)] bg-[#f3f6fa]/95 dark:bg-[#05070c]/95 backdrop-blur-md">
+    <header className="sticky top-0 z-40 pt-safe border-b border-[var(--obs-hairline)] bg-[#edf1f6]/92 dark:bg-[#04060b]/92 backdrop-blur-md">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
         <Link
           to="/welcome"
@@ -172,7 +172,6 @@ export const MarketingHeader: React.FC<{ onLaunch?: () => void }> = ({ onLaunch 
           <span className="font-hud text-[14px] font-bold tracking-[0.22em] text-[var(--obs-ink)]">
             VOSSAN
           </span>
-          <span className="hidden md:inline-flex obsidian-anchor-tag">LOCAL OS</span>
         </Link>
 
         <nav aria-label="Primary" className="hidden sm:flex items-center gap-3">
@@ -199,7 +198,7 @@ export const MarketingHeader: React.FC<{ onLaunch?: () => void }> = ({ onLaunch 
             type="button"
             onClick={toggleSound}
             data-testid="welcome-sound-toggle"
-            aria-label={soundEnabled ? 'Mute mechanical sound effects' : 'Enable mechanical sound effects'}
+            aria-label={soundEnabled ? 'Mute sound effects' : 'Enable sound effects'}
             aria-pressed={soundEnabled}
             className="obsidian-btn-secondary min-h-[40px] sm:min-h-[36px] min-w-[40px] sm:min-w-[36px] px-2 cursor-pointer"
           >
@@ -239,7 +238,7 @@ export const MarketingHeader: React.FC<{ onLaunch?: () => void }> = ({ onLaunch 
       {/* Crisp scroll-progress optical hairline */}
       <span
         aria-hidden="true"
-        className="pointer-events-none block h-[1.5px] w-full bg-[var(--obs-plate-border)]/45 overflow-hidden"
+        className="pointer-events-none block h-[1.5px] w-full bg-[var(--obs-hairline)] overflow-hidden"
       >
         <span
           ref={progressRef}
@@ -251,7 +250,7 @@ export const MarketingHeader: React.FC<{ onLaunch?: () => void }> = ({ onLaunch 
         />
       </span>
 
-      <Sheet open={menuOpen} onClose={() => setMenuOpen(false)} title="// NAVIGATION">
+      <Sheet open={menuOpen} onClose={() => setMenuOpen(false)} title="Navigation">
         <nav aria-label="Mobile primary" className="flex flex-col gap-1.5">
           {[...MARKETING_NAV, { to: '/contact', label: 'Contact' }, { to: '/legal', label: 'Policies' }].map(
             (item) => (
@@ -265,7 +264,7 @@ export const MarketingHeader: React.FC<{ onLaunch?: () => void }> = ({ onLaunch 
               </Link>
             ),
           )}
-          <div className="pt-3 mt-2 border-t border-[var(--obs-plate-border)]">
+          <div className="pt-3 mt-2 border-t border-[var(--obs-hairline)]">
             <LaunchCta
               onLaunch={onLaunch ? () => { setMenuOpen(false); onLaunch(); } : undefined}
               label="LAUNCH VOSSAN"
@@ -279,11 +278,40 @@ export const MarketingHeader: React.FC<{ onLaunch?: () => void }> = ({ onLaunch 
 };
 
 /* -------------------------------------------------------------------------- */
-/* Razor-Clean Architectural Cut-Obsidian Backdrop (Zero Banding / 0fps Idle) */
+/* Architectural Obsidian Backdrop (0fps Idle, Pointer-Reactive Specular)     */
 /* -------------------------------------------------------------------------- */
-export const MarketingBackdrop: React.FC<{ spotlight?: boolean }> = () => (
-  <div aria-hidden="true" className="obsidian-backdrop-grid pointer-events-none fixed inset-0 z-0" />
-);
+export const MarketingBackdrop: React.FC<{ spotlight?: boolean }> = () => {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const reducedMotion = useReducedMotionSafe();
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || reducedMotion) return;
+    let raf = 0;
+    let lx = 50;
+    let ly = 18;
+    const onMove = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse') return;
+      lx = Math.round((e.clientX / Math.max(1, window.innerWidth)) * 100);
+      ly = Math.round((e.clientY / Math.max(1, window.innerHeight)) * 100);
+      if (!raf) {
+        raf = requestAnimationFrame(() => {
+          raf = 0;
+          if (ref.current) {
+            ref.current.style.setProperty('--ptr-x', `${lx}%`);
+            ref.current.style.setProperty('--ptr-y', `${ly}%`);
+          }
+        });
+      }
+    };
+    window.addEventListener('pointermove', onMove, { passive: true });
+    return () => {
+      window.removeEventListener('pointermove', onMove);
+      if (raf) cancelAnimationFrame(raf);
+    };
+  }, [reducedMotion]);
+
+  return <div ref={ref} aria-hidden="true" className="obsidian-backdrop-grid pointer-events-none fixed inset-0 z-0" />;
+};
 
 /* -------------------------------------------------------------------------- */
 /* Section reveal (fade + translateY(14px) → 0, zero blur repaints)           */
@@ -344,9 +372,9 @@ export const RevealItem: React.FC<{ className?: string; children: React.ReactNod
 };
 
 /* -------------------------------------------------------------------------- */
-/* Section Header — Stark Inverted Micro-Plate + Precision Drafting Rule      */
+/* Section Header — Clean Human Kicker + Precision Drafting Rule              */
 /* -------------------------------------------------------------------------- */
-export const SectionTitle: React.FC<{ code: string; title: string; id?: string; sub?: string; kicker?: string }> = ({
+export const SectionTitle: React.FC<{ code?: string; title: string; id?: string; sub?: string; kicker?: string }> = ({
   code,
   title,
   id,
@@ -354,16 +382,18 @@ export const SectionTitle: React.FC<{ code: string; title: string; id?: string; 
   kicker,
 }) => (
   <div className="space-y-2.5 max-w-3xl">
-    <div className="flex items-center gap-3">
-      <span className="obsidian-anchor-tag">{kicker ? `${code} · ${kicker}` : code}</span>
-      <span
-        aria-hidden="true"
-        className="h-[1px] w-20 sm:w-32"
-        style={{
-          background: 'linear-gradient(90deg, var(--obs-signal) 0%, var(--obs-cyan) 60%, transparent 100%)',
-        }}
-      />
-    </div>
+    {(kicker || code) && (
+      <div className="flex items-center gap-3">
+        <span className="obsidian-anchor-tag">{kicker ?? code}</span>
+        <span
+          aria-hidden="true"
+          className="h-[1px] w-20 sm:w-28"
+          style={{
+            background: 'linear-gradient(90deg, var(--obs-signal) 0%, var(--obs-cyan) 60%, transparent 100%)',
+          }}
+        />
+      </div>
+    )}
     <h2 id={id} className="hud-h2 text-[var(--obs-ink)]">
       {title}
     </h2>
@@ -375,10 +405,10 @@ export const SectionTitle: React.FC<{ code: string; title: string; id?: string; 
 /* Footer                                                                     */
 /* -------------------------------------------------------------------------- */
 export const MarketingFooter: React.FC = () => (
-  <div className="relative z-10 border-t border-[var(--obs-plate-border)] bg-[#f3f6fa] dark:bg-[#05070c]">
+  <div className="relative z-10 border-t border-[var(--obs-hairline)] bg-[#edf1f6] dark:bg-[#04060b]">
     <span
       aria-hidden="true"
-      className="pointer-events-none absolute top-0 inset-x-0 h-[1.5px] opacity-70"
+      className="pointer-events-none absolute top-0 inset-x-0 h-[1.5px] opacity-65"
       style={{
         background: 'linear-gradient(90deg, transparent 0%, var(--obs-signal) 25%, var(--obs-cyan) 55%, transparent 100%)',
       }}

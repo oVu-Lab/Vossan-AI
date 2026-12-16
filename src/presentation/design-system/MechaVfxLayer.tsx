@@ -4,12 +4,17 @@ import { createPortal } from 'react-dom';
 export const MECHA_VFX_EVENT = 'vossan:mecha-vfx';
 export const MECHA_REACTOR_SURGE_EVENT = 'vossan:reactor-surge';
 
+export type MechaVfxTier = 'routine' | 'ceremony';
+
 export interface MechaVfxTrigger {
   x: number;
   y: number;
   color?: string;
   xpLabel?: string;
   sparkCount?: number;
+  tier?: MechaVfxTier;
+  badgeX?: number;
+  badgeY?: number;
 }
 
 interface ShardSpec {
@@ -37,7 +42,7 @@ interface CanvasBurst {
   bornAt: number;
   durationMs: number;
   slashAngle: number;
-  hasXpPayoff: boolean;
+  tier: MechaVfxTier;
   customColor?: string;
   shards: ShardSpec[];
   tethers: TetherSpec[];
@@ -48,10 +53,55 @@ interface XpPopItem {
   x: number;
   y: number;
   label: string;
+  tier: MechaVfxTier;
 }
 
 const DARK_PALETTE = ['#2CF6FF', '#0EE89A', '#FF6B1A', '#F4FAFF'];
 const LIGHT_PALETTE = ['#0052CC', '#047857', '#D9480F', '#0B1220'];
+
+const VFX_BADGE_CSS = `
+.obsidian-vfx-xp-badge {
+  position: fixed;
+  transform: translate(-50%, 0);
+  padding: 2px 8px;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  background: #0b1220;
+  color: #ffffff;
+  border: 1px solid #0052cc;
+  box-shadow: 0 4px 12px rgba(11, 18, 32, 0.28);
+  pointer-events: none;
+  white-space: nowrap;
+  animation: obsidian-xp-float 680ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.obsidian-vfx-xp-badge[data-tier="ceremony"] {
+  padding: 4px 11px;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.11em;
+  border-width: 1.5px;
+  border-color: #d9480f;
+  box-shadow: 0 6px 18px rgba(11, 18, 32, 0.36);
+}
+.dark .obsidian-vfx-xp-badge {
+  background: #060c16;
+  color: #ffffff;
+  border-color: #2cf6ff;
+  box-shadow: 0 0 12px rgba(44, 246, 255, 0.34);
+}
+.dark .obsidian-vfx-xp-badge[data-tier="ceremony"] {
+  border-color: #ff6b1a;
+  box-shadow: 0 0 18px rgba(255, 107, 26, 0.45);
+}
+@keyframes obsidian-xp-float {
+  0% { opacity: 1; transform: translate(-50%, -2px) scale(0.96); }
+  16% { opacity: 1; transform: translate(-50%, -10px) scale(1.03); }
+  74% { opacity: 1; transform: translate(-50%, -24px) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -36px) scale(0.98); }
+}
+`;
 
 function isVfxSuppressed(): boolean {
   if (typeof window === 'undefined' || typeof document === 'undefined') return true;
@@ -127,11 +177,11 @@ export interface MechaVfxLayerProps {
 }
 
 /**
- * High-Craft Cut-Obsidian / Honed Ceramic-Titanium Impact VFX Engine.
- * - Portaled directly to document.body so content-visibility: auto never offsets fixed coordinates.
- * - Zero floating holo-mote dots, zero round confetti, zero 60fps idle GPU loop (sleeps at 0fps when idle).
- * - Theme-aware optical parity: additive ('lighter') cryo-cyan/jade/signal plasma in Dark Mode;
- *   crisp 'source-over' deep cobalt/obsidian/vermilion/emerald in Light Mode (never washes out to white).
+ * Tiered Cut-Obsidian / Honed Ceramic Impact VFX Engine.
+ * - 'routine' tier: crisp micro-reticle pulse + 5 razor shards (fast, restrained, zero clutter).
+ * - 'ceremony' tier: dual counter-rotating octagonal shockwaves, diagonal kinetic slash, 16 high-energy
+ *   shards, and 3 Bezier energy tethers arcing straight into [data-vfx-xp-target="true"].
+ * - Portaled to document.body, sleeps at 0fps when idle, Dark ('lighter') & Light ('source-over') parity.
  */
 export const MechaVfxLayer: React.FC<MechaVfxLayerProps> = () => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -194,12 +244,13 @@ export const MechaVfxLayer: React.FC<MechaVfxLayerProps> = () => {
 
       for (let i = active.length - 1; i >= 0; i -= 1) {
         const b = active[i];
-        const age = now - b.bornAt;
+        const age = Math.max(0, now - b.bornAt);
         if (age >= b.durationMs) {
           active.splice(i, 1);
           continue;
         }
-        const t = Math.max(0, Math.min(1, age / b.durationMs));
+
+        const isCeremony = b.tier === 'ceremony';
         const primary = b.customColor
           ? dark
             ? b.customColor
@@ -212,34 +263,36 @@ export const MechaVfxLayer: React.FC<MechaVfxLayerProps> = () => {
                   : b.customColor
           : palette[0];
 
-        // 1. Primary chamfered-octagon shockwave ring (0 -> 340ms)
-        if (age < 340) {
-          const p = age / 340;
+        // 1. Shockwave ring: compact single reticle for routine; dual counter-rotating shockwaves for ceremony
+        const ringDur = isCeremony ? 380 : 300;
+        if (age < ringDur) {
+          const p = age / ringDur;
           const ease = 1 - Math.pow(1 - p, 3);
-          const radius = 10 + ease * (b.hasXpPayoff ? 76 : 50);
-          const alpha = (1 - p) * (dark ? 0.94 : 0.96);
+          const radius = Math.max(1, (isCeremony ? 12 : 9) + ease * (isCeremony ? 82 : 34));
+          const alpha = (1 - p) * (dark ? 0.92 : 0.94);
           ctx.save();
           ctx.globalAlpha = alpha;
           ctx.strokeStyle = primary;
-          ctx.lineWidth = Math.max(dark ? 1.4 : 2.0, (1 - p) * (dark ? 3.4 : 4.2));
-          drawChamferedOctagon(ctx, b.x, b.y, radius, Math.PI / 8 + p * 0.25);
+          ctx.lineWidth = Math.max(dark ? 1.4 : 1.8, (1 - p) * (isCeremony ? (dark ? 3.6 : 4.2) : (dark ? 2.5 : 2.9)));
+          drawChamferedOctagon(ctx, b.x, b.y, radius, Math.PI / 8 + p * (isCeremony ? 0.28 : 0.14));
           ctx.stroke();
 
-          // Secondary counter-rotated harmonic ring
-          ctx.globalAlpha = alpha * (dark ? 0.72 : 0.86);
-          ctx.strokeStyle = dark ? palette[2] : '#C2410C';
-          ctx.lineWidth = Math.max(dark ? 1.1 : 1.6, (1 - p) * (dark ? 2.2 : 3.0));
-          drawChamferedOctagon(ctx, b.x, b.y, radius * 0.72, -p * 0.35);
-          ctx.stroke();
+          if (isCeremony) {
+            ctx.globalAlpha = alpha * (dark ? 0.78 : 0.88);
+            ctx.strokeStyle = dark ? palette[2] : '#C2410C';
+            ctx.lineWidth = Math.max(dark ? 1.2 : 1.7, (1 - p) * (dark ? 2.6 : 3.2));
+            drawChamferedOctagon(ctx, b.x, b.y, radius * 0.72, -p * 0.38);
+            ctx.stroke();
+          }
           ctx.restore();
         }
 
-        // 2. High-velocity diagonal kinetic slash (0 -> 260ms)
-        if (age < 260) {
-          const p = age / 260;
+        // 2. High-velocity diagonal kinetic plasma slash (CEREMONY ONLY)
+        if (isCeremony && age < 280) {
+          const p = age / 280;
           const ease = 1 - Math.pow(1 - p, 2);
-          const halfLen = (b.hasXpPayoff ? 62 : 42) * (0.35 + ease * 0.75);
-          const thick = (1 - p) * 5.2;
+          const halfLen = 68 * (0.35 + ease * 0.78);
+          const thick = (1 - p) * 5.6;
           ctx.save();
           ctx.translate(b.x, b.y);
           ctx.rotate(b.slashAngle);
@@ -254,27 +307,29 @@ export const MechaVfxLayer: React.FC<MechaVfxLayerProps> = () => {
           ctx.fill();
 
           ctx.fillStyle = innerFlash;
-          ctx.globalAlpha = (1 - p) * 0.85;
+          ctx.globalAlpha = (1 - p) * 0.88;
           ctx.beginPath();
-          ctx.moveTo(halfLen * 0.72, 0);
-          ctx.lineTo(0, thick * 0.42);
-          ctx.lineTo(-halfLen * 0.72, 0);
-          ctx.lineTo(0, -thick * 0.42);
+          ctx.moveTo(halfLen * 0.74, 0);
+          ctx.lineTo(0, thick * 0.44);
+          ctx.lineTo(-halfLen * 0.74, 0);
+          ctx.lineTo(0, -thick * 0.44);
           ctx.closePath();
           ctx.fill();
           ctx.restore();
         }
 
-        // 3. Angular obsidian-cyber shards & velocity needles (0 -> 540ms)
-        if (age < 540) {
-          const p = age / 540;
+        // 3. Angular obsidian-cyber shards (5 crisp micro-shards for routine; 16 wide shards for ceremony)
+        const shardDur = isCeremony ? 560 : 380;
+        if (age < shardDur) {
+          const p = age / shardDur;
           const distEase = 1 - Math.pow(1 - p, 2.4);
           const fade = 1 - p * p;
+          const maxDist = isCeremony ? 98 : 46;
           for (let sIdx = 0; sIdx < b.shards.length; sIdx += 1) {
             const s = b.shards[sIdx];
-            const dist = distEase * s.speed * (b.hasXpPayoff ? 94 : 62);
+            const dist = distEase * s.speed * maxDist;
             const sx = b.x + Math.cos(s.angle) * dist;
-            const sy = b.y + Math.sin(s.angle) * dist + p * p * 12;
+            const sy = b.y + Math.sin(s.angle) * dist + p * p * (isCeremony ? 14 : 5);
             const scale = 1 - p * 0.45;
             const hL = s.length * scale * 0.5;
             const hW = s.width * scale * 0.5;
@@ -282,7 +337,7 @@ export const MechaVfxLayer: React.FC<MechaVfxLayerProps> = () => {
             ctx.save();
             ctx.translate(sx, sy);
             ctx.rotate(s.angle);
-            ctx.globalAlpha = fade * (dark ? 0.96 : 0.92);
+            ctx.globalAlpha = fade * (dark ? 0.96 : 0.95);
             ctx.fillStyle = s.colorIndex === 0 ? primary : palette[s.colorIndex % palette.length];
             ctx.beginPath();
             if (s.kind === 'needle') {
@@ -301,29 +356,29 @@ export const MechaVfxLayer: React.FC<MechaVfxLayerProps> = () => {
 
             if (!dark) {
               ctx.strokeStyle = coreInk;
-              ctx.lineWidth = 0.65;
-              ctx.globalAlpha = fade * 0.45;
+              ctx.lineWidth = 0.85;
+              ctx.globalAlpha = fade * 0.68;
               ctx.stroke();
             }
             ctx.restore();
           }
         }
 
-        // 4. Bezier energy tether ribbons arcing to XP / Reactor target
+        // 4. Bezier energy tether ribbons arcing to XP target (CEREMONY ONLY)
         for (let tIdx = 0; tIdx < b.tethers.length; tIdx += 1) {
           const tether = b.tethers[tIdx];
           const localAge = age - tether.delayMs;
-          if (localAge <= 0 || localAge >= 460) continue;
-          const tp = localAge / 460;
+          if (localAge <= 0 || localAge >= 480) continue;
+          const tp = localAge / 480;
           const head = Math.min(1, tp * 1.25);
-          const tail = Math.max(0, head - 0.34);
+          const tail = Math.max(0, head - 0.36);
           const tetherColor = tether.colorIndex === 0 ? primary : palette[tether.colorIndex % palette.length];
 
           ctx.save();
           ctx.strokeStyle = tetherColor;
-          ctx.lineWidth = dark ? 2.4 : 2.6;
+          ctx.lineWidth = dark ? 2.6 : 2.8;
           ctx.lineCap = 'butt';
-          ctx.globalAlpha = (1 - tp * 0.75) * (dark ? 0.94 : 0.88);
+          ctx.globalAlpha = (1 - tp * 0.72) * (dark ? 0.96 : 0.9);
           ctx.beginPath();
           const steps = 10;
           for (let k = 0; k <= steps; k += 1) {
@@ -336,23 +391,19 @@ export const MechaVfxLayer: React.FC<MechaVfxLayerProps> = () => {
           }
           ctx.stroke();
 
-          // Sharp diamond head spark at leading tip
           const invH = 1 - head;
           const hx = invH * invH * b.x + 2 * invH * head * tether.cx + head * head * tether.tx;
           const hy = invH * invH * b.y + 2 * invH * head * tether.cy + head * head * tether.ty;
           ctx.fillStyle = dark ? '#FFFFFF' : '#0B1220';
           ctx.beginPath();
-          ctx.moveTo(hx + 5, hy);
-          ctx.lineTo(hx, hy + 3.2);
-          ctx.lineTo(hx - 5, hy);
-          ctx.lineTo(hx, hy - 3.2);
+          ctx.moveTo(hx + 5.5, hy);
+          ctx.lineTo(hx, hy + 3.4);
+          ctx.lineTo(hx - 5.5, hy);
+          ctx.lineTo(hx, hy - 3.4);
           ctx.closePath();
           ctx.fill();
           ctx.restore();
         }
-
-        // Prevent unused variable warning
-        void t;
       }
 
       ctx.globalCompositeOperation = 'source-over';
@@ -369,37 +420,44 @@ export const MechaVfxLayer: React.FC<MechaVfxLayerProps> = () => {
       if (!detail) return;
 
       const id = `vfx-${++counterRef.current}-${Date.now()}`;
-      const hasXpPayoff = Boolean(detail.xpLabel);
-      const count = hasXpPayoff
-        ? Math.max(12, Math.min(18, detail.sparkCount ?? 16))
-        : Math.max(8, Math.min(12, detail.sparkCount ?? 10));
+      const tier: MechaVfxTier = detail.tier ?? 'routine';
+      const isCeremony = tier === 'ceremony';
+      const count = isCeremony
+        ? Math.max(14, Math.min(18, detail.sparkCount ?? 16))
+        : Math.max(4, Math.min(6, detail.sparkCount ?? 5));
 
       const shards: ShardSpec[] = Array.from({ length: count }, (_, idx) => {
         const angle = (Math.PI * 2 * idx) / count + ((idx % 3) - 1) * 0.14;
         return {
           angle,
-          speed: 0.72 + (idx % 4) * 0.24,
-          length: idx % 2 === 0 ? 15 + (idx % 3) * 4 : 8 + (idx % 3) * 2.5,
-          width: idx % 2 === 0 ? 3.2 : 5.2,
-          colorIndex: idx % 4,
+          speed: isCeremony ? 0.76 + (idx % 4) * 0.24 : 0.7 + (idx % 3) * 0.2,
+          length: isCeremony
+            ? idx % 2 === 0
+              ? 16 + (idx % 3) * 4
+              : 9 + (idx % 3) * 2.5
+            : idx % 2 === 0
+              ? 12 + (idx % 2) * 3
+              : 8.5,
+          width: isCeremony ? (idx % 2 === 0 ? 3.4 : 5.4) : idx % 2 === 0 ? 2.8 : 4.2,
+          colorIndex: isCeremony ? idx % 4 : idx % 2 === 0 ? 0 : 1,
           kind: idx % 2 === 0 ? 'needle' : 'diamond',
         };
       });
 
-      const tethers: TetherSpec[] = hasXpPayoff
+      const tethers: TetherSpec[] = isCeremony
         ? (() => {
             const targets = resolveEnergyTargets(detail.x, detail.y);
             return Array.from({ length: 3 }, (_, idx) => {
               const target = targets[idx % targets.length];
               const midX = (detail.x + target.tx) * 0.5;
               const midY = (detail.y + target.ty) * 0.5;
-              const bend = (idx - 1) * 44;
+              const bend = (idx - 1) * 48;
               return {
                 tx: target.tx + (idx - 1) * 10,
                 ty: target.ty + (idx - 1) * 6,
                 cx: midX + bend,
-                cy: midY - 36 - Math.abs(bend) * 0.4,
-                delayMs: idx * 35,
+                cy: midY - 40 - Math.abs(bend) * 0.4,
+                delayMs: idx * 32,
                 colorIndex: idx,
               };
             });
@@ -411,9 +469,9 @@ export const MechaVfxLayer: React.FC<MechaVfxLayerProps> = () => {
         x: detail.x,
         y: detail.y,
         bornAt: performance.now(),
-        durationMs: hasXpPayoff ? 660 : 480,
-        slashAngle: -0.58 + (counterRef.current % 3) * 0.18,
-        hasXpPayoff,
+        durationMs: isCeremony ? 680 : 400,
+        slashAngle: -0.56 + (counterRef.current % 3) * 0.18,
+        tier,
         customColor: detail.color,
         shards,
         tethers,
@@ -425,25 +483,28 @@ export const MechaVfxLayer: React.FC<MechaVfxLayerProps> = () => {
         rafRef.current = requestAnimationFrame(renderFrame);
       }
 
-      if (hasXpPayoff && detail.xpLabel) {
+      if (detail.xpLabel) {
         const pop: XpPopItem = {
           id,
-          x: detail.x,
-          y: Math.max(24, detail.y - 36),
+          x: detail.badgeX ?? detail.x,
+          y: Math.max(24, (detail.badgeY ?? detail.y) - (isCeremony ? 40 : 22)),
           label: detail.xpLabel,
+          tier,
         };
         setXpPops((prev) => [...prev.slice(-3), pop]);
 
-        const surgeTimer = window.setTimeout(() => {
-          timersRef.current.delete(surgeTimer);
-          window.dispatchEvent(new CustomEvent(MECHA_REACTOR_SURGE_EVENT));
-        }, 210);
-        timersRef.current.add(surgeTimer);
+        if (isCeremony) {
+          const surgeTimer = window.setTimeout(() => {
+            timersRef.current.delete(surgeTimer);
+            window.dispatchEvent(new CustomEvent(MECHA_REACTOR_SURGE_EVENT));
+          }, 200);
+          timersRef.current.add(surgeTimer);
+        }
 
         const cleanupTimer = window.setTimeout(() => {
           timersRef.current.delete(cleanupTimer);
           setXpPops((prev) => prev.filter((item) => item.id !== id));
-        }, 720);
+        }, 700);
         timersRef.current.add(cleanupTimer);
       }
     };
@@ -474,6 +535,7 @@ export const MechaVfxLayer: React.FC<MechaVfxLayerProps> = () => {
       data-testid="mecha-vfx-layer"
       className="pointer-events-none fixed inset-0 z-[10050] overflow-hidden"
     >
+      <style id="vossan-vfx-badge-css">{VFX_BADGE_CSS}</style>
       <canvas
         ref={canvasRef}
         data-testid="mecha-vfx-canvas"
@@ -484,6 +546,7 @@ export const MechaVfxLayer: React.FC<MechaVfxLayerProps> = () => {
           key={pop.id}
           data-vfx-element="true"
           data-vfx-kind="xp-pop"
+          data-tier={pop.tier}
           className="obsidian-vfx-xp-badge z-20"
           style={{
             left: pop.x,
@@ -497,3 +560,5 @@ export const MechaVfxLayer: React.FC<MechaVfxLayerProps> = () => {
     document.body,
   );
 };
+
+export default MechaVfxLayer;

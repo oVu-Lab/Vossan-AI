@@ -2,20 +2,27 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useReducedMotionSafe } from '../design-system/motion';
 import { playInterfaceSound } from '../design-system/sound';
 
-function triggerCoreVfx(x: number, y: number, color: string, sparkCount: number): void {
+function triggerCoreVfx(
+  x: number,
+  y: number,
+  color: string,
+  tier: 'routine' | 'ceremony',
+  sparkCount: number,
+): void {
   if (typeof window === 'undefined' || typeof document === 'undefined' || document.hidden) return;
   if (document.documentElement.dataset.hudIntensity === 'minimal') return;
-  window.dispatchEvent(new CustomEvent('vossan:mecha-vfx', { detail: { x, y, color, sparkCount } }));
+  window.dispatchEvent(
+    new CustomEvent('vossan:mecha-vfx', { detail: { x, y, color, tier, sparkCount } }),
+  );
 }
 
 interface CoreSatellite {
   id: 'habits' | 'focus' | 'xp';
-  code: string;
   label: string;
   value: string;
+  centerTop: string;
   centerPrimary: string;
   centerSub: string;
-  telemetryLine: string;
   darkColor: string;
   lightColor: string;
   sweepDeg: number;
@@ -24,36 +31,33 @@ interface CoreSatellite {
 const SATELLITES: readonly CoreSatellite[] = [
   {
     id: 'habits',
-    code: 'HAB-02',
     label: 'HABITS',
     value: '87%',
+    centerTop: 'HABITS',
     centerPrimary: '87%',
     centerSub: '21-DAY STREAK',
-    telemetryLine: 'HABITS · 5/5 ANCHORS · 0.2ms',
     darkColor: '#2CF6FF',
     lightColor: '#0052CC',
     sweepDeg: 288,
   },
   {
     id: 'focus',
-    code: 'FOC-05',
     label: 'FOCUS',
-    value: '2h14m',
-    centerPrimary: '2h14m',
+    value: '2h 14m',
+    centerTop: 'FOCUS',
+    centerPrimary: '2h 14m',
     centerSub: '4 DEEP BLOCKS',
-    telemetryLine: 'CHRONO LOCK · ZERO DISTRACTION',
     darkColor: '#0EE89A',
     lightColor: '#047857',
     sweepDeg: 242,
   },
   {
     id: 'xp',
-    code: 'XP-12',
-    label: 'RANK',
+    label: 'LEVEL',
     value: 'LV 12',
+    centerTop: 'WAYFINDER',
     centerPrimary: 'LV 12',
-    centerSub: 'WAYFINDER · +320 XP',
-    telemetryLine: 'DUAL-BALANCE XP · 68% TO LV13',
+    centerSub: '68% TO LV 13',
     darkColor: '#FF6B1A',
     lightColor: '#D9480F',
     sweepDeg: 218,
@@ -125,13 +129,6 @@ function useIsDarkTheme(): boolean {
   return isDark;
 }
 
-/**
- * Unobstructed Cut-Obsidian / Honed Ceramic-Titanium Precision Telemetry Core:
- * - Layer 0 (Back SVG): Machined octagonal bezel, 60-tick parametric azimuth ring, uniform 000°/090°/180°/270° compass, chamber backing.
- * - Layer 1 (Energy Canvas, ABOVE chamber backing): Unobstructed plasma arcs, overdrive telemetry filaments, and directional sparks.
- *   Sleeps at 0fps when idle (draws a crisp non-empty calibrated state); wakes on engage/overdrive or pointer impulse.
- * - Layer 2 (Front Transparent SVG): Parametric A-arc gauge, specular inner ring (r=88), and high-legibility center readout with >=20px radial clearance.
- */
 export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = true }) => {
   const reducedMotion = useReducedMotionSafe();
   const isDark = useIsDarkTheme();
@@ -187,12 +184,10 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
 
       ctx.globalCompositeOperation = dark ? 'lighter' : 'source-over';
 
-      // 1. Annular luminous energy band (r = 89..109, completely outside center text r<=62)
       const outerR = 107 * scale;
       const midR = 99 * scale;
       const innerR = 90 * scale;
 
-      // Subtle radial energy halo inside chamber rim
       const grad = ctx.createRadialGradient(cx, cy, innerR * 0.85, cx, cy, chamberR);
       if (dark) {
         grad.addColorStop(0, 'rgba(44, 246, 255, 0)');
@@ -208,7 +203,6 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
       ctx.fillStyle = grad;
       ctx.fillRect(cx - chamberR, cy - chamberR, chamberR * 2, chamberR * 2);
 
-      // 2. Primary high-voltage plasma arc segments (crisp, always visible in idle + boosted in engaged)
       const arcCount = engaged ? 4 : 3;
       for (let k = 0; k < arcCount; k += 1) {
         const baseA = phase * (engaged ? 1.45 : 0.4) + (k * Math.PI * 2) / arcCount;
@@ -220,7 +214,6 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
         ctx.arc(cx, cy, outerR - (k % 2) * 4 * scale, baseA, baseA + span);
         ctx.stroke();
 
-        // Sharp plasma crackle filament hugging the arc
         ctx.strokeStyle = dark ? '#F0FCFF' : '#0B1220';
         ctx.lineWidth = 1.15 * scale;
         ctx.globalAlpha = dark ? (engaged ? 0.82 : 0.52) : engaged ? 0.68 : 0.45;
@@ -239,7 +232,6 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
         ctx.stroke();
       }
 
-      // 3. Radial overdrive energy conduits (8 precision spokes in the annular band)
       const spokeCount = engaged ? 12 : 8;
       for (let i = 0; i < spokeCount; i += 1) {
         const a = -phase * 0.7 + (i * Math.PI * 2) / spokeCount;
@@ -254,9 +246,8 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
         ctx.stroke();
       }
 
-      // 4. Impulse surge ring on click/lock-on
       if (impulse > 0.02) {
-        const pulseR = innerR + (1 - impulse) * (chamberR - innerR);
+        const pulseR = Math.max(1, innerR + (1 - impulse) * (chamberR - innerR));
         ctx.strokeStyle = signal;
         ctx.lineWidth = 2.8 * impulse * scale;
         ctx.globalAlpha = impulse * 0.95;
@@ -272,7 +263,6 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
     [],
   );
 
-  // Paint immediately on state/theme change; only run rAF when engaged or decaying an impulse (0fps idle!)
   useEffect(() => {
     drawChamberCanvas(
       phaseRef.current,
@@ -296,10 +286,10 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
     const tick = (now: number) => {
       rafRef.current = 0;
       if (document.hidden) return;
-      const dt = Math.min(0.05, (now - last) / 1000);
+      const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
       last = now;
       phaseRef.current += dt * (isEngaged ? 1.85 : 0.9);
-      impulseRef.current = Math.max(0, impulseRef.current - dt * 1.6);
+      impulseRef.current = Math.max(0, Math.min(1, impulseRef.current - dt * 1.6));
 
       drawChamberCanvas(
         phaseRef.current,
@@ -325,12 +315,22 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
     };
   }, [accentColor, drawChamberCanvas, emeraldAccent, isDark, isEngaged, reducedMotion, secondaryAccent]);
 
-  const handleCoreEngage = () => {
+  const handleCoreEngage = (e: React.MouseEvent<HTMLButtonElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
     impulseRef.current = 1;
     const nextEngaged = !manualEngaged;
     setManualEngaged(nextEngaged);
     if (!nextEngaged) setLockedId(null);
     playInterfaceSound(nextEngaged ? 'focusStart' : 'toggle');
+    if (nextEngaged) {
+      triggerCoreVfx(
+        rect.left + rect.width * 0.5,
+        rect.top + rect.height * 0.5,
+        isDark ? '#2CF6FF' : '#0052CC',
+        'ceremony',
+        14,
+      );
+    }
   };
 
   const handleSatelliteToggle = (sat: CoreSatellite, e: React.MouseEvent<HTMLButtonElement>) => {
@@ -340,7 +340,15 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
     setLockedId(willLock ? sat.id : null);
     if (willLock) setManualEngaged(true);
     playInterfaceSound(willLock ? 'confirm' : 'toggle');
-    triggerCoreVfx(rect.left + rect.width / 2, rect.top + rect.height / 2, isDark ? sat.darkColor : sat.lightColor, 10);
+    if (willLock) {
+      triggerCoreVfx(
+        rect.left + rect.width / 2,
+        rect.top + rect.height / 2,
+        isDark ? sat.darkColor : sat.lightColor,
+        'routine',
+        5,
+      );
+    }
   };
 
   const gaugeSweep = activeSat ? activeSat.sweepDeg : isEngaged ? 295 : 228;
@@ -349,7 +357,7 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
 
   return (
     <div
-      className={`relative mx-auto w-full max-w-[420px] flex flex-col items-center gap-3.5 ${poweredOn ? 'opacity-100' : 'opacity-0'}`}
+      className={`relative mx-auto w-full max-w-[410px] flex flex-col items-center gap-4 ${poweredOn ? 'opacity-100' : 'opacity-0'}`}
       data-testid="welcome-command-core"
       data-core-state={isEngaged ? 'engaged' : 'standby'}
     >
@@ -359,15 +367,11 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
         onClick={handleCoreEngage}
         data-testid="hero-core-engage-btn"
         aria-pressed={isEngaged}
-        aria-label={isEngaged ? 'Disengage Vossan command core overdrive' : 'Engage Vossan command core overdrive'}
+        aria-label={isEngaged ? 'Return command core to standby' : 'Engage command core overdrive'}
         className="group relative mx-auto w-full max-w-[332px] sm:max-w-[356px] aspect-square flex items-center justify-center cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--obs-cyan)]"
       >
-        {/* LAYER 0: Back Machined Obsidian Housing, 60-Tick Azimuth Ring & Uniform Compass */}
-        <svg
-          viewBox="0 0 400 400"
-          className="absolute inset-0 w-full h-full z-0"
-          aria-hidden="true"
-        >
+        {/* LAYER 0: Machined Obsidian Housing, 60-Tick Azimuth Ring & Uniform Compass */}
+        <svg viewBox="0 0 400 400" className="absolute inset-0 w-full h-full z-0" aria-hidden="true">
           <defs>
             <radialGradient id="obsChamberBacking" cx="50%" cy="38%" r="65%">
               <stop offset="0%" stopColor={isDark ? '#111b2c' : '#e6eef8'} />
@@ -380,7 +384,6 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
             </linearGradient>
           </defs>
 
-          {/* 60-Tick Parametric Azimuth Bezel */}
           <g>
             {AZIMUTH_TICKS.map((t) => (
               <line
@@ -404,7 +407,6 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
             ))}
           </g>
 
-          {/* Uniform Compass Degree Labels (000° / 090° / 180° / 270°, >=15px clearance from ticks) */}
           <g
             fontFamily="var(--font-mono)"
             fontSize="10"
@@ -426,7 +428,6 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
             </text>
           </g>
 
-          {/* Outer Machined Octagonal Obsidian Armor */}
           <polygon
             points={OUTER_OCTAGON}
             fill={isDark ? '#090e18' : '#f8fafc'}
@@ -442,7 +443,6 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
             strokeDasharray={isEngaged ? '18 6' : '10 8'}
           />
 
-          {/* 12 Mechanical Aperture Fins (shift outward when engaged) */}
           <g
             style={{
               transformOrigin: '200px 200px',
@@ -460,7 +460,6 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
             ))}
           </g>
 
-          {/* Recessed Chamber Backing Disc (Canvas renders ABOVE this disc!) */}
           <circle
             cx={CX}
             cy={CY}
@@ -472,7 +471,7 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
           />
         </svg>
 
-        {/* LAYER 1: Unobstructed Cyber Energy & Arc Canvas (ABOVE chamber backing, BELOW center typography) */}
+        {/* LAYER 1: Unobstructed Cyber Energy & Arc Canvas */}
         <canvas
           ref={canvasRef}
           data-testid="hero-core-canvas"
@@ -480,14 +479,13 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
           className="pointer-events-none absolute inset-0 w-full h-full z-10"
         />
 
-        {/* LAYER 2: Front Transparent-Center Precision Gauge & High-Legibility Readout */}
+        {/* LAYER 2: Front Transparent-Center Precision Gauge & Readout */}
         <svg
           viewBox="0 0 400 400"
           className="pointer-events-none absolute inset-0 w-full h-full z-20"
           role="img"
           aria-label={`Vossan command core ${isEngaged ? 'engaged' : 'standby'}: ${activeSat ? activeSat.centerPrimary : 'READY'}`}
         >
-          {/* Gauge Track & Parametric Progress Arc (r = 98) */}
           <path
             d={trackPath}
             fill="none"
@@ -504,7 +502,6 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
             style={{ transition: reducedMotion ? 'none' : 'stroke 200ms ease' }}
           />
 
-          {/* Inner Specular Containment Ring (r = 88 -> guarantees >=20px clearance around all interior text) */}
           <circle
             cx={CX}
             cy={CY}
@@ -515,7 +512,6 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
             strokeWidth="1.6"
           />
 
-          {/* Center Telemetry Typography (strictly bounded within r <= 62 inside r=88 ring) */}
           <text
             x={CX}
             y="160"
@@ -528,7 +524,7 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
             fontFamily="var(--font-mono)"
             data-core-interior-text="true"
           >
-            {activeSat ? activeSat.code : 'VOSSAN OS'}
+            {activeSat ? activeSat.centerTop : 'VOSSAN'}
           </text>
           <text
             x={CX}
@@ -557,7 +553,7 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
             fontFamily="var(--font-mono)"
             data-core-interior-text="true"
           >
-            {activeSat ? activeSat.centerSub : 'HABITS · FOCUS · XP'}
+            {activeSat ? activeSat.centerSub : 'DAILY COMMAND'}
           </text>
           <text
             x={CX}
@@ -577,7 +573,7 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
         </svg>
       </button>
 
-      {/* Orthogonal Tactile Channel Switchgear (Zero skewX) */}
+      {/* De-Boxed Tonal Channel Switchgear (Zero Serial Codes, Zero 4-Sided Border Cages) */}
       <div className="relative z-20 w-full grid grid-cols-3 gap-2">
         {SATELLITES.map((sat) => {
           const locked = activeId === sat.id;
@@ -595,16 +591,15 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
               onMouseLeave={() => setHoverId((prev) => (prev === sat.id ? null : prev))}
               onFocus={() => setHoverId(sat.id)}
               onBlur={() => setHoverId((prev) => (prev === sat.id ? null : prev))}
-              className="obsidian-switch group px-2.5 py-2.5 text-left cursor-pointer min-h-[44px]"
-              style={{ borderColor: locked ? satColor : undefined }}
+              className="obsidian-switch group px-3 py-2.5 text-left cursor-pointer min-h-[44px]"
             >
               <span
                 aria-hidden="true"
                 className="pointer-events-none absolute top-0 left-0 right-0 h-[2.5px]"
-                style={{ backgroundColor: satColor, opacity: locked ? 1 : 0.65 }}
+                style={{ backgroundColor: satColor, opacity: locked ? 1 : 0.55 }}
               />
               <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-[9.5px] font-bold tracking-[0.14em] text-[var(--obs-ink-2)]">
+                <span className="font-mono text-[10px] font-bold tracking-[0.14em] text-[var(--obs-ink-2)]">
                   {sat.label}
                 </span>
                 <span
@@ -614,52 +609,14 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
                 />
               </div>
               <p
-                className="mt-1.5 font-display text-[16px] font-bold tabular-nums leading-none"
+                className="mt-1.5 font-display text-[17px] font-bold tabular-nums leading-none"
                 style={{ color: locked ? satColor : 'var(--obs-ink)' }}
               >
                 {sat.value}
               </p>
-              <span className="mt-1 block font-mono text-[8.5px] tracking-[0.12em] text-[var(--obs-ink-muted)]">
-                {sat.code}
-              </span>
             </button>
           );
         })}
-      </div>
-
-      {/* Recessed Vault Telemetry Bus Strip */}
-      <div
-        data-testid="core-telemetry-strip"
-        className="obsidian-well w-full px-3 py-2 flex items-center justify-between gap-2 font-mono text-[9.5px] tracking-[0.12em] uppercase"
-      >
-        <span className="inline-flex items-center gap-2.5 min-w-0 truncate">
-          <span
-            aria-hidden="true"
-            className="h-1.5 w-1.5 shrink-0"
-            style={{ backgroundColor: isEngaged ? accentColor : emeraldAccent }}
-          />
-          <span className="truncate text-[var(--obs-ink)]">
-            {activeSat
-              ? activeSat.telemetryLine
-              : isEngaged
-                ? 'CORE ENGAGED · VAULT 0.2ms · LOCAL DB'
-                : 'VAULT 0.2ms · LOCAL DB · CLICK CORE'}
-          </span>
-        </span>
-        {isEngaged && (
-          <button
-            type="button"
-            onClick={() => {
-              setLockedId(null);
-              setHoverId(null);
-              setManualEngaged(false);
-              playInterfaceSound('toggle');
-            }}
-            className="shrink-0 font-mono text-[9.5px] font-bold text-[var(--obs-cyan)] hover:underline cursor-pointer"
-          >
-            RESET
-          </button>
-        )}
       </div>
     </div>
   );

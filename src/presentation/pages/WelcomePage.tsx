@@ -19,12 +19,13 @@ import {
 } from '../marketing/WelcomeSections';
 
 const WelcomeLiveDemo = React.lazy(() => import('../marketing/WelcomeLiveDemo'));
+const LazyMechaVfxLayer = React.lazy(() => import('../design-system/MechaVfxLayer'));
 
-const HERO_SPEC_ITEMS = [
-  { code: 'DB', label: 'Local IndexedDB', tone: 'var(--obs-emerald)' },
-  { code: 'ENC', label: 'AES-256-GCM', tone: 'var(--obs-cyan)' },
-  { code: 'AI', label: 'BYOK AI', tone: 'var(--obs-signal)' },
-  { code: 'COST', label: '$0 Forever', tone: 'var(--obs-emerald)' },
+const HERO_OUTCOMES = [
+  { label: 'Stays on your device', tone: 'var(--obs-emerald)' },
+  { label: 'Private by default', tone: 'var(--obs-cyan)' },
+  { label: 'Bring your own AI', tone: 'var(--obs-signal)' },
+  { label: 'Free forever', tone: 'var(--obs-emerald)' },
 ] as const;
 
 const CockpitSkeleton: React.FC = () => (
@@ -90,38 +91,33 @@ export const WelcomePage: React.FC = () => {
         jsonLd={[buildSoftwareApplicationJsonLd(), buildOrganizationJsonLd(), buildFaqJsonLd()]}
       />
 
-      {/* Flagship Cut-Obsidian / Honed Ceramic Hero Stage */}
+      {/* Page-level lazy VFX portal (outside content-visibility: auto so Hero Core VFX always fires) */}
+      <Suspense fallback={null}>
+        <LazyMechaVfxLayer suppressAmbient />
+      </Suspense>
+
+      {/* Monolithic De-Boxed Cut-Obsidian / Honed Ceramic Hero Plane */}
       <section
         ref={heroRef}
         aria-labelledby="hero-title"
-        className="relative max-w-7xl mx-auto px-4 sm:px-6 pt-6 sm:pt-8 pb-8 lg:pb-10"
+        className="relative max-w-7xl mx-auto px-4 sm:px-6 pt-6 sm:pt-8 pb-8 lg:pb-12"
       >
-        <div className="obsidian-hero-stage relative overflow-hidden px-7 sm:px-9 lg:px-11 py-8 sm:py-10">
-          {/* Precision Registration Corner Ticks (Sole Framing Layer — Zero Diagonal Streaks) */}
-          <span aria-hidden="true" className="pointer-events-none absolute top-2 left-2 w-3 h-3 border-t-2 border-l-2 border-[var(--obs-cyan)]" />
-          <span aria-hidden="true" className="pointer-events-none absolute top-2 right-2 w-3 h-3 border-t-2 border-r-2 border-[var(--obs-cyan)]" />
-          <span aria-hidden="true" className="pointer-events-none absolute bottom-2 left-2 w-3 h-3 border-b-2 border-l-2 border-[var(--obs-signal)]" />
-          <span aria-hidden="true" className="pointer-events-none absolute bottom-2 right-2 w-3 h-3 border-b-2 border-r-2 border-[var(--obs-signal)]" />
+        <div className="obsidian-plane relative overflow-hidden px-6 sm:px-10 lg:px-12 py-8 sm:py-11">
+          {/* Four precision registration corner ticks */}
+          <span aria-hidden="true" className="pointer-events-none absolute top-2.5 left-2.5 w-3 h-3 border-t-2 border-l-2 border-[var(--obs-cyan)]" />
+          <span aria-hidden="true" className="pointer-events-none absolute top-2.5 right-2.5 w-3 h-3 border-t-2 border-r-2 border-[var(--obs-cyan)]" />
+          <span aria-hidden="true" className="pointer-events-none absolute bottom-2.5 left-2.5 w-3 h-3 border-b-2 border-l-2 border-[var(--obs-signal)]" />
+          <span aria-hidden="true" className="pointer-events-none absolute bottom-2.5 right-2.5 w-3 h-3 border-b-2 border-r-2 border-[var(--obs-signal)]" />
 
-          {/* Top Telemetry Horizon Bar */}
-          <div className="relative z-10 flex flex-wrap items-center justify-between gap-2.5 pb-4 mb-6 border-b border-[var(--obs-plate-border)]">
-            <div className="inline-flex flex-wrap items-center gap-x-3 gap-y-1.5">
-              <span className="obsidian-anchor-tag">LOCAL-FIRST OS</span>
-              <span className="inline-flex items-center gap-2 font-mono text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[var(--obs-ink-2)]">
-                <span aria-hidden="true" className="h-1.5 w-1.5 bg-[var(--obs-emerald)]" />
-                <span>NO BEHAVIORAL TRACKING</span>
-                <span aria-hidden="true" className="opacity-45">·</span>
-                <span className="text-[var(--obs-emerald)]">VAULT 0.2ms</span>
-              </span>
-            </div>
-            <div className="hidden md:flex items-center gap-2.5 font-mono text-[10px] uppercase tracking-[0.15em] text-[var(--obs-ink-muted)]">
-              <span>PORTAL 01</span>
-              <span className="obsidian-anchor-tag">ONLINE</span>
-            </div>
-          </div>
+          <div className="relative z-10 grid lg:grid-cols-12 gap-9 lg:gap-12 items-center">
+            <div className="lg:col-span-7 min-w-0 space-y-6">
+              <div className="inline-flex items-center gap-3">
+                <span className="obsidian-anchor-tag">FREE · NO ACCOUNT</span>
+                <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--obs-ink-muted)]">
+                  Personal OS
+                </span>
+              </div>
 
-          <div className="relative z-10 grid lg:grid-cols-12 gap-8 lg:gap-10 items-center">
-            <div className="lg:col-span-7 min-w-0 space-y-5 relative">
               <h1 id="hero-title" className="hud-display text-[var(--obs-ink)]">
                 {beforeHighlight}
                 <span className="relative inline-block pb-1.5 text-[var(--obs-cyan)]">
@@ -137,8 +133,8 @@ export const WelcomePage: React.FC = () => {
                 <span className="text-[var(--obs-cyan)]">{afterHighlight}</span>
               </h1>
 
-              <p className="text-base sm:text-[17px] leading-relaxed text-[var(--obs-ink-2)] max-w-xl">
-                {POSITIONING.sub}
+              <p className="text-base sm:text-lg leading-relaxed text-[var(--obs-ink-2)] max-w-xl">
+                Habits, focus, and daily planning in one sharp command deck—private on your device, free forever.
               </p>
 
               <div className="flex flex-col sm:flex-row sm:items-center gap-3 pt-1">
@@ -154,31 +150,24 @@ export const WelcomePage: React.FC = () => {
                   href="#demo"
                   className="obsidian-btn-secondary min-h-[48px] px-5 text-sm cursor-pointer"
                 >
-                  <span>Try the live cockpit</span>
+                  <span>Try it live</span>
                   <ArrowDown className="w-4 h-4 text-[var(--obs-cyan)]" aria-hidden="true" />
                 </a>
               </div>
 
-              {/* Recessed Hardware Architecture Spec Strip */}
+              {/* Clean Hairline-Separated Human Outcomes Row (Zero Nested Boxes) */}
               <ul
-                className="obsidian-well grid grid-cols-2 sm:grid-cols-4 gap-2 p-2.5 text-xs font-mono"
+                className="pt-5 border-t border-[var(--obs-hairline)] grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-2.5"
                 aria-label="Highlights"
               >
-                {HERO_SPEC_ITEMS.map((item) => (
-                  <li key={item.label} className="flex items-center gap-2.5 px-2 py-1">
+                {HERO_OUTCOMES.map((item) => (
+                  <li key={item.label} className="flex items-center gap-2 text-xs sm:text-[13px] font-medium text-[var(--obs-ink-2)]">
                     <span
                       aria-hidden="true"
-                      className="h-2 w-2 shrink-0"
+                      className="h-1.5 w-1.5 shrink-0"
                       style={{ backgroundColor: item.tone }}
                     />
-                    <span className="min-w-0">
-                      <span className="block text-[9px] uppercase tracking-[0.14em] text-[var(--obs-ink-muted)] leading-none">
-                        {item.code}
-                      </span>
-                      <span className="mt-1 block text-[10.5px] font-semibold tracking-[0.05em] uppercase text-[var(--obs-ink)] truncate">
-                        {item.label}
-                      </span>
-                    </span>
+                    <span className="truncate">{item.label}</span>
                   </li>
                 ))}
               </ul>
@@ -209,7 +198,7 @@ export const WelcomePage: React.FC = () => {
       {/* Sticky bottom CTA (mobile only, after hero leaves viewport) */}
       <div
         inert={!showStickyCta}
-        className={`sm:hidden fixed inset-x-0 bottom-0 z-30 px-4 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] bg-[#f3f6fa] dark:bg-[#05070c] border-t border-[var(--obs-plate-border)] transition-transform duration-200 ${
+        className={`sm:hidden fixed inset-x-0 bottom-0 z-30 px-4 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] bg-[#edf1f6] dark:bg-[#04060b] border-t border-[var(--obs-hairline)] transition-transform duration-200 ${
           showStickyCta ? 'translate-y-0' : 'translate-y-full'
         }`}
         data-testid="welcome-sticky-cta"

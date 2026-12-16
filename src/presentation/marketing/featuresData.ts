@@ -119,7 +119,7 @@ export const FEATURE_MODULES: readonly FeatureModule[] = [
     code: 'WRK-06',
     name: 'Workouts',
     icon: 'workouts',
-    tagline: 'Training logs with telemetry.',
+    tagline: 'Sets, reps, and load progression.',
     summary:
       'Build workout templates, run guided sessions, and log sets and reps so your training history sits next to the rest of your life data.',
     metaDescription:
