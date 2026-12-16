@@ -3479,3 +3479,339 @@ html[data-hud-intensity='minimal'] .vossan-wave-echo {
     transform: none !important;
   }
 }
+
+
+/* ========================================================================== */
+/* Cut-Obsidian x Electric-Cobalt Mecha HUD + 4-Layer Depth + 4px Gestalt     */
+/* ========================================================================== */
+:root {
+  --sp-micro: 4px;
+  --sp-tight: 8px;
+  --sp-group: 16px;
+  --sp-pad: 24px;
+  --sp-module: 32px;
+  --sp-section: 64px;
+
+  /* Light Mode: Honed Ceramic-Titanium & Sapphire Glass */
+  --obs-l0: #E8EFF8;
+  --obs-l1: #DCE6F3;
+  --obs-l2-bg: linear-gradient(155deg, #FFFFFF 0%, #F4F8FE 54%, #E7EFFA 100%);
+  --obs-cobalt: #0F52E8;
+  --obs-cryo: #0284C7;
+  --obs-ice: #FFFFFF;
+  --obs-amber: #FF5A1F;
+  --obs-emerald: #047857;
+  --obs-accent: #0F52E8;
+  --obs-ink: #060C18;
+  --obs-ink-secondary: #2B3D57;
+  --obs-ink-muted: #4A5F7D;
+  --obs-hairline: rgba(15, 82, 232, 0.16);
+  --obs-rim-ice: #0F52E8;
+  --obs-rim-muted: rgba(15, 82, 232, 0.30);
+  --obs-rim-grad: linear-gradient(135deg, #0F52E8 0%, #38BDF8 36%, rgba(15, 82, 232, 0.22) 72%, rgba(6, 12, 24, 0.14) 100%);
+  --obs-door-hi: #FFFFFF;
+  --obs-door-mid: #EAF1FA;
+  --obs-door-lo: #D4E1F2;
+  --obs-heat-0: rgba(15, 82, 232, 0.11);
+  --obs-shadow: 0 20px 44px -18px rgba(6, 12, 24, 0.20), 0 4px 12px -4px rgba(15, 82, 232, 0.10);
+}
+
+.dark {
+  /* Dark Mode: Cut-Obsidian & Electric Sapphire */
+  --obs-l0: #03060E;
+  --obs-l1: #060B16;
+  --obs-l2-bg: linear-gradient(155deg, #12213B 0%, #091224 44%, #050A14 100%);
+  --obs-cobalt: #1D6BFF;
+  --obs-cryo: #2EE6FF;
+  --obs-ice: #EDF9FF;
+  --obs-amber: #FF5A1F;
+  --obs-emerald: #00E599;
+  --obs-accent: #2EE6FF;
+  --obs-ink: #EDF9FF;
+  --obs-ink-secondary: #AFC6E2;
+  --obs-ink-muted: #7F9DBE;
+  --obs-hairline: rgba(124, 232, 255, 0.14);
+  --obs-rim-ice: #EAF7FF;
+  --obs-rim-muted: rgba(124, 232, 255, 0.28);
+  --obs-rim-grad: linear-gradient(135deg, #EAF7FF 0%, #2EE6FF 22%, #1D6BFF 52%, rgba(18, 33, 59, 0.45) 84%, rgba(3, 6, 14, 0.92) 100%);
+  --obs-door-hi: #182E52;
+  --obs-door-mid: #0C182E;
+  --obs-door-lo: #050A15;
+  --obs-heat-0: rgba(29, 107, 255, 0.14);
+  --obs-shadow: 0 24px 48px -18px rgba(0, 0, 0, 0.90), 0 0 0 1px rgba(29, 107, 255, 0.08);
+}
+
+@layer components {
+  .obs-page {
+    background-color: var(--obs-l0);
+  }
+
+  .obs-route-backdrop {
+    background:
+      radial-gradient(ellipse 72% 58% at 18% 14%, rgba(29, 107, 255, 0.16) 0%, transparent 62%),
+      radial-gradient(ellipse 56% 52% at 86% 24%, rgba(46, 230, 255, 0.11) 0%, transparent 60%),
+      var(--obs-l0);
+  }
+
+  :root:not(.dark) .obs-route-backdrop {
+    background:
+      radial-gradient(ellipse 70% 56% at 18% 12%, rgba(15, 82, 232, 0.09) 0%, transparent 62%),
+      radial-gradient(ellipse 52% 48% at 84% 26%, rgba(2, 132, 199, 0.08) 0%, transparent 60%),
+      var(--obs-l0);
+  }
+
+  .obs-header,
+  .obs-footer {
+    background-color: rgba(3, 6, 14, 0.88);
+  }
+
+  :root:not(.dark) .obs-header,
+  :root:not(.dark) .obs-footer {
+    background-color: rgba(232, 239, 248, 0.92);
+  }
+
+  /* Inverted Anchor Slab (Solid Obsidian in Light, Specular Ice-White in Dark) */
+  .obs-invert-slab {
+    display: inline-flex;
+    align-items: center;
+    background-color: #060C18;
+    color: #F2F8FF;
+    border-left: 3px solid #0F52E8;
+  }
+
+  .dark .obs-invert-slab {
+    background-color: #EDF9FF;
+    color: #03060E;
+    border-left: 3px solid #1D6BFF;
+  }
+
+  /* L1 Sunken Machined Bay / Recessed Instrument Well */
+  .obs-well {
+    background-color: var(--obs-l1);
+    box-shadow: inset 0 4px 12px rgba(6, 12, 24, 0.11), inset 0 -1px 0 rgba(255, 255, 255, 0.85);
+  }
+
+  .dark .obs-well {
+    box-shadow: inset 0 6px 18px rgba(0, 0, 0, 0.88), inset 0 -1px 0 rgba(96, 198, 255, 0.16);
+  }
+
+  /* 100% Sealed Double-Layer Asymmetric 2-Corner 45deg Chamfer (14px TL & BR) */
+  .obs-chamfer {
+    position: relative;
+    padding: 1.5px;
+    background: var(--obs-rim-grad);
+    clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
+    filter: drop-shadow(0 20px 32px rgba(0, 0, 0, 0.65));
+  }
+
+  :root:not(.dark) .obs-chamfer {
+    filter: drop-shadow(0 14px 26px rgba(6, 12, 24, 0.14));
+  }
+
+  /* Pointer-tracked Fresnel rim glint on outer 1.5px metallic bevel */
+  .obs-pointer-reactive::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(
+      260px circle at var(--mx, 20%) var(--my, 16%),
+      rgba(237, 249, 255, 0.96) 0%,
+      rgba(46, 230, 255, 0.62) 32%,
+      rgba(29, 107, 255, 0.22) 58%,
+      transparent 76%
+    );
+    z-index: 0;
+  }
+
+  :root:not(.dark) .obs-pointer-reactive::before {
+    background: radial-gradient(
+      260px circle at var(--mx, 20%) var(--my, 16%),
+      rgba(15, 82, 232, 0.85) 0%,
+      rgba(2, 132, 199, 0.35) 36%,
+      transparent 74%
+    );
+  }
+
+  .obs-chamfer-face {
+    position: relative;
+    z-index: 1;
+    background: var(--obs-l2-bg);
+    clip-path: polygon(13px 0, 100% 0, 100% calc(100% - 13px), calc(100% - 13px) 100%, 0 100%, 0 13px);
+  }
+
+  /* Subtle pointer-tracked Fresnel surface sheen on satin obsidian face */
+  .obs-pointer-reactive > .obs-chamfer-face::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(
+      340px circle at var(--mx, 20%) var(--my, 16%),
+      rgba(46, 230, 255, 0.11) 0%,
+      rgba(29, 107, 255, 0.05) 38%,
+      transparent 70%
+    );
+    z-index: 0;
+  }
+
+  :root:not(.dark) .obs-pointer-reactive > .obs-chamfer-face::after {
+    background: radial-gradient(
+      340px circle at var(--mx, 20%) var(--my, 16%),
+      rgba(15, 82, 232, 0.06) 0%,
+      transparent 68%
+    );
+  }
+
+  .obs-chamfer-face > * {
+    position: relative;
+    z-index: 1;
+  }
+
+  /* Compact 10px Sealed Asymmetric Chamfer (Secondary Trigger) */
+  .obs-chamfer-sm {
+    position: relative;
+    padding: 1.5px;
+    background: var(--obs-rim-grad);
+    clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+    transition: transform 120ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .obs-chamfer-sm:active {
+    transform: translateY(2px);
+  }
+
+  .obs-chamfer-sm-face {
+    background: var(--obs-l2-bg);
+    clip-path: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px);
+  }
+
+  /* Primary Sealed Asymmetric-Chamfer Ignition CTA (LAUNCH VOSSAN) */
+  .obs-cta {
+    position: relative;
+    padding: 1.5px;
+    background: linear-gradient(135deg, #EDF9FF 0%, #2EE6FF 34%, #1D6BFF 74%, #0B2D7A 100%);
+    clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
+    filter: drop-shadow(0 12px 24px rgba(29, 107, 255, 0.34));
+    transition: transform 120ms cubic-bezier(0.16, 1, 0.3, 1), filter 160ms ease;
+  }
+
+  .obs-cta:hover {
+    filter: drop-shadow(0 16px 28px rgba(46, 230, 255, 0.44));
+  }
+
+  .obs-cta:active {
+    transform: translateY(2px);
+  }
+
+  .obs-cta-face {
+    background: linear-gradient(155deg, #16387A 0%, #0A1D44 52%, #061026 100%);
+    color: #EDF9FF;
+    clip-path: polygon(11px 0, 100% 0, 100% calc(100% - 11px), calc(100% - 11px) 100%, 0 100%, 0 11px);
+  }
+
+  .obs-cta-sm {
+    background: linear-gradient(155deg, #1D6BFF 0%, #1042B5 100%);
+    color: #EDF9FF;
+    clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+    box-shadow: inset 0 1px 0 rgba(237, 249, 255, 0.55), 0 8px 18px -6px rgba(29, 107, 255, 0.48);
+    transition: transform 120ms cubic-bezier(0.16, 1, 0.3, 1), filter 150ms ease;
+  }
+
+  .obs-cta-sm:hover {
+    filter: brightness(1.08);
+  }
+
+  .obs-cta-sm:active {
+    transform: translateY(2px);
+  }
+
+  /* L2 Machined Module Bay (Crisp Specular Bevel + Hover Edge Illumination) */
+  .obs-bay {
+    position: relative;
+    background: var(--obs-l2-bg);
+    box-shadow: var(--obs-shadow), inset 0 1px 0 rgba(237, 249, 255, 0.24), inset 1px 0 0 rgba(46, 230, 255, 0.14);
+    border: 1px solid var(--obs-hairline);
+    transition: border-color 180ms ease, transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  :root:not(.dark) .obs-bay {
+    box-shadow: var(--obs-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  }
+
+  .obs-bay:hover {
+    border-color: var(--obs-cryo);
+    transform: translateY(-2px);
+  }
+
+  /* Tactile Machined Rocker Switchgear (3px Physical Press Depth) */
+  .obs-switch {
+    position: relative;
+    background: var(--obs-l2-bg);
+    color: var(--obs-ink);
+    border: 1px solid var(--obs-hairline);
+    box-shadow: inset 0 1px 0 rgba(237, 249, 255, 0.32), 0 3px 0 rgba(3, 6, 14, 0.72);
+    transition: transform 100ms ease, box-shadow 100ms ease, border-color 140ms ease, background 140ms ease;
+  }
+
+  :root:not(.dark) .obs-switch {
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 3px 0 rgba(6, 12, 24, 0.14);
+  }
+
+  .obs-switch:hover {
+    border-color: var(--obs-cryo);
+  }
+
+  .obs-switch:active,
+  .obs-switch[data-active='true'],
+  .obs-switch[data-locked='true'] {
+    transform: translateY(2px);
+    box-shadow: inset 0 1px 0 rgba(237, 249, 255, 0.45), 0 1px 0 rgba(3, 6, 14, 0.6);
+  }
+
+  .obs-switch[data-active='true'],
+  .obs-switch[data-locked='true'] {
+    background: linear-gradient(155deg, #1D6BFF 0%, #0D3EA8 100%);
+    color: #EDF9FF;
+    border-color: #2EE6FF;
+  }
+
+  /* Armor Vault 2.5D Tilt & Interlocking Door Kinematics */
+  .obs-vault-tilt {
+    transform: rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
+    transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .obs-armor-door {
+    transition: transform 340ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .obs-focus-clamp {
+    transition: transform 280ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .obs-readout-plate {
+    background: rgba(6, 11, 22, 0.86);
+    border: 1px solid rgba(46, 230, 255, 0.32);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.65);
+  }
+
+  :root:not(.dark) .obs-readout-plate {
+    background: rgba(255, 255, 255, 0.94);
+    border: 1px solid rgba(15, 82, 232, 0.34);
+    box-shadow: 0 12px 24px rgba(6, 12, 24, 0.14);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .obs-vault-tilt,
+    .obs-armor-door,
+    .obs-focus-clamp,
+    .obs-bay,
+    .obs-switch,
+    .obs-cta,
+    .obs-chamfer-sm {
+      transition: none !important;
+      transform: none !important;
+    }
+  }
+}
