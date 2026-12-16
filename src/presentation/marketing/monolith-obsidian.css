@@ -1,0 +1,415 @@
+/* ========================================================================== */
+/* Monolith Obsidian × Kinetic Hardware (/welcome & Shared VFX)               */
+/* Scoped in @layer components to preserve Tailwind v4 utility precedence     */
+/* ========================================================================== */
+@layer components {
+  .monolith-welcome {
+    --mo-void: #050608;
+    --mo-plane: #0F1219;
+    --mo-plane-hi: #171C26;
+    --mo-seam: #020305;
+    --mo-hairline: rgba(242, 245, 249, 0.13);
+    --mo-invert-bg: #F2F5F9;
+    --mo-invert-ink: #050608;
+    --mo-ink: #F2F5F9;
+    --mo-ink-2: #B4BCC9;
+    --mo-ink-3: #8D97A7;
+    --mo-ignite: #FF3B1D;
+    --mo-emerald: #00E599;
+    --mo-cryo: #E8F7FF;
+  }
+
+  :root:not(.dark) .monolith-welcome {
+    --mo-void: #EAECEF;
+    --mo-plane: #FFFFFF;
+    --mo-plane-hi: #F4F6F9;
+    --mo-seam: #D3D8E1;
+    --mo-hairline: rgba(7, 9, 13, 0.15);
+    --mo-invert-bg: #07090D;
+    --mo-invert-ink: #F5F7FA;
+    --mo-ink: #07090D;
+    --mo-ink-2: #333B48;
+    --mo-ink-3: #505A6B;
+    --mo-ignite: #E02B00;
+    --mo-emerald: #008A5B;
+    --mo-cryo: #FFFFFF;
+  }
+
+  .mo-header {
+    background-color: color-mix(in srgb, var(--mo-void) 92%, transparent);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--mo-hairline);
+  }
+
+  .mo-invert-slab {
+    background-color: var(--mo-invert-bg);
+    color: var(--mo-invert-ink);
+  }
+
+  .mo-icon-switch {
+    border: 1px solid var(--mo-hairline);
+    background-color: var(--mo-plane);
+    color: var(--mo-ink-2);
+    transition: border-color 140ms ease, color 140ms ease, transform 120ms ease;
+  }
+
+  .mo-icon-switch:hover,
+  .mo-icon-switch[data-active='true'] {
+    border-color: var(--mo-ignite);
+    color: var(--mo-ink);
+  }
+
+  .mo-icon-switch:active {
+    transform: translateY(1px);
+  }
+
+  /* Physical Recessed Mechanical Ignition Trigger */
+  .mo-ignition-btn {
+    position: relative;
+    background-color: var(--mo-invert-bg);
+    color: var(--mo-invert-ink);
+    border: 1px solid var(--mo-invert-bg);
+    box-shadow: 0 3px 0 var(--mo-seam), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+    transition: transform 110ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 110ms ease, background-color 140ms ease, color 140ms ease;
+  }
+
+  .mo-ignition-safety-bar {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 6px;
+    background-color: var(--mo-ignite);
+    transition: width 160ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .mo-ignition-btn:hover {
+    background-color: var(--mo-ignite);
+    border-color: var(--mo-ignite);
+    color: #FFFFFF;
+  }
+
+  .mo-ignition-btn:hover .mo-ignition-safety-bar {
+    background-color: var(--mo-invert-bg);
+  }
+
+  .mo-ignition-btn:active {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 var(--mo-seam);
+  }
+
+  .mo-secondary-btn {
+    background-color: var(--mo-plane);
+    color: var(--mo-ink);
+    border: 1px solid var(--mo-hairline);
+    box-shadow: inset 0 1px 0 rgba(232, 247, 255, 0.08);
+    transition: border-color 140ms ease, background-color 140ms ease, transform 110ms ease;
+  }
+
+  .mo-secondary-btn:hover {
+    border-color: var(--mo-ignite);
+    background-color: var(--mo-plane-hi);
+  }
+
+  .mo-secondary-btn:active {
+    transform: translateY(2px);
+  }
+
+  /* Sculptural Hero Typography & Monolith Accents */
+  .mo-hero-display {
+    font-family: var(--font-display);
+    font-size: clamp(2.8rem, 5.6vw, 4.9rem);
+    font-weight: 900;
+    line-height: 0.98;
+    letter-spacing: -0.04em;
+  }
+
+  .mo-hero-watermark {
+    position: absolute;
+    pointer-events: none;
+    user-select: none;
+    font-family: var(--font-display);
+    font-size: 13rem;
+    font-weight: 900;
+    line-height: 0.82;
+    letter-spacing: -0.06em;
+    color: var(--mo-ink);
+    opacity: 0.04;
+  }
+
+  .mo-seam-bar {
+    padding-bottom: 0.85rem;
+    border-bottom: 1px solid var(--mo-hairline);
+    box-shadow: 0 1px 0 var(--mo-seam);
+  }
+
+  .mo-hero-bay-backdrop {
+    position: absolute;
+    inset: -14px -10px -14px 18px;
+    background-color: var(--mo-plane);
+    border-top: 2px solid var(--mo-ignite);
+    border-right: 1px solid var(--mo-hairline);
+    opacity: 0.55;
+    pointer-events: none;
+    z-index: -1;
+  }
+
+  /* Kinetic Armor Shutter Bay (CommandCore) */
+  .mo-shutter-assembly {
+    background-color: var(--mo-plane);
+    border: 1px solid var(--mo-hairline);
+    padding: 0.75rem;
+    box-shadow: 0 24px 60px -24px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(232, 247, 255, 0.1);
+  }
+
+  :root:not(.dark) .mo-shutter-assembly {
+    box-shadow: 0 22px 48px -24px rgba(7, 9, 13, 0.24), inset 0 1px 0 #FFFFFF;
+  }
+
+  .mo-shutter-header {
+    background-color: var(--mo-plane-hi);
+    border: 1px solid var(--mo-hairline);
+  }
+
+  .mo-vernier-rail {
+    background-color: var(--mo-void);
+    border: 1px solid var(--mo-hairline);
+    color: var(--mo-ink-2);
+  }
+
+  .mo-shutter-chamber {
+    background-color: var(--mo-void);
+    border: 1px solid var(--mo-hairline);
+    box-shadow: inset 0 0 0 1px var(--mo-seam);
+  }
+
+  .mo-hydraulic-rail {
+    position: absolute;
+    top: 12px;
+    bottom: 12px;
+    width: 3px;
+    z-index: 15;
+    background-color: var(--mo-ignite);
+    opacity: 0;
+    transition: opacity 260ms ease;
+    pointer-events: none;
+  }
+
+  .mo-hydraulic-rail-left { left: 15%; }
+  .mo-hydraulic-rail-right { right: 15%; }
+
+  .mo-hydraulic-rail[data-engaged='true'] {
+    opacity: 1;
+    box-shadow: 0 0 12px var(--mo-ignite);
+  }
+
+  .mo-shutter-door {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 50%;
+    z-index: 30;
+    background: linear-gradient(180deg, var(--mo-plane-hi) 0%, var(--mo-plane) 58%, var(--mo-void) 100%);
+    border-top: 1px solid rgba(232, 247, 255, 0.22);
+    transition: transform 320ms cubic-bezier(0.16, 1, 0.3, 1);
+    will-change: transform;
+  }
+
+  :root:not(.dark) .mo-shutter-door {
+    background: linear-gradient(180deg, #FFFFFF 0%, #EEF1F6 60%, #DFE4EC 100%);
+    border-top: 1px solid #FFFFFF;
+  }
+
+  .mo-shutter-door-left {
+    left: 0;
+    border-right: 1px solid var(--mo-seam);
+    transform: translateX(0);
+  }
+
+  .mo-shutter-door-right {
+    right: 0;
+    border-left: 1px solid var(--mo-seam);
+    transform: translateX(0);
+  }
+
+  .mo-shutter-door-left[data-engaged='true'] {
+    transform: translateX(-72%);
+  }
+
+  .mo-shutter-door-right[data-engaged='true'] {
+    transform: translateX(72%);
+  }
+
+  .mo-shutter-latch {
+    position: absolute;
+    top: 50%;
+    width: 8px;
+    height: 44px;
+    transform: translateY(-50%);
+    background-color: var(--mo-seam);
+    border: 1px solid var(--mo-hairline);
+  }
+
+  .mo-shutter-latch-left { right: 6px; }
+  .mo-shutter-latch-right { left: 6px; }
+
+  .mo-shutter-index-mark {
+    position: absolute;
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    color: var(--mo-ink-3);
+  }
+
+  .mo-shutter-seam {
+    position: absolute;
+    top: 10px;
+    bottom: 10px;
+    left: 50%;
+    width: 2px;
+    transform: translateX(-50%);
+    z-index: 35;
+    background-color: var(--mo-ignite);
+    box-shadow: 0 0 12px var(--mo-ignite);
+    transition: opacity 180ms ease;
+    pointer-events: none;
+  }
+
+  .mo-shutter-seam[data-engaged='true'] {
+    opacity: 0;
+  }
+
+  /* Physical Piano-Key / Rocker Switch Bar */
+  .mo-rocker-switch {
+    background-color: var(--mo-plane-hi);
+    color: var(--mo-ink);
+    border: 1px solid var(--mo-hairline);
+    box-shadow: 0 3px 0 var(--mo-seam), inset 0 1px 0 rgba(232, 247, 255, 0.1);
+    transition: transform 110ms ease, box-shadow 110ms ease, background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+  }
+
+  .mo-rocker-switch:hover {
+    border-color: var(--mo-ignite);
+  }
+
+  .mo-rocker-switch[data-active='true'] {
+    background-color: var(--mo-invert-bg);
+    color: var(--mo-invert-ink);
+    border-color: var(--mo-invert-bg);
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 var(--mo-seam);
+  }
+
+  .mo-rocker-led {
+    background-color: var(--mo-ink-3);
+    opacity: 0.45;
+  }
+
+  .mo-rocker-led[data-active='true'] {
+    background-color: var(--mo-ignite);
+    opacity: 1;
+    box-shadow: 0 0 8px var(--mo-ignite);
+  }
+
+  /* Monolith Console & Lower Bays */
+  .mo-console {
+    background-color: var(--mo-plane);
+    border: 1px solid var(--mo-hairline);
+    border-top: 2px solid var(--mo-ignite);
+    box-shadow: 0 24px 64px -28px rgba(0, 0, 0, 0.55);
+  }
+
+  :root:not(.dark) .mo-console {
+    box-shadow: 0 20px 44px -26px rgba(7, 9, 13, 0.18);
+  }
+
+  .mo-console-ledge {
+    background-color: var(--mo-plane-hi);
+    border-bottom: 1px solid var(--mo-hairline);
+  }
+
+  .mo-focus-chamber {
+    background-color: var(--mo-void);
+    border: 1px solid var(--mo-hairline);
+    min-height: 204px;
+  }
+
+  .mo-focus-rail {
+    position: absolute;
+    top: 10px;
+    bottom: 10px;
+    width: 4px;
+    z-index: 15;
+    background-color: var(--mo-ignite);
+    opacity: 0.35;
+    transition: transform 280ms cubic-bezier(0.16, 1, 0.3, 1), opacity 220ms ease;
+  }
+
+  .mo-focus-rail-left { left: 10px; transform: translateX(10px); }
+  .mo-focus-rail-right { right: 10px; transform: translateX(-10px); }
+
+  .mo-focus-rail[data-overdrive='true'] {
+    opacity: 1;
+    transform: translateX(0);
+    box-shadow: 0 0 12px var(--mo-ignite);
+  }
+
+  .mo-bay {
+    background-color: var(--mo-plane);
+    border: 1px solid var(--mo-hairline);
+    transition: border-color 160ms ease, background-color 160ms ease;
+  }
+
+  .mo-bay-flagship {
+    border-top: 2px solid var(--mo-ignite);
+    background-color: var(--mo-plane-hi);
+  }
+
+  a.mo-bay:hover {
+    border-color: var(--mo-ignite);
+  }
+
+  .mo-ambient-hairlines {
+    background-image: linear-gradient(90deg, transparent 0%, var(--mo-hairline) 50%, transparent 100%);
+    background-size: 100% 1px;
+    background-repeat: no-repeat;
+    background-position: 0 56px;
+    opacity: 0.35;
+  }
+
+  /* Portaled Tiered Cyber VFX Floating XP Badge */
+  .mo-vfx-xp-pop {
+    position: fixed;
+    z-index: 96;
+    pointer-events: none;
+    padding: 2px 7px;
+    background-color: #07090D;
+    color: #F2F5F9;
+    border-left: 3px solid var(--vfx-color, #FF3B1D);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    white-space: nowrap;
+    animation: mo-vfx-float 580ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+
+  @keyframes mo-vfx-float {
+    0% { opacity: 0; transform: translate3d(0, 6px, 0) scale(0.92); }
+    18% { opacity: 1; transform: translate3d(0, -4px, 0) scale(1); }
+    100% { opacity: 0; transform: translate3d(0, -26px, 0) scale(0.98); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mo-shutter-door,
+    .mo-focus-rail,
+    .mo-ignition-btn,
+    .mo-rocker-switch {
+      transition: none !important;
+    }
+    .mo-vfx-xp-pop {
+      animation: none !important;
+    }
+  }
+}
