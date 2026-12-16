@@ -1,5 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+if (typeof import.meta !== 'undefined' && (import.meta as { env?: unknown }).env) {
+  void import('./mechaVfxLayer.css');
+}
 
 export const MECHA_VFX_EVENT = 'vossan:mecha-vfx';
 export const MECHA_REACTOR_SURGE_EVENT = 'vossan:reactor-surge';
@@ -58,50 +61,6 @@ interface XpPopItem {
 
 const DARK_PALETTE = ['#2CF6FF', '#0EE89A', '#FF6B1A', '#F4FAFF'];
 const LIGHT_PALETTE = ['#0052CC', '#047857', '#D9480F', '#0B1220'];
-
-const VFX_BADGE_CSS = `
-.obsidian-vfx-xp-badge {
-  position: fixed;
-  transform: translate(-50%, 0);
-  padding: 2px 8px;
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  background: #0b1220;
-  color: #ffffff;
-  border: 1px solid #0052cc;
-  box-shadow: 0 4px 12px rgba(11, 18, 32, 0.28);
-  pointer-events: none;
-  white-space: nowrap;
-  animation: obsidian-xp-float 680ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-.obsidian-vfx-xp-badge[data-tier="ceremony"] {
-  padding: 4px 11px;
-  font-size: 11.5px;
-  font-weight: 800;
-  letter-spacing: 0.11em;
-  border-width: 1.5px;
-  border-color: #d9480f;
-  box-shadow: 0 6px 18px rgba(11, 18, 32, 0.36);
-}
-.dark .obsidian-vfx-xp-badge {
-  background: #060c16;
-  color: #ffffff;
-  border-color: #2cf6ff;
-  box-shadow: 0 0 12px rgba(44, 246, 255, 0.34);
-}
-.dark .obsidian-vfx-xp-badge[data-tier="ceremony"] {
-  border-color: #ff6b1a;
-  box-shadow: 0 0 18px rgba(255, 107, 26, 0.45);
-}
-@keyframes obsidian-xp-float {
-  0% { opacity: 1; transform: translate(-50%, -2px) scale(0.96); }
-  16% { opacity: 1; transform: translate(-50%, -10px) scale(1.03); }
-  74% { opacity: 1; transform: translate(-50%, -24px) scale(1); }
-  100% { opacity: 0; transform: translate(-50%, -36px) scale(0.98); }
-}
-`;
 
 function isVfxSuppressed(): boolean {
   if (typeof window === 'undefined' || typeof document === 'undefined') return true;
@@ -535,7 +494,6 @@ export const MechaVfxLayer: React.FC<MechaVfxLayerProps> = () => {
       data-testid="mecha-vfx-layer"
       className="pointer-events-none fixed inset-0 z-[10050] overflow-hidden"
     >
-      <style id="vossan-vfx-badge-css">{VFX_BADGE_CSS}</style>
       <canvas
         ref={canvasRef}
         data-testid="mecha-vfx-canvas"

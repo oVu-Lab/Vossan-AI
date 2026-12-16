@@ -9,7 +9,9 @@ import { Sheet } from '../design-system/Sheet';
 import { useSoundSettings } from '../design-system/sound';
 import { FEATURE_MODULES } from './featuresData';
 import { GITHUB_URL, LEGAL_DISCLAIMERS, LICENSE_NAME } from './marketingConfig';
-import { WELCOME_OBSIDIAN_CSS } from './welcomeObsidianStyles';
+if (typeof import.meta !== 'undefined' && (import.meta as { env?: unknown }).env) {
+  void import('./welcomeObsidian.css');
+}
 
 export const MARKETING_NAV = [
   { to: '/about', label: 'About' },
@@ -458,7 +460,6 @@ export const MarketingLayout: React.FC<{
   mainClassName?: string;
 }> = ({ children, onLaunch, spotlight = false, mainClassName = '' }) => (
   <div className="obsidian-welcome-root relative min-h-screen flex flex-col overflow-x-clip">
-    <style id="vossan-welcome-obsidian-css">{WELCOME_OBSIDIAN_CSS}</style>
     <a
       href="#main-content"
       className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[70] focus:px-3 focus:py-2 focus:bg-[var(--obs-plate)] focus:text-[var(--obs-ink)]"

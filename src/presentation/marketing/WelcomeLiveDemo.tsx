@@ -5,6 +5,9 @@ import { useReducedMotionSafe } from '../design-system/motion';
 import { playInterfaceSound } from '../design-system/sound';
 import { emitMechaVfx } from '../design-system/MechaVfxLayer';
 import { DEMO_FOCUS, DEMO_HABITS, DEMO_HEATMAP, type DemoHabitItem } from './demoData';
+if (typeof import.meta !== 'undefined' && (import.meta as { env?: unknown }).env) {
+  void import('./welcomeCockpit.css');
+}
 
 export type CockpitTabId = 'planner' | 'focus' | 'habits';
 
@@ -15,67 +18,6 @@ interface MissionItem {
   time: string;
   done: boolean;
 }
-
-const COCKPIT_CSS = `
-.obsidian-cockpit-plane {
-  position: relative;
-  background: var(--obs-plate);
-  box-shadow: var(--obs-plane-shadow);
-}
-.dark .obsidian-cockpit-plane {
-  background: linear-gradient(174deg, #0c1320 0%, #080d16 55%, #060910 100%);
-}
-.obsidian-cockpit-plane::before {
-  content: '';
-  position: absolute;
-  inset: 0 0 auto 0;
-  height: 2px;
-  pointer-events: none;
-  background: linear-gradient(90deg, var(--obs-cyan) 0%, var(--obs-emerald) 55%, var(--obs-signal) 100%);
-}
-.obsidian-check {
-  width: 22px;
-  height: 22px;
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: 1.5px solid var(--obs-hairline-strong);
-  background: var(--obs-plate-recess);
-  transition: background-color 140ms ease, border-color 140ms ease, transform 90ms ease;
-}
-.obsidian-check:active { transform: scale(0.92); }
-.obsidian-check[data-checked='true'] {
-  background: var(--obs-emerald);
-  border-color: var(--obs-emerald);
-  color: #ffffff;
-}
-.dark .obsidian-check[data-checked='true'] { color: #03110a; }
-.obsidian-xp-track {
-  position: relative;
-  overflow: hidden;
-  background: var(--obs-plate-recess);
-}
-.obsidian-xp-trail {
-  position: absolute;
-  inset: 0 auto 0 0;
-  background: var(--obs-signal);
-  transition: width 100ms ease-out;
-}
-.obsidian-xp-fill {
-  position: absolute;
-  inset: 0 auto 0 0;
-  background: linear-gradient(90deg, var(--obs-cyan) 0%, var(--obs-emerald) 100%);
-  transition: width 340ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-.obsidian-xp-fill[data-instant='true'],
-.obsidian-xp-trail[data-instant='true'] {
-  transition: none !important;
-}
-@media (prefers-reduced-motion: reduce) {
-  .obsidian-xp-trail, .obsidian-xp-fill { transition: none; }
-}
-`;
 
 const COCKPIT_TABS: ReadonlyArray<{ id: CockpitTabId; label: string }> = [
   { id: 'planner', label: 'Planner' },
@@ -749,8 +691,6 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
 
   return (
     <section id="demo" aria-labelledby="demo-title" className="relative max-w-7xl mx-auto px-4 sm:px-6 py-14 sm:py-20 scroll-mt-16">
-      <style id="vossan-cockpit-css">{COCKPIT_CSS}</style>
-
       {/* Clean Human Section Header */}
       <div className="space-y-2.5 max-w-3xl">
         <div className="flex items-center gap-3">
