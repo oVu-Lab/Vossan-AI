@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
-import { Github, Menu, Moon, Rocket, Sun, Volume2, VolumeX } from 'lucide-react';
+import { Github, Menu, Moon, Sun, Volume2, VolumeX } from 'lucide-react';
 import { motion, type Variants } from 'motion/react';
 import { LegalFooter } from '../components/LegalFooter';
 import { MeridianMark } from '../design-system/BrandMark';
@@ -63,7 +63,10 @@ export const LaunchCta: React.FC<{
           aria-hidden="true"
           className="pointer-events-none absolute left-1 top-2 bottom-2 w-[3px] bg-[#FF5A1F] shadow-[0_0_8px_rgba(255,90,31,0.65)]"
         />
-        <Rocket className="w-4 h-4 shrink-0 relative z-10 text-[var(--obs-cryo)]" aria-hidden="true" />
+        <svg viewBox="0 0 16 16" className="w-3.5 h-3.5 shrink-0 relative z-10 text-[var(--obs-cryo)]" aria-hidden="true">
+          <path d="M2.5 3L9 8L2.5 13V10.4L5.6 8L2.5 5.6V3Z" fill="currentColor" />
+          <path d="M8.5 3L15 8L8.5 13V10.4L11.6 8L8.5 5.6V3Z" fill="#F4FAFF" fillOpacity="0.9" />
+        </svg>
         {mobileLabel ? (
           <>
             <span className="sm:hidden relative z-10">{mobileLabel}</span>
@@ -172,8 +175,9 @@ export const MarketingHeader: React.FC<{ onLaunch?: () => void }> = ({ onLaunch 
           <span className="font-hud text-sm font-bold tracking-[0.2em] text-[var(--obs-ink)]">
             VOSSAN
           </span>
-          <span className="hidden lg:inline-flex obs-invert-slab px-2 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.14em]">
-            LOCAL OS
+          <span className="hidden lg:inline-flex obs-index-blade font-mono text-[10px] font-bold uppercase tracking-[0.14em]">
+            <span className="obs-index-code">OS</span>
+            <span>LOCAL CORE</span>
           </span>
         </Link>
 
@@ -256,7 +260,7 @@ export const MarketingHeader: React.FC<{ onLaunch?: () => void }> = ({ onLaunch 
           className="block h-full w-full origin-left"
           style={{
             transform: 'scaleX(0)',
-            background: 'linear-gradient(90deg, #1D6BFF 0%, #2EE6FF 82%, #EDF9FF 100%)',
+            background: 'linear-gradient(90deg, #1D6BFF 0%, #2563EB 60%, #38BDF8 100%)',
             boxShadow: '0 0 8px rgba(46, 230, 255, 0.55)',
           }}
         />
@@ -357,18 +361,18 @@ export const SectionTitle: React.FC<{ code: string; title: string; id?: string; 
 }) => (
   <div className="obs-stack-group flex flex-col max-w-3xl">
     <div className="obs-stack-group flex items-center">
-      <span className="obs-invert-slab px-3 py-1 font-mono text-[11px] font-bold uppercase tracking-[0.14em]">
-        {kicker ? `${code} · ${kicker}` : code}
+      <span className="obs-index-blade font-mono text-[11px] font-bold uppercase tracking-[0.14em]">
+        <span className="obs-index-code">{code}</span>
+        {kicker && (
+          <>
+            <span aria-hidden="true" className="opacity-40">·</span>
+            <span>{kicker}</span>
+          </>
+        )}
       </span>
-      <span
-        aria-hidden="true"
-        className="h-[1px] w-24 sm:w-36"
-        style={{
-          background: 'linear-gradient(90deg, #1D6BFF 0%, #2EE6FF 65%, transparent 100%)',
-        }}
-      />
+      <span aria-hidden="true" className="obs-section-rule shrink-0" />
     </div>
-    <h2 id={id} className="hud-h2 text-[var(--obs-ink)]">
+    <h2 id={id} className="hud-h2 tracking-tight text-[var(--obs-ink)]">
       {title}
     </h2>
     {sub && <p className="text-base leading-relaxed text-[var(--obs-ink-secondary)]">{sub}</p>}
@@ -426,7 +430,7 @@ export const MarketingFooter: React.FC = () => (
 );
 
 /* -------------------------------------------------------------------------- */
-/* Public page layout (header + backdrop + footer + rAF pointer Fresnel)      */
+/* Public page layout (header + backdrop + footer)                            */
 /* -------------------------------------------------------------------------- */
 export const MarketingLayout: React.FC<{
   children: React.ReactNode;

@@ -69,6 +69,7 @@ export const WelcomePage: React.FC = () => {
   return (
     <MarketingLayout
       onLaunch={handleLaunch}
+      mainClassName="pb-20 sm:pb-0"
       backdrop={
         <Suspense fallback={<div aria-hidden="true" className="obs-route-backdrop fixed inset-0 z-0" />}>
           <ObsidianPrismBackdrop />
@@ -98,9 +99,11 @@ export const WelcomePage: React.FC = () => {
             <div className="obs-stack-group flex flex-wrap items-center">
               <span
                 data-testid="hero-anchor-slab"
-                className="obs-invert-slab px-3 py-1 font-mono text-xs font-bold uppercase tracking-[0.14em]"
+                className="obs-index-blade font-mono text-xs font-bold uppercase tracking-[0.14em]"
               >
-                FREE · NO ACCOUNT
+                <span className="obs-index-code">00</span>
+                <span aria-hidden="true" className="opacity-40">·</span>
+                <span>FREE · NO ACCOUNT</span>
               </span>
               <span className="obs-stack-tight inline-flex items-center font-mono text-xs uppercase tracking-[0.12em] text-[var(--obs-ink-secondary)]">
                 <span
@@ -113,19 +116,7 @@ export const WelcomePage: React.FC = () => {
 
             <h1 id="hero-title" className="hud-display text-[var(--obs-ink)]">
               {beforeHighlight}
-              <span className="relative inline-block pb-2 text-[var(--obs-accent)] ">
-                heads-up
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute bottom-0 left-0 right-0 h-[2px]"
-                  style={{
-                    background: 'linear-gradient(90deg, #1D6BFF 0%, #38BDF8 64%, #F4FAFF 94%, transparent 100%)',
-                  }}
-                />
-              </span>
-              <span className="text-[var(--obs-accent)] ">
-                {afterHighlight}
-              </span>
+              <span className="text-[var(--obs-accent)]">heads-up{afterHighlight}</span>
             </h1>
 
             <p className="text-base sm:text-lg leading-relaxed text-[var(--obs-ink-secondary)] max-w-xl">
@@ -196,7 +187,7 @@ export const WelcomePage: React.FC = () => {
       <div className="vossan-cv-auto"><PrivacySection /></div>
       <div className="vossan-cv-auto"><HowItWorksSection /></div>
       <div className="vossan-cv-auto"><SocialProofSection /></div>
-      <div className="vossan-cv-auto"><PricingTeaserSection /></div>
+      <div className="vossan-cv-auto"><PricingTeaserSection onLaunch={handleLaunch} /></div>
       <div className="vossan-cv-auto"><FaqSection /></div>
       <div className="vossan-cv-auto"><FinalCtaSection onLaunch={handleLaunch} /></div>
 
