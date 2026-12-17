@@ -37,158 +37,111 @@ const LEVEL_RANKS: Record<number, string> = {
   16: 'APEX',
 };
 
-// 36 calibrated radial vernier ticks around the Focus Overdrive Chamber ring
-const CHAMBER_RADIAL_TICKS = Array.from({ length: 36 }, (_, idx) => {
-  const angle = (idx * 10 * Math.PI) / 180;
-  const major = idx % 3 === 0;
-  const rIn = major ? 92 : 95;
-  const rOut = 101;
-  return {
-    x1: Number((116 + Math.cos(angle) * rIn).toFixed(2)),
-    y1: Number((116 + Math.sin(angle) * rIn).toFixed(2)),
-    x2: Number((116 + Math.cos(angle) * rOut).toFixed(2)),
-    y2: Number((116 + Math.sin(angle) * rOut).toFixed(2)),
-    major,
-  };
+// Calibrated open-margin upper tick arc for the wide Focus optical aperture
+const APERTURE_ARC_TICKS = Array.from({ length: 25 }, (_, i) => {
+  const frac = i / 24;
+  const x = 36 + frac * 348;
+  const arch = Math.sin(frac * Math.PI) * 14;
+  const major = i % 4 === 0;
+  return { x: Number(x.toFixed(1)), y1: Number((24 - arch).toFixed(1)), y2: Number((24 - arch + (major ? 8 : 4)).toFixed(1)), major };
 });
 
 function getRankForLevel(level: number): string {
   return LEVEL_RANKS[level] ?? 'OVERDRIVE';
 }
 
-function project3D(
-  x: number,
-  y: number,
-  z: number,
-  rx: number,
-  ry: number,
-  rz: number,
-  cx: number,
-  cy: number,
-  fov: number,
-): { x: number; y: number } {
-  const cz = Math.cos(rz);
-  const sz = Math.sin(rz);
-  const x1 = x * cz - y * sz;
-  const y1 = x * sz + y * cz;
-  const cxr = Math.cos(rx);
-  const sxr = Math.sin(rx);
-  const y2 = y1 * cxr - z * sxr;
-  const z2 = y1 * sxr + z * cxr;
-  const cyr = Math.cos(ry);
-  const syr = Math.sin(ry);
-  const x3 = x1 * cyr + z2 * syr;
-  const z3 = -x1 * syr + z2 * cyr;
-  const scale = fov / Math.max(80, fov + z3);
-  return { x: cx + x3 * scale, y: cy + y2 * scale };
-}
-
-function drawFocusChamberCanvas(
+/**
+ * Full-width precision optical horizon canvas (height: 40px) along lower Focus aperture.
+ * Renders a razor-thin refracted cold-white -> electric-cobalt light caustic filament
+ * and live remaining-charge progress ruler. Strictly 0fps idle when paused.
+ */
+function drawFocusHorizonCanvas(
   ctx: CanvasRenderingContext2D,
   w: number,
   h: number,
   tSec: number,
   running: boolean,
+  remainingRatio: number,
   isDark: boolean,
 ) {
   ctx.clearRect(0, 0, w, h);
-  const cx = w * 0.5;
-  const cy = h * 0.5;
-  const minDim = Math.min(w, h);
-  const fov = minDim * 1.95;
 
-  ctx.save();
-  ctx.globalCompositeOperation = isDark ? 'lighter' : 'source-over';
+  const midY = h * 0.48;
+  const padX = 16;
+  const span = Math.max(40, w - padX * 2);
 
-  const rings = [
-    {
-      radius: minDim * 0.43,
-      rx: 0.85,
-      ry: tSec * (running ? 1.35 : 0.2),
-      rz: 0.3,
-      color: running ? (isDark ? '#2EE6FF' : '#0F52E8') : isDark ? '#1D6BFF' : '#0F52E8',
-      width: running ? 2.1 : 1.4,
-      alpha: running ? (isDark ? 0.9 : 0.72) : isDark ? 0.45 : 0.35,
-    },
-    {
-      radius: minDim * 0.39,
-      rx: -0.95,
-      ry: -tSec * (running ? 1.65 : 0.15),
-      rz: -0.5,
-      color: running ? '#FF5A1F' : isDark ? '#2EE6FF' : '#0284C7',
-      width: running ? 1.6 : 1.1,
-      alpha: running ? 0.72 : 0.32,
-    },
-  ];
-
-  const steps = 64;
-  for (const ring of rings) {
+  // Calibrated millimeter ruler ticks along bottom edge
+  const tickCount = 32;
+  for (let i = 0; i <= tickCount; i += 1) {
+    const frac = i / tickCount;
+    const x = padX + frac * span;
+    const major = i % 4 === 0;
+    const lit = frac <= remainingRatio;
+    ctx.strokeStyle = lit
+      ? isDark
+        ? 'rgba(56, 189, 248, 0.72)'
+        : 'rgba(15, 82, 232, 0.75)'
+      : isDark
+        ? 'rgba(244, 250, 255, 0.14)'
+        : 'rgba(6, 8, 13, 0.16)';
+    ctx.lineWidth = major ? 1.2 : 0.8;
     ctx.beginPath();
-    for (let i = 0; i <= steps; i += 1) {
-      const a = (i / steps) * Math.PI * 2;
-      const pt = project3D(
-        Math.cos(a) * ring.radius,
-        Math.sin(a) * ring.radius,
-        0,
-        ring.rx,
-        ring.ry,
-        ring.rz,
-        cx,
-        cy,
-        fov,
-      );
-      if (i === 0) ctx.moveTo(pt.x, pt.y);
-      else ctx.lineTo(pt.x, pt.y);
-    }
-    ctx.strokeStyle = ring.color;
-    ctx.globalAlpha = ring.alpha;
-    ctx.lineWidth = ring.width;
+    ctx.moveTo(x, h - 2);
+    ctx.lineTo(x, h - (major ? 10 : 5));
     ctx.stroke();
   }
 
-  // Subtle plasma arcs between unlocked clamp nodes when running
-  if (running) {
-    const arcAngles = [0, Math.PI];
-    for (const baseAng of arcAngles) {
-      const rArc = minDim * 0.45;
-      ctx.beginPath();
-      for (let s = 0; s <= 12; s += 1) {
-        const frac = s / 12;
-        const ang = baseAng - 0.38 + frac * 0.76;
-        const jitter =
-          s === 0 || s === 12 ? 0 : Math.sin(tSec * 22 + s * 3.1 + baseAng) * 4.5 * Math.sin(frac * Math.PI);
-        const px = cx + Math.cos(ang) * (rArc + jitter);
-        const py = cy + Math.sin(ang) * (rArc + jitter);
-        if (s === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
-      }
-      ctx.strokeStyle = isDark ? '#7CE8FF' : '#0F52E8';
-      ctx.globalAlpha = isDark ? 0.75 : 0.58;
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-    }
-  }
-
-  // Soft radial fade around central timer readout
-  ctx.globalCompositeOperation = 'destination-out';
-  ctx.globalAlpha = 1;
-  const maskR = minDim * 0.31;
-  const maskGrad = ctx.createRadialGradient(cx, cy, minDim * 0.16, cx, cy, maskR);
-  maskGrad.addColorStop(0, 'rgba(0, 0, 0, 0.96)');
-  maskGrad.addColorStop(0.68, 'rgba(0, 0, 0, 0.62)');
-  maskGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-  ctx.fillStyle = maskGrad;
+  // Baseline track
+  ctx.strokeStyle = isDark ? 'rgba(244, 250, 255, 0.14)' : 'rgba(6, 8, 13, 0.16)';
+  ctx.lineWidth = 1;
   ctx.beginPath();
-  ctx.arc(cx, cy, maskR, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.moveTo(padX, midY);
+  ctx.lineTo(padX + span, midY);
+  ctx.stroke();
 
+  // Active remaining-charge optical caustic filament
+  const activeSpan = span * Math.max(0.02, Math.min(1, remainingRatio));
+  const steps = 64;
+
+  // Soft electric-cobalt aura pass
+  ctx.save();
+  ctx.globalCompositeOperation = isDark ? 'lighter' : 'source-over';
+  const grad = ctx.createLinearGradient(padX, midY, padX + activeSpan, midY);
+  grad.addColorStop(0, '#1D6BFF');
+  grad.addColorStop(0.68, isDark ? '#38BDF8' : '#0F52E8');
+  grad.addColorStop(1, isDark ? '#F4FAFF' : '#0284C7');
+
+  ctx.beginPath();
+  for (let i = 0; i <= steps; i += 1) {
+    const frac = i / steps;
+    const x = padX + frac * activeSpan;
+    const env = Math.sin(frac * Math.PI);
+    const wave = running
+      ? (Math.sin(frac * 18 - tSec * 7.5) * 4.2 + Math.sin(frac * 37 + tSec * 11.2) * 1.8) * env
+      : Math.sin(frac * 10) * 1.1 * env;
+    const y = midY + wave;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.strokeStyle = isDark ? 'rgba(29, 107, 255, 0.45)' : 'rgba(15, 82, 232, 0.28)';
+  ctx.lineWidth = running ? 6 : 3.5;
+  ctx.stroke();
+
+  // Razor crisp specular core filament
+  ctx.strokeStyle = grad;
+  ctx.lineWidth = running ? 1.8 : 1.3;
+  ctx.stroke();
+
+  // Precision optical cursor pin at active progress tip
+  const tipX = padX + activeSpan;
+  ctx.fillStyle = running ? '#FF5A1F' : isDark ? '#F4FAFF' : '#0F52E8';
+  ctx.fillRect(tipX - 1.5, midY - 6, 3, 12);
   ctx.restore();
 }
 
 export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) => {
   const reducedMotion = useReducedMotionSafe();
   const baseId = useId();
-  const chassisRef = useRef<HTMLDivElement>(null);
   const xpTargetRef = useRef<HTMLDivElement>(null);
   const tabRefs = useRef<Record<ConsoleTabId, HTMLButtonElement | null>>({
     planner: null,
@@ -202,7 +155,7 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
   const [tabDir, setTabDir] = useState<1 | -1>(1);
   const [interacted, setInteracted] = useState(false);
 
-  // Dynamic RPG progression state backed by monotonic totalXp so unchecking deducts cleanly (no infinite XP farming)
+  // Monotonic XP progression (no infinite XP farming on toggle/untoggle)
   const totalXpRef = useRef(BASE_TOTAL_XP);
   const awardedItemXpRef = useRef<Map<string, number>>(new Map());
   const [level, setLevel] = useState(12);
@@ -216,7 +169,7 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
   const [addingTask, setAddingTask] = useState(false);
   const [draftTask, setDraftTask] = useState('');
 
-  // Focus Overdrive Chamber state
+  // Focus state
   const [focusTaskTitle, setFocusTaskTitle] = useState('Draft Q1 learning roadmap');
   const [focusPresetMin, setFocusPresetMin] = useState<25 | 50>(25);
   const [focusRemainingSec, setFocusRemainingSec] = useState(25 * 60);
@@ -229,40 +182,6 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
   // Habits state
   const [habits, setHabits] = useState<DemoHabitItem[]>(() => DEMO_HABITS.map((h) => ({ ...h })));
 
-  // Pointer-tracked rim specular glint on chassis (--mx/--my, zero React setState)
-  useEffect(() => {
-    const el = chassisRef.current;
-    if (!el || reducedMotion || typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
-    if (!window.matchMedia('(pointer: fine)').matches) return;
-
-    let rafId = 0;
-    let clientX = 0;
-    let clientY = 0;
-
-    const update = () => {
-      rafId = 0;
-      const rect = el.getBoundingClientRect();
-      if (rect.width <= 0 || rect.height <= 0) return;
-      const mx = Math.max(0, Math.min(100, ((clientX - rect.left) / rect.width) * 100));
-      const my = Math.max(0, Math.min(100, ((clientY - rect.top) / rect.height) * 100));
-      el.style.setProperty('--mx', `${mx.toFixed(1)}%`);
-      el.style.setProperty('--my', `${my.toFixed(1)}%`);
-    };
-
-    const onMove = (e: PointerEvent) => {
-      clientX = e.clientX;
-      clientY = e.clientY;
-      if (!rafId) rafId = requestAnimationFrame(update);
-    };
-
-    window.addEventListener('pointermove', onMove, { passive: true });
-    return () => {
-      window.removeEventListener('pointermove', onMove);
-      if (rafId) cancelAnimationFrame(rafId);
-    };
-  }, [reducedMotion]);
-
-  // Cleanup XP timers on unmount
   useEffect(() => {
     return () => {
       for (const t of xpTimersRef.current) window.clearTimeout(t);
@@ -279,7 +198,7 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
   }, []);
 
   const applyXpDelta = useCallback(
-    (delta: number, originEl: HTMLElement | null, forceCeremony = false, color = '#2EE6FF') => {
+    (delta: number, originEl: HTMLElement | null, forceCeremony = false, color = '#38BDF8') => {
       setInteracted(true);
       const prevTotal = totalXpRef.current;
       const nextTotal = Math.max(BASE_TOTAL_XP, prevTotal + delta);
@@ -289,7 +208,6 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
       const nextLvl = Math.floor(nextTotal / 100);
       const nextPct = nextTotal % 100;
 
-      // Deduction path (cleanly reverses XP without negative wrap or VFX spam)
       if (delta < 0) {
         for (const t of xpTimersRef.current) window.clearTimeout(t);
         xpTimersRef.current.clear();
@@ -312,7 +230,7 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
         emitMechaVfx({
           x: ox,
           y: oy,
-          color: '#2EE6FF',
+          color: '#38BDF8',
           xpLabel: `LEVEL UP · LV ${nextLvl}`,
           tier: 'ceremony',
         });
@@ -350,7 +268,7 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
     [reducedMotion, scheduleXpTimer],
   );
 
-  // Wall-clock focus countdown tick (zero drift; completion handled cleanly OUTSIDE React setState updaters)
+  // Wall-clock focus countdown tick (zero drift; completion handled cleanly outside setState)
   useEffect(() => {
     if (!focusRunning) {
       focusEndAtRef.current = null;
@@ -370,7 +288,7 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusRunning]);
 
-  // Handle Focus 00:00 completion strictly OUTSIDE React setState updaters
+  // Deterministic 00:00 completion
   useEffect(() => {
     if (!focusRunning || focusRemainingSec > 0) return;
     focusEndAtRef.current = null;
@@ -379,10 +297,13 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
     setFocusTodayMin((prev) => prev + focusPresetMin);
     setFocusSessions((prev) => prev + 1);
     setFocusRemainingSec(focusPresetMin * 60);
-    applyXpDelta(35, focusCanvasRef.current, true, '#2EE6FF');
+    applyXpDelta(35, focusCanvasRef.current, true, '#38BDF8');
   }, [applyXpDelta, focusPresetMin, focusRemainingSec, focusRunning]);
 
-  // Focus Overdrive Chamber live 3D-gyro / plasma canvas (0fps idle when paused & settled)
+  // Full-width precision optical horizon canvas (height: 40px; 0fps idle when paused)
+  const totalFocusSec = focusPresetMin * 60;
+  const remainingRatio = Math.max(0, Math.min(1, focusRemainingSec / totalFocusSec));
+
   useEffect(() => {
     if (activeTab !== 'focus') return;
     const canvas = focusCanvasRef.current;
@@ -390,21 +311,27 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-    const cssSize = 232;
-    canvas.width = Math.round(cssSize * dpr);
-    canvas.height = Math.round(cssSize * dpr);
-
     let rafId = 0;
     const start = performance.now();
 
     const draw = (now: number) => {
       rafId = 0;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const rect = canvas.getBoundingClientRect();
+      const cssW = Math.max(220, Math.round(rect.width || 420));
+      const cssH = 40;
+      const reqW = Math.round(cssW * dpr);
+      const reqH = Math.round(cssH * dpr);
+      if (canvas.width !== reqW || canvas.height !== reqH) {
+        canvas.width = reqW;
+        canvas.height = reqH;
+      }
+
       const isDark = document.documentElement.classList.contains('dark');
       const tSec = reducedMotion ? 0.8 : (now - start) / 1000;
       ctx.save();
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      drawFocusChamberCanvas(ctx, cssSize, cssSize, tSec, focusRunning, isDark);
+      drawFocusHorizonCanvas(ctx, cssW, cssH, tSec, focusRunning, remainingRatio, isDark);
       ctx.restore();
 
       if (focusRunning && !reducedMotion && !document.hidden) {
@@ -422,9 +349,8 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
       if (rafId) cancelAnimationFrame(rafId);
       observer.disconnect();
     };
-  }, [activeTab, focusRunning, reducedMotion]);
+  }, [activeTab, focusRunning, remainingRatio, reducedMotion]);
 
-  // Auto-focus inline + Add task input when disclosed
   useEffect(() => {
     if (addingTask) {
       addInputRef.current?.focus();
@@ -465,7 +391,7 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
       const allCleared = nextTasks.every((t) => t.done);
       const delta = allCleared ? 25 : 15;
       awardedItemXpRef.current.set(key, delta);
-      applyXpDelta(delta, e.currentTarget, allCleared, allCleared ? '#2EE6FF' : '#00E599');
+      applyXpDelta(delta, e.currentTarget, allCleared, allCleared ? '#38BDF8' : '#00E599');
     } else {
       const prevAward = awardedItemXpRef.current.get(key) ?? 0;
       awardedItemXpRef.current.delete(key);
@@ -521,7 +447,7 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
     emitMechaVfx({
       x: rect.left + rect.width * 0.5,
       y: rect.top + rect.height * 0.5,
-      color: starting ? '#2EE6FF' : '#1D6BFF',
+      color: starting ? '#38BDF8' : '#1D6BFF',
       tier: starting ? 'ceremony' : 'routine',
     });
   };
@@ -542,7 +468,7 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
       const allDone = nextHabits.every((h) => h.done);
       const delta = allDone ? 25 : 15;
       awardedItemXpRef.current.set(key, delta);
-      applyXpDelta(delta, e.currentTarget, allDone, allDone ? '#2EE6FF' : '#00E599');
+      applyXpDelta(delta, e.currentTarget, allDone, allDone ? '#38BDF8' : '#00E599');
     } else {
       const prevAward = awardedItemXpRef.current.get(key) ?? 0;
       awardedItemXpRef.current.delete(key);
@@ -578,126 +504,130 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
     playInterfaceSound('toggle');
   };
 
+  const doneTasks = useMemo(() => tasks.filter((t) => t.done).length, [tasks]);
+  const taskRatioPct = Math.round((doneTasks / Math.max(1, tasks.length)) * 100);
+  const nextArmedTask = useMemo(() => tasks.find((t) => !t.done) ?? tasks[0], [tasks]);
+
   const doneHabits = useMemo(() => habits.filter((h) => h.done).length, [habits]);
   const todayHeat = Math.min(4, Math.max(0, doneHabits - 1));
 
-  const totalFocusSec = focusPresetMin * 60;
-  const focusProgress = Math.max(0, Math.min(1, 1 - focusRemainingSec / totalFocusSec));
   const focusMm = String(Math.floor(focusRemainingSec / 60)).padStart(2, '0');
   const focusSs = String(focusRemainingSec % 60).padStart(2, '0');
-  const focusCirc = 2 * Math.PI * 84;
 
   return (
     <div
-      ref={chassisRef}
       data-testid="live-demo-deck"
-      className="obs-chamfer obs-pointer-reactive mt-8 w-full"
+      className="obs-deck-baseplate relative mt-8 w-full"
     >
-      <div className="obs-chamfer-face obs-console-pad flex flex-col">
-        {/* Top Machined Command Ledge: Inverted Level Slab + High-Contrast Ghost XP Bar + Conditional Reset */}
-        <div className="obs-stack-group flex flex-wrap items-center justify-between pb-4 border-b border-[var(--obs-hairline)]">
-          <div className="obs-stack-group flex flex-wrap items-center min-w-0">
+      {/* Corner + optical registration marks on Layer 0 backplate */}
+      <span aria-hidden="true" className="obs-reg-mark top-2 left-2">+</span>
+      <span aria-hidden="true" className="obs-reg-mark top-2 right-2">+</span>
+      <span aria-hidden="true" className="obs-reg-mark bottom-2 left-2">+</span>
+      <span aria-hidden="true" className="obs-reg-mark bottom-2 right-2">+</span>
+
+      {/* Layer 1 & 2: Protruding Overhanging CNC-Beveled Dark-Obsidian Command Bridge */}
+      <div className="obs-deck-bridge obs-group-pad relative z-20 flex flex-wrap items-center justify-between">
+        <div className="obs-stack-group flex flex-wrap items-center min-w-0">
+          <span
+            data-testid="demo-level-slab"
+            className="obs-invert-slab px-3 py-1 font-mono text-xs font-bold uppercase tracking-[0.14em]"
+          >
+            LV {level} · {getRankForLevel(level)}
+          </span>
+
+          <div
+            ref={xpTargetRef}
+            data-vfx-xp-target="true"
+            className="obs-stack-tight flex items-center min-w-[180px] sm:min-w-[220px]"
+          >
+            <div className="obs-xp-track relative h-2 w-32 sm:w-44 overflow-hidden">
+              {/* High-contrast #FF5A1F -> #F4FAFF RPG ghost trail (diffPx === 0 at rest) */}
+              <div
+                data-testid="demo-xp-trail"
+                className="obs-xp-trail absolute inset-y-0 left-0"
+                style={{
+                  width: `${trailPct}%`,
+                  transition: wrapping || reducedMotion ? 'none' : 'width 160ms ease-out',
+                }}
+              />
+              {/* Primary Cobalt-to-Ice fill layer */}
+              <div
+                data-testid="demo-xp-fill"
+                className="absolute inset-y-0 left-0"
+                style={{
+                  width: `${xpPct}%`,
+                  background: 'linear-gradient(90deg, #1D6BFF 0%, #38BDF8 82%, #F4FAFF 100%)',
+                  transition: wrapping || reducedMotion ? 'none' : 'width 240ms cubic-bezier(0.16, 1, 0.3, 1)',
+                }}
+              />
+            </div>
             <span
-              data-testid="demo-level-slab"
-              className="obs-invert-slab px-3 py-1 font-mono text-xs font-bold uppercase tracking-[0.14em]"
+              data-testid="demo-xp-pct"
+              className="font-mono text-xs font-bold tabular-nums text-[var(--obs-cryo)]"
             >
-              LV {level} · {getRankForLevel(level)}
+              {xpPct}%
             </span>
-
-            <div
-              ref={xpTargetRef}
-              data-vfx-xp-target="true"
-              className="obs-stack-tight flex items-center min-w-[180px] sm:min-w-[220px]"
-            >
-              <div className="obs-well relative h-2 w-32 sm:w-44 overflow-hidden">
-                {/* High-contrast Ice-White / Signal Amber trailing RPG ghost bar (at rest: diffPx === 0) */}
-                <div
-                  data-testid="demo-xp-trail"
-                  className="obs-xp-trail absolute inset-y-0 left-0"
-                  style={{
-                    width: `${trailPct}%`,
-                    transition: wrapping || reducedMotion ? 'none' : 'width 160ms ease-out',
-                  }}
-                />
-                {/* Primary Cobalt-to-Cryo fill layer */}
-                <div
-                  data-testid="demo-xp-fill"
-                  className="absolute inset-y-0 left-0"
-                  style={{
-                    width: `${xpPct}%`,
-                    background: 'linear-gradient(90deg, #1D6BFF 0%, #2EE6FF 85%, #EDF9FF 100%)',
-                    transition: wrapping || reducedMotion ? 'none' : 'width 240ms cubic-bezier(0.16, 1, 0.3, 1)',
-                  }}
-                />
-              </div>
-              <span
-                data-testid="demo-xp-pct"
-                className="font-mono text-xs font-bold tabular-nums text-[var(--obs-accent)]"
-              >
-                {xpPct}%
-              </span>
-            </div>
-          </div>
-
-          <div className="obs-stack-group flex items-center">
-            {/* Role=tablist Channel Switcher */}
-            <div
-              role="tablist"
-              aria-label="Interactive console views"
-              onKeyDown={onTabKeyDown}
-              className="obs-well obs-stack-micro inline-flex items-center p-1"
-            >
-              {CONSOLE_TABS.map((t) => {
-                const selected = t.id === activeTab;
-                return (
-                  <button
-                    key={t.id}
-                    ref={(el) => {
-                      tabRefs.current[t.id] = el;
-                    }}
-                    role="tab"
-                    type="button"
-                    id={`${baseId}-tab-${t.id}`}
-                    data-testid={`demo-tab-${t.id}`}
-                    aria-selected={selected}
-                    aria-controls={`${baseId}-panel`}
-                    tabIndex={selected ? 0 : -1}
-                    onClick={() => selectTab(t.id)}
-                    className={`relative min-h-[36px] px-4 font-mono text-xs font-semibold uppercase tracking-[0.12em] cursor-pointer transition-colors ${
-                      selected
-                        ? 'text-[var(--obs-ink)]'
-                        : 'text-[var(--obs-ink-secondary)] hover:text-[var(--obs-ink)]'
-                    }`}
-                  >
-                    {selected && (
-                      <motion.span
-                        layoutId="obs-demo-tab-indicator"
-                        transition={reducedMotion ? { duration: 0 } : { duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-                        aria-hidden="true"
-                        className="pointer-events-none absolute inset-x-1 bottom-0 h-[2px] bg-[var(--obs-cryo)] shadow-[0_0_10px_var(--obs-cryo)]"
-                      />
-                    )}
-                    <span className="relative z-10">{t.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {interacted && (
-              <button
-                type="button"
-                data-testid="demo-reset-btn"
-                onClick={handleResetDemo}
-                className="obs-stack-micro inline-flex items-center min-h-[36px] px-3 font-mono text-xs uppercase tracking-[0.1em] text-[var(--obs-ink-secondary)] hover:text-[var(--obs-accent)] cursor-pointer transition-colors"
-              >
-                <RotateCcw className="w-4 h-4" aria-hidden="true" />
-                <span>Reset demo</span>
-              </button>
-            )}
           </div>
         </div>
 
-        {/* Directional Sliding Tab Viewport (NO mode="wait") */}
+        <div className="obs-stack-group flex items-center">
+          {/* Machined Role=tablist Channel Switcher */}
+          <div
+            role="tablist"
+            aria-label="Interactive console views"
+            onKeyDown={onTabKeyDown}
+            className="obs-stack-micro inline-flex items-center bg-black/50 p-1 border border-white/10"
+          >
+            {CONSOLE_TABS.map((t) => {
+              const selected = t.id === activeTab;
+              return (
+                <button
+                  key={t.id}
+                  ref={(el) => {
+                    tabRefs.current[t.id] = el;
+                  }}
+                  role="tab"
+                  type="button"
+                  id={`${baseId}-tab-${t.id}`}
+                  data-testid={`demo-tab-${t.id}`}
+                  aria-selected={selected}
+                  aria-controls={`${baseId}-panel`}
+                  tabIndex={selected ? 0 : -1}
+                  onClick={() => selectTab(t.id)}
+                  className={`relative min-h-[36px] px-4 font-mono text-xs font-semibold uppercase tracking-[0.12em] cursor-pointer transition-colors ${
+                    selected ? 'text-white' : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  {selected && (
+                    <motion.span
+                      layoutId="obs-demo-tab-indicator"
+                      transition={reducedMotion ? { duration: 0 } : { duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-x-1 bottom-0 h-[2px] bg-[var(--obs-cryo)]"
+                    />
+                  )}
+                  <span className="relative z-10">{t.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {interacted && (
+            <button
+              type="button"
+              data-testid="demo-reset-btn"
+              onClick={handleResetDemo}
+              className="obs-stack-micro inline-flex items-center min-h-[36px] px-3 font-mono text-xs uppercase tracking-[0.1em] text-slate-300 hover:text-[var(--obs-cryo)] cursor-pointer transition-colors"
+            >
+              <RotateCcw className="w-4 h-4" aria-hidden="true" />
+              <span>Reset demo</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Layer 1 Recessed Workbench Body */}
+      <div className="obs-console-pad relative z-10 flex flex-col">
         <div
           id={`${baseId}-panel`}
           role="tabpanel"
@@ -707,287 +637,261 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
           <AnimatePresence initial={false} custom={tabDir}>
             <motion.div
               key={activeTab}
-              initial={reducedMotion ? false : { opacity: 0, x: tabDir * 28 }}
+              initial={reducedMotion ? false : { opacity: 0, x: tabDir * 24 }}
               animate={{ opacity: 1, x: 0 }}
-              exit={reducedMotion ? { opacity: 0 } : { opacity: 0, x: tabDir * -28, position: 'absolute', inset: 0 }}
+              exit={reducedMotion ? { opacity: 0 } : { opacity: 0, x: tabDir * -24, position: 'absolute', inset: 0 }}
               transition={reducedMotion ? { duration: 0 } : { duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
               className="w-full"
             >
               {activeTab === 'planner' && (
-                <div className="obs-stack-group flex flex-col">
-                  <div className="obs-stack-group flex items-center justify-between">
-                    <div className="obs-stack-tight flex items-center">
-                      <h3 className="font-display text-lg font-bold text-[var(--obs-ink)]">Today&apos;s Plan</h3>
-                      <span className="font-mono text-xs tabular-nums text-[var(--obs-ink-muted)]">
-                        {tasks.filter((t) => t.done).length}/{tasks.length} done
+                <div className="obs-stack-pad grid lg:grid-cols-12 items-start">
+                  {/* Left (7 cols): Elevated CNC Obsidian Task Blades */}
+                  <div className="obs-stack-group lg:col-span-7 flex flex-col">
+                    <div className="obs-stack-group flex items-center justify-between">
+                      <div className="obs-stack-tight flex items-center">
+                        <h3 className="font-display text-lg font-bold text-[var(--obs-ink)]">Today&apos;s Plan</h3>
+                        <span className="font-mono text-xs tabular-nums text-[var(--obs-ink-muted)]">
+                          {doneTasks}/{tasks.length} done
+                        </span>
+                      </div>
+
+                      {!addingTask && (
+                        <button
+                          type="button"
+                          data-testid="demo-add-task-trigger"
+                          onClick={() => setAddingTask(true)}
+                          className="obs-switch obs-stack-micro inline-flex items-center px-3 py-2 font-mono text-xs font-semibold uppercase tracking-[0.1em] cursor-pointer"
+                        >
+                          <Plus className="w-4 h-4 text-[var(--obs-accent)]" aria-hidden="true" />
+                          <span>Add task</span>
+                        </button>
+                      )}
+                    </div>
+
+                    {addingTask && (
+                      <form onSubmit={handleAddTaskSubmit} className="obs-cnc-slab obs-stack-tight p-2 flex items-center">
+                        <label htmlFor={`${baseId}-new-task`} className="sr-only">
+                          New task title
+                        </label>
+                        <input
+                          ref={addInputRef}
+                          id={`${baseId}-new-task`}
+                          data-testid="demo-add-task-input"
+                          type="text"
+                          value={draftTask}
+                          onChange={(e) => setDraftTask(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Escape') {
+                              setDraftTask('');
+                              setAddingTask(false);
+                            }
+                          }}
+                          onBlur={() => {
+                            if (!draftTask.trim()) setAddingTask(false);
+                          }}
+                          placeholder="Write a task and press Enter…"
+                          className="flex-1 min-h-[36px] bg-transparent px-2 text-sm text-[var(--obs-ink)] placeholder:text-[var(--obs-ink-muted)] focus:outline-none"
+                        />
+                        <button
+                          type="submit"
+                          className="obs-cta-sm px-4 min-h-[36px] font-mono text-xs font-bold uppercase tracking-[0.1em] cursor-pointer"
+                        >
+                          <span>Add</span>
+                        </button>
+                      </form>
+                    )}
+
+                    <ul className="obs-stack-tight flex flex-col">
+                      {tasks.map((task) => (
+                        <li
+                          key={task.id}
+                          data-testid={`demo-task-row-${task.id}`}
+                          data-done={task.done ? 'true' : 'false'}
+                          className="obs-task-blade flex items-center justify-between gap-3 p-4"
+                        >
+                          <button
+                            type="button"
+                            data-testid={`demo-task-${task.id}`}
+                            aria-pressed={task.done}
+                            onClick={(e) => handleToggleTask(task.id, e)}
+                            className="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer group"
+                          >
+                            <span
+                              aria-hidden="true"
+                              className={`w-5 h-5 shrink-0 inline-flex items-center justify-center transition-colors ${
+                                task.done
+                                  ? 'bg-[#00E599] text-black'
+                                  : 'border border-[var(--obs-rim-muted)] group-hover:border-[var(--obs-cryo)]'
+                              }`}
+                            >
+                              {task.done && <Check className="w-4 h-4 stroke-[2.5]" />}
+                            </span>
+                            <span
+                              className={`text-sm sm:text-base font-medium truncate transition-colors ${
+                                task.done
+                                  ? 'text-[var(--obs-ink-muted)] line-through decoration-[#00E599]/60'
+                                  : 'text-[var(--obs-ink)]'
+                              }`}
+                            >
+                              {task.title}
+                            </span>
+                            <span className="font-mono text-xs text-[var(--obs-ink-muted)] shrink-0">
+                              {task.block}
+                            </span>
+                          </button>
+
+                          <button
+                            type="button"
+                            data-testid={`demo-task-focus-${task.id}`}
+                            onClick={(e) => handleFocusHandoff(task, e)}
+                            className="obs-stack-micro inline-flex items-center min-h-[32px] px-3 font-mono text-xs font-semibold uppercase tracking-[0.1em] text-[var(--obs-accent)] hover:bg-[var(--obs-cobalt)]/15 cursor-pointer transition-colors shrink-0"
+                          >
+                            <Timer className="w-4 h-4" aria-hidden="true" />
+                            <span>Focus</span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  {/* Right (5 cols): Floating Elevated Obsidian Telemetry Slate (Pure Live Data) */}
+                  <aside
+                    aria-label="Daily plan telemetry"
+                    className="obs-cnc-slab obs-panel-pad lg:col-span-5 flex flex-col"
+                  >
+                    <div className="obs-stack-tight flex items-center justify-between">
+                      <span className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--obs-accent)]">
+                        DAILY TELEMETRY
+                      </span>
+                      <span className="font-mono text-[10px] tabular-nums text-[var(--obs-ink-muted)]">
+                        {taskRatioPct}% CLEAR
                       </span>
                     </div>
 
-                    {!addingTask ? (
-                      <button
-                        type="button"
-                        data-testid="demo-add-task-trigger"
-                        onClick={() => setAddingTask(true)}
-                        className="obs-switch obs-stack-micro inline-flex items-center px-3 py-2 font-mono text-xs font-semibold uppercase tracking-[0.1em] cursor-pointer"
-                      >
-                        <Plus className="w-4 h-4 text-[var(--obs-accent)]" aria-hidden="true" />
-                        <span>Add task</span>
-                      </button>
-                    ) : null}
-                  </div>
+                    <div className="obs-stack-tight flex items-baseline justify-between">
+                      <span className="font-display text-4xl font-extrabold tabular-nums text-[var(--obs-ink)] leading-none">
+                        {doneTasks}/{tasks.length}
+                      </span>
+                      <span className="font-mono text-xs tabular-nums text-[var(--obs-ink-secondary)]">
+                        {Math.floor(focusTodayMin / 60)}h {String(focusTodayMin % 60).padStart(2, '0')}m logged
+                      </span>
+                    </div>
 
-                  {addingTask && (
-                    <form onSubmit={handleAddTaskSubmit} className="obs-well obs-stack-tight p-2 flex items-center">
-                      <label htmlFor={`${baseId}-new-task`} className="sr-only">
-                        New task title
-                      </label>
-                      <input
-                        ref={addInputRef}
-                        id={`${baseId}-new-task`}
-                        data-testid="demo-add-task-input"
-                        type="text"
-                        value={draftTask}
-                        onChange={(e) => setDraftTask(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Escape') {
-                            setDraftTask('');
-                            setAddingTask(false);
-                          }
-                        }}
-                        onBlur={() => {
-                          if (!draftTask.trim()) setAddingTask(false);
-                        }}
-                        placeholder="Write a task and press Enter…"
-                        className="flex-1 min-h-[36px] bg-transparent px-2 text-sm text-[var(--obs-ink)] placeholder:text-[var(--obs-ink-muted)] focus:outline-none"
-                      />
-                      <button
-                        type="submit"
-                        className="obs-cta-sm px-4 min-h-[36px] font-mono text-xs font-bold uppercase tracking-[0.1em] cursor-pointer"
-                      >
-                        <span>Add</span>
-                      </button>
-                    </form>
-                  )}
-
-                  {/* Recessed L1 Task List Trough (strict parentPadding 16px >= childGap 12px) */}
-                  <ul className="obs-well divide-y divide-[var(--obs-hairline)]">
-                    {tasks.map((task) => (
-                      <li
-                        key={task.id}
-                        data-testid={`demo-task-row-${task.id}`}
-                        className="flex items-center justify-between gap-3 p-4"
-                      >
-                        <button
-                          type="button"
-                          data-testid={`demo-task-${task.id}`}
-                          aria-pressed={task.done}
-                          onClick={(e) => handleToggleTask(task.id, e)}
-                          className="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer group"
-                        >
+                    {/* Segmented Cobalt-to-Ice Daily Progress Bar */}
+                    <div className="obs-stack-micro flex" aria-hidden="true">
+                      {Array.from({ length: 10 }, (_, idx) => {
+                        const lit = idx < Math.round(taskRatioPct / 10);
+                        return (
                           <span
-                            aria-hidden="true"
-                            className={`w-5 h-5 shrink-0 inline-flex items-center justify-center transition-colors ${
-                              task.done
-                                ? 'bg-[#00E599] text-[#03060E]'
-                                : 'border border-[var(--obs-rim-muted)] group-hover:border-[var(--obs-cryo)]'
-                            }`}
-                          >
-                            {task.done && <Check className="w-4 h-4 stroke-[2.5]" />}
-                          </span>
-                          <span
-                            className={`text-sm sm:text-base font-medium truncate transition-colors ${
-                              task.done
-                                ? 'text-[var(--obs-ink-muted)] line-through decoration-[#00E599]/60'
-                                : 'text-[var(--obs-ink)]'
-                            }`}
-                          >
-                            {task.title}
-                          </span>
-                          <span className="font-mono text-xs text-[var(--obs-ink-muted)] shrink-0">
-                            {task.block}
-                          </span>
-                        </button>
+                            key={idx}
+                            className="h-2 flex-1"
+                            style={{
+                              background: lit
+                                ? idx >= 8
+                                  ? '#F4FAFF'
+                                  : idx >= 5
+                                    ? '#38BDF8'
+                                    : '#1D6BFF'
+                                : 'var(--obs-heat-0)',
+                            }}
+                          />
+                        );
+                      })}
+                    </div>
 
-                        <button
-                          type="button"
-                          data-testid={`demo-task-focus-${task.id}`}
-                          onClick={(e) => handleFocusHandoff(task, e)}
-                          className="obs-stack-micro inline-flex items-center min-h-[32px] px-3 font-mono text-xs font-semibold uppercase tracking-[0.1em] text-[var(--obs-accent)] hover:bg-[var(--obs-cobalt)]/15 cursor-pointer transition-colors shrink-0"
-                        >
-                          <Timer className="w-4 h-4" aria-hidden="true" />
-                          <span>Focus</span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
+                    <div className="obs-stack-micro pt-4 border-t border-[var(--obs-hairline)] flex flex-col">
+                      <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--obs-ink-muted)]">
+                        ARMED FOCUS BLOCK
+                      </span>
+                      <span className="text-sm font-semibold text-[var(--obs-ink)] truncate">
+                        {nextArmedTask?.title ?? focusTaskTitle}
+                      </span>
+                      <span className="font-mono text-xs tabular-nums text-[var(--obs-accent)]">
+                        {nextArmedTask?.block ?? '25m'} · READY
+                      </span>
+                    </div>
+                  </aside>
                 </div>
               )}
 
               {activeTab === 'focus' && (
-                <div className="obs-stack-module grid md:grid-cols-[248px_1fr] items-center">
-                  {/* Sealed 2-Corner 45° Chamfered Recessed Mecha Focus Overdrive Chamber */}
-                  <div className="obs-focus-chamber-wrap mx-auto w-[236px] h-[236px]">
+                <div className="obs-stack-pad grid lg:grid-cols-12 items-center">
+                  {/* Left/Center (7 cols): Wide Sculptural Obsidian Optical Aperture (Zero 236x236 Box, Zero Wireframe Rings) */}
+                  <div
+                    data-testid="focus-overdrive-chamber"
+                    data-running={focusRunning ? 'true' : 'false'}
+                    className="obs-focus-aperture lg:col-span-7 relative overflow-hidden flex flex-col justify-between p-6"
+                  >
+                    {/* Heavy CNC-Beveled Left & Right Armor Shutter Wings (Slide outward +-20px on Start Focus) */}
                     <div
-                      data-testid="focus-overdrive-chamber"
-                      data-running={focusRunning ? 'true' : 'false'}
-                      className="obs-focus-chamber relative w-full h-full flex items-center justify-center overflow-hidden"
+                      data-testid="focus-clamp-left"
+                      aria-hidden="true"
+                      className="obs-shutter-wing obs-shutter-left pointer-events-none absolute inset-y-2 left-5 z-20 w-7"
                     >
-                      <canvas
-                        ref={focusCanvasRef}
-                        aria-hidden="true"
-                        data-testid="focus-chamber-canvas"
-                        className="pointer-events-none absolute inset-0 z-10 h-full w-full"
+                      <span
+                        className="absolute right-1 top-1/2 -translate-y-1/2 h-8 w-[3px]"
+                        style={{ backgroundColor: focusRunning ? '#FF5A1F' : 'var(--obs-cobalt)' }}
                       />
-                      <svg
-                        viewBox="0 0 232 232"
-                        className="pointer-events-none absolute inset-0 z-20 h-full w-full"
-                        role="img"
-                        aria-label={`Focus timer ${focusMm}:${focusSs}, ${focusRunning ? 'running' : 'ready'}`}
-                      >
-                        {/* Calibrated 36-step Radial Vernier Ticks */}
-                        <g aria-hidden="true">
-                          {CHAMBER_RADIAL_TICKS.map((tk, idx) => (
-                            <line
-                              key={idx}
-                              x1={tk.x1}
-                              y1={tk.y1}
-                              x2={tk.x2}
-                              y2={tk.y2}
-                              stroke={tk.major ? 'var(--obs-cryo)' : 'var(--obs-cobalt)'}
-                              strokeOpacity={tk.major ? (focusRunning ? 0.85 : 0.55) : 0.28}
-                              strokeWidth={tk.major ? '1.4' : '0.9'}
-                            />
-                          ))}
-                        </g>
-
-                        {/* Machined Corner Vernier Brackets (visible defined tokens in Dark & Light) */}
-                        <g
-                          data-testid="focus-corner-brackets"
-                          stroke="var(--obs-cryo)"
-                          strokeWidth="1.6"
-                          opacity="0.92"
-                          fill="none"
-                        >
-                          <polyline points="20,8 8,20 8,32" />
-                          <polyline points="204,8 224,8 224,28" />
-                          <polyline points="8,204 8,224 28,224" />
-                          <polyline points="212,224 224,212 224,200" />
-                        </g>
-                        <g stroke="var(--obs-cobalt)" strokeWidth="1" opacity="0.65" fill="none">
-                          <polyline points="210,14 218,14 218,22" />
-                          <polyline points="14,210 14,218 22,218" />
-                        </g>
-
-                        {/* Outer recessed track & energized cobalt-to-cryo remaining-charge arc */}
-                        <circle
-                          cx="116"
-                          cy="116"
-                          r="84"
-                          fill="none"
-                          stroke="var(--obs-hairline)"
-                          strokeWidth="6"
-                        />
-                        <circle
-                          cx="116"
-                          cy="116"
-                          r="84"
-                          fill="none"
-                          stroke={focusRunning ? 'var(--obs-cryo)' : 'var(--obs-cobalt)'}
-                          strokeWidth="6"
-                          strokeLinecap="butt"
-                          strokeDasharray={focusCirc}
-                          strokeDashoffset={focusCirc * focusProgress}
-                          opacity={focusRunning ? 0.95 : 0.55}
-                          transform="rotate(-90 116 116)"
-                          style={{ transition: 'stroke-dashoffset 260ms linear, stroke 240ms ease, opacity 240ms ease' }}
-                        />
-
-                        {/* Left Multi-Part Beveled Mechanical Locking Clamp */}
-                        <g
-                          data-testid="focus-clamp-left"
-                          className="obs-focus-clamp"
-                          style={{
-                            transform: focusRunning ? 'translateX(-12px)' : 'translateX(0px)',
-                          }}
-                        >
-                          <polygon
-                            points="12,86 30,86 39,95 39,137 30,146 12,146 12,134 24,134 24,98 12,98"
-                            fill="var(--obs-door-mid)"
-                            stroke={focusRunning ? 'var(--obs-cryo)' : 'var(--obs-rim-ice)'}
-                            strokeWidth="1.5"
-                          />
-                          <polyline
-                            points="28,92 34,98 34,134 28,140"
-                            fill="none"
-                            stroke="var(--obs-cobalt)"
-                            strokeWidth="1"
-                            strokeOpacity="0.7"
-                          />
-                          <rect
-                            x="16"
-                            y="106"
-                            width="5"
-                            height="20"
-                            fill={focusRunning ? '#FF5A1F' : 'var(--obs-cobalt)'}
-                          />
-                          <circle cx="18" cy="92" r="1.5" fill="var(--obs-rim-ice)" opacity="0.75" />
-                          <circle cx="18" cy="140" r="1.5" fill="var(--obs-rim-ice)" opacity="0.75" />
-                        </g>
-
-                        {/* Right Multi-Part Beveled Mechanical Locking Clamp */}
-                        <g
-                          data-testid="focus-clamp-right"
-                          className="obs-focus-clamp"
-                          style={{
-                            transform: focusRunning ? 'translateX(12px)' : 'translateX(0px)',
-                          }}
-                        >
-                          <polygon
-                            points="220,86 202,86 193,95 193,137 202,146 220,146 220,134 208,134 208,98 220,98"
-                            fill="var(--obs-door-mid)"
-                            stroke={focusRunning ? 'var(--obs-cryo)' : 'var(--obs-rim-ice)'}
-                            strokeWidth="1.5"
-                          />
-                          <polyline
-                            points="204,92 198,98 198,134 204,140"
-                            fill="none"
-                            stroke="var(--obs-cobalt)"
-                            strokeWidth="1"
-                            strokeOpacity="0.7"
-                          />
-                          <rect
-                            x="211"
-                            y="106"
-                            width="5"
-                            height="20"
-                            fill={focusRunning ? '#FF5A1F' : 'var(--obs-cobalt)'}
-                          />
-                          <circle cx="214" cy="92" r="1.5" fill="var(--obs-rim-ice)" opacity="0.75" />
-                          <circle cx="214" cy="140" r="1.5" fill="var(--obs-rim-ice)" opacity="0.75" />
-                        </g>
-                      </svg>
-
-                      {/* Single Massive Countdown Readout */}
-                      <div className="relative z-30 flex flex-col items-center justify-center text-center">
-                        <span
-                          data-testid="demo-focus-readout"
-                          className="font-mono text-4xl font-extrabold tabular-nums tracking-tight text-[var(--obs-ink)] leading-none"
-                        >
-                          {focusMm}:{focusSs}
-                        </span>
-                        <span
-                          data-testid="demo-focus-status"
-                          className="mt-2 font-mono text-[10px] font-bold uppercase tracking-[0.16em]"
-                          style={{ color: focusRunning ? 'var(--obs-cryo)' : 'var(--obs-ink-muted)' }}
-                        >
-                          {focusRunning ? 'OVERDRIVE' : focusJustCompleted ? 'COMPLETE · +35 XP' : 'STANDBY'}
-                        </span>
-                      </div>
                     </div>
+                    <div
+                      data-testid="focus-clamp-right"
+                      aria-hidden="true"
+                      className="obs-shutter-wing obs-shutter-right pointer-events-none absolute inset-y-2 right-5 z-20 w-7"
+                    >
+                      <span
+                        className="absolute left-1 top-1/2 -translate-y-1/2 h-8 w-[3px]"
+                        style={{ backgroundColor: focusRunning ? '#FF5A1F' : 'var(--obs-cobalt)' }}
+                      />
+                    </div>
+
+                    {/* Subtle Open-Margin Calibrated Upper Tick Arc */}
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 420 36"
+                      className="pointer-events-none relative z-10 mx-auto w-full max-w-md h-8"
+                    >
+                      {APERTURE_ARC_TICKS.map((tk, idx) => (
+                        <line
+                          key={idx}
+                          x1={tk.x}
+                          y1={tk.y1}
+                          x2={tk.x}
+                          y2={tk.y2}
+                          stroke={tk.major ? 'var(--obs-cryo)' : 'var(--obs-rim-muted)'}
+                          strokeOpacity={tk.major ? (focusRunning ? 0.9 : 0.6) : 0.35}
+                          strokeWidth={tk.major ? '1.3' : '0.9'}
+                        />
+                      ))}
+                    </svg>
+
+                    {/* Massive Razor-Crisp Countdown Floating Over Deep Volcanic Black (0% overlap) */}
+                    <div className="relative z-10 flex flex-col items-center justify-center py-2 text-center">
+                      <span
+                        data-testid="demo-focus-readout"
+                        className="font-mono text-5xl sm:text-6xl font-extrabold tabular-nums tracking-tight text-[var(--obs-ink)] leading-none"
+                      >
+                        {focusMm}:{focusSs}
+                      </span>
+                      <span
+                        data-testid="demo-focus-status"
+                        className="mt-2 font-mono text-[10px] font-bold uppercase tracking-[0.16em]"
+                        style={{ color: focusRunning ? 'var(--obs-cryo)' : 'var(--obs-ink-muted)' }}
+                      >
+                        {focusRunning ? 'APERTURE OPEN · OVERDRIVE' : focusJustCompleted ? 'COMPLETE · +35 XP' : 'OPTICAL STANDBY'}
+                      </span>
+                    </div>
+
+                    {/* Full-Width Precision Optical Horizon Canvas (height: 40px, 0% overlap with numerals) */}
+                    <canvas
+                      ref={focusCanvasRef}
+                      aria-hidden="true"
+                      data-testid="focus-chamber-canvas"
+                      className="pointer-events-none relative z-10 block w-full h-10"
+                    />
                   </div>
 
-                  {/* Focus Controls & Stats */}
-                  <div className="obs-stack-group flex flex-col">
+                  {/* Right (5 cols): Machined 25m / 50m Toggle Blades + Start Focus Ignition */}
+                  <div className="obs-stack-group lg:col-span-5 flex flex-col">
                     <div className="obs-stack-micro flex flex-col">
                       <span className="font-mono text-xs font-semibold uppercase tracking-[0.12em] text-[var(--obs-accent)]">
                         Active Focus Block
@@ -1070,7 +974,8 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
               )}
 
               {activeTab === 'habits' && (
-                <div className="obs-stack-module grid lg:grid-cols-12 items-start">
+                <div className="obs-stack-pad grid lg:grid-cols-12 items-start">
+                  {/* Left (7 cols): Elevated Obsidian Habit Latch Blades */}
                   <div className="obs-stack-group lg:col-span-7 flex flex-col">
                     <div className="obs-stack-tight flex items-center justify-between">
                       <h3 className="font-display text-lg font-bold text-[var(--obs-ink)]">Daily Habits</h3>
@@ -1079,22 +984,26 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
                       </span>
                     </div>
 
-                    <ul className="obs-well divide-y divide-[var(--obs-hairline)]">
+                    <ul className="obs-stack-tight flex flex-col">
                       {habits.map((h) => (
-                        <li key={h.id}>
+                        <li
+                          key={h.id}
+                          data-done={h.done ? 'true' : 'false'}
+                          className="obs-task-blade"
+                        >
                           <button
                             type="button"
                             data-testid={`demo-habit-${h.id}`}
                             aria-pressed={h.done}
                             onClick={(e) => handleToggleHabit(h.id, e)}
-                            className="w-full flex items-center justify-between gap-3 p-4 text-left cursor-pointer hover:bg-[var(--obs-cobalt)]/8 transition-colors"
+                            className="w-full flex items-center justify-between gap-3 p-4 text-left cursor-pointer"
                           >
                             <span className="flex items-center gap-3 min-w-0">
                               <span
                                 aria-hidden="true"
                                 className={`w-5 h-5 shrink-0 inline-flex items-center justify-center transition-colors ${
                                   h.done
-                                    ? 'bg-[#00E599] text-[#03060E]'
+                                    ? 'bg-[#00E599] text-black'
                                     : 'border border-[var(--obs-rim-muted)]'
                                 }`}
                               >
@@ -1115,11 +1024,11 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
                     </ul>
                   </div>
 
-                  {/* Recessed L1 5-Week Heatmap with Live TODAY Cell */}
+                  {/* Right (5 cols): Recessed CNC-Machined 5-Week Glossy Cut-Obsidian Keycap Matrix */}
                   <div className="obs-stack-group lg:col-span-5 flex flex-col">
                     <div className="obs-stack-tight flex items-center justify-between">
                       <span className="font-mono text-xs font-semibold uppercase tracking-[0.12em] text-[var(--obs-ink-secondary)]">
-                        5-Week Consistency
+                        5-Week Keycap Matrix
                       </span>
                       <span className="font-mono text-xs font-bold tabular-nums text-[var(--obs-accent)]">
                         TODAY · {doneHabits}/{habits.length}
@@ -1140,20 +1049,8 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
                               key={idx}
                               data-testid={isToday ? 'demo-heatmap-today' : undefined}
                               data-heat={v}
-                              className={`aspect-square transition-all duration-200 ${
-                                isToday ? 'ring-2 ring-[var(--obs-cryo)]' : ''
-                              }`}
-                              style={{
-                                backgroundColor:
-                                  v === 0
-                                    ? 'var(--obs-heat-0)'
-                                    : isToday
-                                      ? '#00E599'
-                                      : v >= 4
-                                        ? '#2EE6FF'
-                                        : '#1D6BFF',
-                                opacity: v === 0 ? 1 : 0.3 + v * 0.175,
-                              }}
+                              data-today={isToday ? 'true' : 'false'}
+                              className="obs-keycap aspect-square"
                             />
                           );
                         })}
@@ -1166,7 +1063,7 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
           </AnimatePresence>
         </div>
 
-        {/* Persistent Console Footer Strip — ENTER FULL WORKSPACE visible across Planner, Focus & Habits */}
+        {/* Persistent Structural Footer Rail — ENTER FULL WORKSPACE visible across Planner, Focus & Habits */}
         <div className="obs-stack-group flex flex-wrap items-center justify-between pt-4 border-t border-[var(--obs-hairline)]">
           <span className="font-mono text-xs text-[var(--obs-ink-muted)]">
             Live sandbox · Local-first HUD preview
