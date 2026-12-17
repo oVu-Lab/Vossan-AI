@@ -3541,7 +3541,71 @@ html[data-hud-intensity='minimal'] .vossan-wave-echo {
   --obs-shadow: 0 24px 48px -18px rgba(0, 0, 0, 0.90), 0 0 0 1px rgba(29, 107, 255, 0.08);
 }
 
+@keyframes obs-beam-spin {
+  from {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+@keyframes obs-vfx-float {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0) scale(0.92);
+  }
+  18% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -26px, 0) scale(0.98);
+  }
+}
+
 @layer components {
+  /* Tokenized 4px Gestalt Spacing Classes (consuming --sp-micro .. --sp-section) */
+  .obs-section {
+    padding-block: var(--sp-section);
+  }
+
+  .obs-panel-pad {
+    padding: var(--sp-pad);
+    gap: var(--sp-group);
+  }
+
+  .obs-console-pad {
+    padding: var(--sp-pad);
+    gap: var(--sp-pad);
+  }
+
+  .obs-group-pad {
+    padding: var(--sp-group);
+    gap: var(--sp-group);
+  }
+
+  .obs-stack-micro {
+    gap: var(--sp-micro);
+  }
+
+  .obs-stack-tight {
+    gap: var(--sp-tight);
+  }
+
+  .obs-stack-group {
+    gap: var(--sp-group);
+  }
+
+  .obs-stack-pad {
+    gap: var(--sp-pad);
+  }
+
+  .obs-stack-module {
+    gap: var(--sp-module);
+  }
+
   .obs-page {
     background-color: var(--obs-l0);
   }
@@ -3593,6 +3657,25 @@ html[data-hud-intensity='minimal'] .vossan-wave-echo {
 
   .dark .obs-well {
     box-shadow: inset 0 6px 18px rgba(0, 0, 0, 0.88), inset 0 -1px 0 rgba(96, 198, 255, 0.16);
+  }
+
+  /* Sealed 2-Corner 45deg Chamfered Recessed Focus Overdrive Chamber */
+  .obs-focus-chamber-wrap {
+    position: relative;
+    padding: 1.5px;
+    background: var(--obs-rim-grad);
+    clip-path: polygon(16px 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%, 0 16px);
+  }
+
+  .obs-focus-chamber {
+    background: radial-gradient(circle at 30% 22%, rgba(29, 107, 255, 0.12) 0%, transparent 56%), var(--obs-l1);
+    clip-path: polygon(15px 0, 100% 0, 100% calc(100% - 15px), calc(100% - 15px) 100%, 0 100%, 0 15px);
+    box-shadow: inset 0 6px 18px rgba(0, 0, 0, 0.86), inset 0 -1px 0 rgba(96, 198, 255, 0.24);
+  }
+
+  :root:not(.dark) .obs-focus-chamber {
+    background: radial-gradient(circle at 28% 20%, rgba(255, 255, 255, 0.72) 0%, transparent 58%), var(--obs-l1);
+    box-shadow: inset 0 4px 14px rgba(6, 12, 24, 0.14), inset 0 -1px 0 rgba(255, 255, 255, 0.9);
   }
 
   /* 100% Sealed Double-Layer Asymmetric 2-Corner 45deg Chamfer (14px TL & BR) */
@@ -3668,7 +3751,7 @@ html[data-hud-intensity='minimal'] .vossan-wave-echo {
     z-index: 1;
   }
 
-  /* Compact 10px Sealed Asymmetric Chamfer (Secondary Trigger) */
+  /* Compact 10px Sealed Asymmetric Chamfer (Secondary Trigger & Standby Emblem) */
   .obs-chamfer-sm {
     position: relative;
     padding: 1.5px;
@@ -3696,8 +3779,52 @@ html[data-hud-intensity='minimal'] .vossan-wave-echo {
     transition: transform 120ms cubic-bezier(0.16, 1, 0.3, 1), filter 160ms ease;
   }
 
+  .obs-cta-focal {
+    overflow: hidden;
+    padding: 2px;
+    filter: drop-shadow(0 14px 28px rgba(46, 230, 255, 0.42));
+  }
+
+  /* Centered-square rotating conic optical sweep strictly on the sole Hero focal CTA */
+  .obs-focal-beam {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(150%, 280px);
+    aspect-ratio: 1 / 1;
+    z-index: 0;
+    background: conic-gradient(
+      from 0deg,
+      transparent 0deg,
+      rgba(29, 107, 255, 0.55) 45deg,
+      #2EE6FF 82deg,
+      #EDF9FF 98deg,
+      #2EE6FF 114deg,
+      transparent 165deg,
+      transparent 360deg
+    );
+    animation: obs-beam-spin 3.2s linear infinite;
+  }
+
+  /* Lighter crisp compact Header CTA so Hero focal CTA holds unmistakable visual dominance */
+  .obs-cta-header {
+    position: relative;
+    padding: 1px;
+    background: linear-gradient(135deg, rgba(46, 230, 255, 0.72) 0%, rgba(29, 107, 255, 0.55) 60%, rgba(11, 45, 122, 0.35) 100%);
+    clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+    transition: transform 120ms cubic-bezier(0.16, 1, 0.3, 1), filter 150ms ease;
+  }
+
+  .obs-cta-header:hover {
+    filter: brightness(1.08);
+  }
+
+  .obs-cta-header:active {
+    transform: translateY(2px);
+  }
+
   .obs-cta:hover {
-    filter: drop-shadow(0 16px 28px rgba(46, 230, 255, 0.44));
+    filter: drop-shadow(0 16px 30px rgba(46, 230, 255, 0.48));
   }
 
   .obs-cta:active {
@@ -3708,6 +3835,11 @@ html[data-hud-intensity='minimal'] .vossan-wave-echo {
     background: linear-gradient(155deg, #16387A 0%, #0A1D44 52%, #061026 100%);
     color: #EDF9FF;
     clip-path: polygon(11px 0, 100% 0, 100% calc(100% - 11px), calc(100% - 11px) 100%, 0 100%, 0 11px);
+  }
+
+  .obs-cta-header > .obs-cta-face {
+    background: linear-gradient(155deg, #102B61 0%, #081533 100%);
+    clip-path: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px);
   }
 
   .obs-cta-sm {
@@ -3724,6 +3856,12 @@ html[data-hud-intensity='minimal'] .vossan-wave-echo {
 
   .obs-cta-sm:active {
     transform: translateY(2px);
+  }
+
+  /* High-contrast Ice-White / Signal Amber RPG ghost trail */
+  .obs-xp-trail {
+    background: linear-gradient(90deg, #FF5A1F 0%, #EDF9FF 100%);
+    box-shadow: 0 0 10px rgba(255, 90, 31, 0.55);
   }
 
   /* L2 Machined Module Bay (Crisp Specular Bevel + Hover Edge Illumination) */
@@ -3790,16 +3928,32 @@ html[data-hud-intensity='minimal'] .vossan-wave-echo {
     transition: transform 280ms cubic-bezier(0.16, 1, 0.3, 1);
   }
 
-  .obs-readout-plate {
-    background: rgba(6, 11, 22, 0.86);
-    border: 1px solid rgba(46, 230, 255, 0.32);
-    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.65);
+  /* Borderless radial depth halo for open Armor Vault telemetry readout */
+  .obs-readout-floating {
+    background: radial-gradient(ellipse 75% 70% at 50% 50%, rgba(6, 11, 22, 0.84) 0%, rgba(6, 11, 22, 0.42) 58%, transparent 100%);
   }
 
-  :root:not(.dark) .obs-readout-plate {
-    background: rgba(255, 255, 255, 0.94);
-    border: 1px solid rgba(15, 82, 232, 0.34);
-    box-shadow: 0 12px 24px rgba(6, 12, 24, 0.14);
+  :root:not(.dark) .obs-readout-floating {
+    background: radial-gradient(ellipse 75% 70% at 50% 50%, rgba(232, 239, 248, 0.92) 0%, rgba(232, 239, 248, 0.56) 58%, transparent 100%);
+  }
+
+  /* Viewport-clamped Obsidian-Cobalt floating +XP VFX badge */
+  .obs-vfx-badge {
+    position: fixed;
+    z-index: 96;
+    pointer-events: none;
+    padding: var(--sp-micro) var(--sp-tight);
+    background: rgba(6, 12, 24, 0.94);
+    color: #EDF9FF;
+    border: 1px solid #2EE6FF;
+    clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+    box-shadow: 0 8px 20px rgba(3, 6, 14, 0.65), 0 0 12px rgba(46, 230, 255, 0.35);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    white-space: nowrap;
+    animation: obs-vfx-float 680ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -3809,9 +3963,19 @@ html[data-hud-intensity='minimal'] .vossan-wave-echo {
     .obs-bay,
     .obs-switch,
     .obs-cta,
+    .obs-cta-header,
     .obs-chamfer-sm {
       transition: none !important;
       transform: none !important;
+    }
+
+    .obs-focal-beam {
+      animation: none !important;
+      transform: translate(-50%, -50%) rotate(42deg);
+    }
+
+    .obs-vfx-badge {
+      animation: none !important;
     }
   }
 }
