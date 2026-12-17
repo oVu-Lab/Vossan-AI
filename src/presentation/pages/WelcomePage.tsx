@@ -23,10 +23,10 @@ const ObsidianPrismBackdrop = React.lazy(() => import('../marketing/ObsidianPris
 const MechaVfxLayer = React.lazy(() => import('../design-system/MechaVfxLayer'));
 
 const HERO_OUTCOMES = [
-  { label: 'Private locally', detail: 'Stays on your device', tone: '#00E599' },
-  { label: 'Zero lock-in', detail: 'Bring your own AI key', tone: '#2EE6FF' },
-  { label: 'Encrypted sync', detail: 'Optional encrypted sync', tone: '#1D6BFF' },
-  { label: 'Free forever', detail: 'Free & open source', tone: '#FF5A1F' },
+  { idx: '01', label: 'Private locally', detail: 'Stays on your device' },
+  { idx: '02', label: 'Zero lock-in', detail: 'Bring your own AI key' },
+  { idx: '03', label: 'Encrypted sync', detail: 'Optional encrypted sync' },
+  { idx: '04', label: 'Free forever', detail: 'Free & open source' },
 ] as const;
 
 export const WelcomePage: React.FC = () => {
@@ -87,7 +87,7 @@ export const WelcomePage: React.FC = () => {
         <MechaVfxLayer suppressAmbient />
       </Suspense>
 
-      {/* Open Sculptural Hero directly over ObsidianPrismBackdrop (zero 4-sided SaaS card wrapper) */}
+      {/* Open Sculptural Hero directly over 3D ObsidianPrismBackdrop (zero SaaS card cage) */}
       <section
         ref={heroRef}
         aria-labelledby="hero-title"
@@ -105,7 +105,7 @@ export const WelcomePage: React.FC = () => {
               <span className="obs-stack-tight inline-flex items-center font-mono text-xs uppercase tracking-[0.12em] text-[var(--obs-ink-secondary)]">
                 <span
                   aria-hidden="true"
-                  className="h-2 w-2 rounded-full bg-[#00E599] shadow-[0_0_8px_#00E599]"
+                  className="h-3 w-[2px] bg-[var(--obs-accent)]"
                 />
                 <span>Local-first personal OS</span>
               </span>
@@ -113,17 +113,17 @@ export const WelcomePage: React.FC = () => {
 
             <h1 id="hero-title" className="hud-display text-[var(--obs-ink)]">
               {beforeHighlight}
-              <span className="relative inline-block pb-2 text-[var(--obs-accent)] dark:drop-shadow-[0_0_28px_rgba(46,230,255,0.34)]">
+              <span className="relative inline-block pb-2 text-[var(--obs-accent)] ">
                 heads-up
                 <span
                   aria-hidden="true"
-                  className="pointer-events-none absolute bottom-0 left-0 right-0 h-[3px]"
+                  className="pointer-events-none absolute bottom-0 left-0 right-0 h-[2px]"
                   style={{
-                    background: 'linear-gradient(90deg, #1D6BFF 0%, #2EE6FF 62%, #EDF9FF 92%, transparent 100%)',
+                    background: 'linear-gradient(90deg, #1D6BFF 0%, #38BDF8 64%, #F4FAFF 94%, transparent 100%)',
                   }}
                 />
               </span>
-              <span className="text-[var(--obs-accent)] dark:drop-shadow-[0_0_24px_rgba(29,107,255,0.3)]">
+              <span className="text-[var(--obs-accent)] ">
                 {afterHighlight}
               </span>
             </h1>
@@ -154,10 +154,10 @@ export const WelcomePage: React.FC = () => {
               </a>
             </div>
 
-            {/* Clean 4-Column Human Outcomes Row on strict 4px Gestalt Scale */}
+            {/* Clean 4-Column Monochrome Ice/Cobalt Precision Index Outcomes Row */}
             <ul
               data-testid="hero-outcomes-row"
-              className="obs-well obs-group-pad grid grid-cols-2 sm:grid-cols-4"
+              className="obs-cnc-slab obs-group-pad grid grid-cols-2 sm:grid-cols-4"
               aria-label="Core benefits"
             >
               {HERO_OUTCOMES.map((item) => (
@@ -165,14 +165,19 @@ export const WelcomePage: React.FC = () => {
                   <div className="obs-stack-tight flex items-center">
                     <span
                       aria-hidden="true"
-                      className="h-2 w-2 shrink-0 rounded-[1px]"
-                      style={{ backgroundColor: item.tone, boxShadow: `0 0 8px ${item.tone}` }}
+                      className="h-3 w-[2px] shrink-0"
+                      style={{
+                        background: 'linear-gradient(180deg, var(--obs-ice) 0%, var(--obs-cobalt) 100%)',
+                      }}
                     />
-                    <span className="font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-[var(--obs-ink)] truncate">
+                    <span className="font-mono text-[10px] font-bold tracking-[0.14em] text-[var(--obs-accent)]">
+                      {item.idx}
+                    </span>
+                    <span className="font-mono text-[11px] font-bold uppercase tracking-[0.06em] text-[var(--obs-ink)] truncate">
                       {item.label}
                     </span>
                   </div>
-                  <span className="text-xs text-[var(--obs-ink-secondary)] truncate">
+                  <span className="pl-2 text-xs text-[var(--obs-ink-secondary)] truncate">
                     {item.detail}
                   </span>
                 </li>

@@ -8,12 +8,11 @@ interface VaultChannel {
   id: VaultChannelId;
   label: string;
   value: string;
-  primary: string;
   subtitle: string;
   detail: string;
   accent: string;
   accentLight: string;
-  pct: number;
+  coreTint: [number, number, number];
 }
 
 const CHANNELS: readonly VaultChannel[] = [
@@ -21,307 +20,550 @@ const CHANNELS: readonly VaultChannel[] = [
     id: 'habits',
     label: 'HABITS',
     value: '87%',
-    primary: '87%',
     subtitle: '21-day streak',
-    detail: '5 of 5 daily anchors on track',
-    accent: '#2EE6FF',
+    detail: '5 of 5 daily anchors',
+    accent: '#38BDF8',
     accentLight: '#0F52E8',
-    pct: 87,
+    coreTint: [56, 189, 248],
   },
   {
     id: 'focus',
     label: 'FOCUS',
     value: '2h 14m',
-    primary: '2h 14m',
     subtitle: '4 deep sessions',
-    detail: 'Zero distractions · Local vault',
+    detail: 'Zero distractions',
     accent: '#00E599',
     accentLight: '#047857',
-    pct: 76,
+    coreTint: [46, 230, 255],
   },
   {
     id: 'level',
     label: 'LEVEL',
     value: 'LV 12',
-    primary: 'LV 12',
     subtitle: 'Wayfinder · 68%',
-    detail: '+320 XP earned this week',
+    detail: '+320 XP this week',
     accent: '#1D6BFF',
     accentLight: '#0F52E8',
-    pct: 68,
+    coreTint: [29, 107, 255],
   },
 ];
 
-// Parametric vertical interlocking center seam: strictly orthogonal + exact 45° segments (|dx| === |dy|)
-const SEAM_WAYPOINTS: readonly [number, number][] = [
-  [180, 16],
-  [180, 52],
-  [194, 66],  // dx=+14, dy=+14
-  [194, 112],
-  [166, 140], // dx=-28, dy=+28
-  [166, 172],
-  [194, 200], // dx=+28, dy=+28
-  [194, 246],
-  [180, 260], // dx=-14, dy=+14
-  [180, 296],
-];
+type Vec3 = [number, number, number];
 
-const SEAM_GAP = 2;
-const HALF_GAP = SEAM_GAP / 2;
-
-// Mathematically derive BOTH interlocking armor doors from the single parametric seam
-const LEFT_DOOR_POINTS = [
-  [28, 16],
-  ...SEAM_WAYPOINTS.map(([x, y]) => [x - HALF_GAP, y] as const),
-  [16, 296],
-  [16, 28],
-]
-  .map(([x, y]) => `${x},${y}`)
-  .join(' ');
-
-const RIGHT_DOOR_POINTS = [
-  ...SEAM_WAYPOINTS.map(([x, y]) => [x + HALF_GAP, y] as const),
-  [332, 296],
-  [344, 284],
-  [344, 16],
-]
-  .map(([x, y]) => `${x},${y}`)
-  .join(' ');
-
-const SEAM_POLYLINE_POINTS = SEAM_WAYPOINTS.map(([x, y]) => `${x},${y}`).join(' ');
-
-// Calibrated vertical vernier graduations along left & right vault edges
-const VERNIER_TICKS = Array.from({ length: 19 }, (_, idx) => {
-  const y = 32 + idx * 14;
-  const major = idx % 3 === 0;
-  return { y, major };
-});
-
-// 3D perspective-projected tilted gyroscopic ring helper
-function project3DPoint(
-  x: number,
-  y: number,
-  z: number,
-  rx: number,
-  ry: number,
-  rz: number,
-  cx: number,
-  cy: number,
-  fov: number,
-): { x: number; y: number; scale: number; z: number } {
-  const cz = Math.cos(rz);
-  const sz = Math.sin(rz);
-  const x1 = x * cz - y * sz;
-  const y1 = x * sz + y * cz;
-  const z1 = z;
-  const cxr = Math.cos(rx);
-  const sxr = Math.sin(rx);
-  const y2 = y1 * cxr - z1 * sxr;
-  const z2 = y1 * sxr + z1 * cxr;
-  const cyr = Math.cos(ry);
-  const syr = Math.sin(ry);
-  const x3 = x1 * cyr + z2 * syr;
-  const z3 = -x1 * syr + z2 * cyr;
-
-  const scale = fov / Math.max(80, fov + z3);
-  return { x: cx + x3 * scale, y: cy + y2 * scale, scale, z: z3 };
+interface FaceDef {
+  verts: readonly number[];
+  kind: 'shell-outer' | 'shell-bevel' | 'shell-inner' | 'core';
 }
 
-function drawGyroCanvasFrame(
+interface ShellDef {
+  verts: readonly Vec3[];
+  faces: readonly FaceDef[];
+  splitDir: Vec3;
+}
+
+// Build one beveled 3D obsidian armor quadrant shell (closed solid volume with outer, bevel & inner faces)
+function buildArmorShell(sx: 1 | -1, sy: 1 | -1): ShellDef {
+  const ox = sx;
+  const oy = sy;
+  // Asymmetric sculptural silhouette: taller along vertical axis, sharp chamfered outer corners
+  const outerW = 74;
+  const outerH = 104;
+  const innerGap = 5;
+  const zFront = 40;
+  const zMid = 26;
+  const zBack = -30;
+
+  const verts: Vec3[] = [
+    // 0..4 Front beveled outer crest (5 points forming chamfered armor plate)
+    [ox * innerGap, oy * innerGap, zFront],
+    [ox * (outerW * 0.72), oy * innerGap, zFront - 6],
+    [ox * (outerW * 0.88), oy * (outerH * 0.44), zMid + 4],
+    [ox * (outerW * 0.56), oy * (outerH * 0.86), zMid - 2],
+    [ox * innerGap, oy * (outerH * 0.94), zFront - 10],
+    // 5..9 Outer side chamfer skirt
+    [ox * (outerW * 0.98), oy * (innerGap + 10), 4],
+    [ox * (outerW * 1.04), oy * (outerH * 0.52), -4],
+    [ox * (outerW * 0.68), oy * (outerH * 0.98), -8],
+    [ox * innerGap, oy * (outerH * 1.06), -2],
+    // 9..13 Back volume cap
+    [ox * innerGap, oy * innerGap, zBack],
+    [ox * (outerW * 0.78), oy * innerGap, zBack + 6],
+    [ox * (outerW * 0.82), oy * (outerH * 0.48), zBack + 4],
+    [ox * (outerW * 0.50), oy * (outerH * 0.84), zBack + 4],
+    [ox * innerGap, oy * (outerH * 0.90), zBack + 8],
+  ];
+
+  // Ensure outward CCW winding regardless of quadrant reflection (ox * oy)
+  const flip = ox * oy < 0;
+  const f = (idxs: number[], kind: FaceDef['kind']): FaceDef => ({
+    verts: flip ? [...idxs].reverse() : idxs,
+    kind,
+  });
+
+  const faces: FaceDef[] = [
+    // Sculpted front crown faces
+    f([0, 1, 2, 3, 4], 'shell-outer'),
+    // Sharp 45-deg CNC bevel facets catching studio strip speculars
+    f([1, 5, 6, 2], 'shell-bevel'),
+    f([2, 6, 7, 3], 'shell-bevel'),
+    f([3, 7, 8, 4], 'shell-bevel'),
+    // Side walls to back
+    f([5, 10, 11, 6], 'shell-outer'),
+    f([6, 11, 12, 7], 'shell-outer'),
+    f([7, 12, 13, 8], 'shell-outer'),
+    // Inner seam walls facing the cobalt core
+    f([0, 9, 10, 1], 'shell-inner'),
+    f([0, 4, 8, 13, 9], 'shell-inner'),
+    f([1, 10, 5], 'shell-bevel'),
+    // Back face
+    f([9, 13, 12, 11, 10], 'shell-outer'),
+  ];
+
+  const splitDir: Vec3 = [ox * 0.82, oy * 0.76, ox * oy > 0 ? 0.36 : -0.22];
+  return { verts, faces, splitDir };
+}
+
+const ARMOR_SHELLS: readonly ShellDef[] = [
+  buildArmorShell(-1, -1), // Upper-Left
+  buildArmorShell(1, -1),  // Upper-Right
+  buildArmorShell(-1, 1),  // Lower-Left
+  buildArmorShell(1, 1),   // Lower-Right
+];
+
+// Inner faceted Electric-Cobalt / Ice-White Energy Prism Core (elongated bipyramid crystal)
+const CORE_VERTS: readonly Vec3[] = [
+  [0, -56, 0],   // 0 top apex
+  [0, 56, 0],    // 1 bottom apex
+  [30, -10, 16], // 2 upper ring
+  [16, -10, -30],
+  [-30, -10, -16],
+  [-16, -10, 30],
+  [30, 10, -16], // 6 lower ring
+  [-16, 10, -30],
+  [-30, 10, 16],
+  [16, 10, 30],
+];
+
+const CORE_FACES: readonly number[][] = [
+  [0, 5, 2],
+  [0, 2, 3],
+  [0, 3, 4],
+  [0, 4, 5],
+  [2, 5, 9],
+  [2, 9, 6],
+  [3, 2, 6],
+  [3, 6, 7],
+  [4, 3, 7],
+  [4, 7, 8],
+  [5, 4, 8],
+  [5, 8, 9],
+  [1, 9, 8],
+  [1, 8, 7],
+  [1, 7, 6],
+  [1, 6, 9],
+];
+
+function rotVec(v: Vec3, rx: number, ry: number, rz: number): Vec3 {
+  const cz = Math.cos(rz);
+  const sz = Math.sin(rz);
+  const x1 = v[0] * cz - v[1] * sz;
+  const y1 = v[0] * sz + v[1] * cz;
+  const z1 = v[2];
+
+  const cx = Math.cos(rx);
+  const sx = Math.sin(rx);
+  const y2 = y1 * cx - z1 * sx;
+  const z2 = y1 * sx + z1 * cx;
+
+  const cy = Math.cos(ry);
+  const sy = Math.sin(ry);
+  const x3 = x1 * cy + z2 * sy;
+  const z3 = -x1 * sy + z2 * cy;
+  return [x3, y2, z3];
+}
+
+function sub(a: Vec3, b: Vec3): Vec3 {
+  return [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+}
+
+function cross(a: Vec3, b: Vec3): Vec3 {
+  return [
+    a[1] * b[2] - a[2] * b[1],
+    a[2] * b[0] - a[0] * b[2],
+    a[0] * b[1] - a[1] * b[0],
+  ];
+}
+
+function dot(a: Vec3, b: Vec3): number {
+  return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+}
+
+function norm(a: Vec3): Vec3 {
+  const l = Math.hypot(a[0], a[1], a[2]) || 1;
+  return [a[0] / l, a[1] / l, a[2] / l];
+}
+
+function clampByte(n: number): number {
+  return Math.max(0, Math.min(255, Math.round(n)));
+}
+
+function renderMonolithFrame(
   ctx: CanvasRenderingContext2D,
   w: number,
   h: number,
-  timeSec: number,
+  rx: number,
+  ry: number,
+  split: number,
+  coreSpin: number,
   isDark: boolean,
-  accentHex: string,
-  progressPct: number,
+  coreTint: [number, number, number],
 ) {
   ctx.clearRect(0, 0, w, h);
-  const cx = w * 0.5;
-  const cy = h * 0.5;
-  const minDim = Math.min(w, h);
-  const fov = minDim * 1.9;
 
+  const cx = w * 0.43;
+  const cy = h * 0.50;
+  const scaleFactor = Math.min(w, h) / 410;
+  const fov = 560 * scaleFactor;
+  const camZ = 420;
+
+  // Soft grounded obsidian ambient floor shadow below the floating sculpture
+  const floorGrad = ctx.createRadialGradient(cx, cy + 128 * scaleFactor, 6, cx, cy + 128 * scaleFactor, 118 * scaleFactor);
+  floorGrad.addColorStop(0, isDark ? 'rgba(0, 0, 0, 0.85)' : 'rgba(6, 8, 13, 0.22)');
+  floorGrad.addColorStop(0.55, isDark ? 'rgba(29, 107, 255, 0.14)' : 'rgba(15, 82, 232, 0.08)');
+  floorGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
   ctx.save();
-  ctx.globalCompositeOperation = isDark ? 'lighter' : 'source-over';
-
-  // Full continuous 3D perspective-projected tilted rotating sapphire & cryo-blue gyroscopic rings
-  const rings = [
-    {
-      radius: minDim * 0.43,
-      rx: 0.92 + Math.sin(timeSec * 0.7) * 0.14,
-      ry: timeSec * 0.85,
-      rz: 0.25,
-      color: isDark ? '#1D6BFF' : '#0F52E8',
-      width: 2.0,
-      alpha: isDark ? 0.84 : 0.68,
-    },
-    {
-      radius: minDim * 0.38,
-      rx: -0.78 + Math.cos(timeSec * 0.6) * 0.12,
-      ry: -timeSec * 1.15,
-      rz: -0.42,
-      color: accentHex,
-      width: 1.75,
-      alpha: isDark ? 0.92 : 0.78,
-    },
-    {
-      radius: minDim * 0.47,
-      rx: 1.18,
-      ry: timeSec * 0.42 + 1.1,
-      rz: 0.65,
-      color: isDark ? '#7CE8FF' : '#0284C7',
-      width: 1.2,
-      alpha: isDark ? 0.54 : 0.48,
-    },
-  ];
-
-  const segments = 72;
-  for (const ring of rings) {
-    ctx.beginPath();
-    for (let i = 0; i <= segments; i += 1) {
-      const a = (i / segments) * Math.PI * 2;
-      const pt = project3DPoint(
-        Math.cos(a) * ring.radius,
-        Math.sin(a) * ring.radius,
-        0,
-        ring.rx,
-        ring.ry,
-        ring.rz,
-        cx,
-        cy,
-        fov,
-      );
-      if (i === 0) ctx.moveTo(pt.x, pt.y);
-      else ctx.lineTo(pt.x, pt.y);
-    }
-    ctx.strokeStyle = ring.color;
-    ctx.globalAlpha = ring.alpha;
-    ctx.lineWidth = ring.width;
-    ctx.stroke();
-  }
-
-  // Cobalt plasma arcs snapping between outer left & right chamber emitters (strictly peripheral)
-  const emitterYPositions = [h * 0.22, h * 0.78];
-  for (let eIdx = 0; eIdx < emitterYPositions.length; eIdx += 1) {
-    const ey = emitterYPositions[eIdx];
-    const xStart = w * 0.10;
-    const xEnd = w * 0.90;
-    const steps = 14;
-    ctx.beginPath();
-    for (let s = 0; s <= steps; s += 1) {
-      const frac = s / steps;
-      const px = xStart + (xEnd - xStart) * frac;
-      const jitter =
-        s === 0 || s === steps
-          ? 0
-          : Math.sin(timeSec * 14 + s * 2.3 + eIdx * 5) * 6.5 * Math.sin(frac * Math.PI);
-      const py = ey + jitter;
-      if (s === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
-    }
-    ctx.strokeStyle = isDark ? '#2EE6FF' : '#0F52E8';
-    ctx.globalAlpha = isDark ? 0.42 : 0.34;
-    ctx.lineWidth = 1.4;
-    ctx.stroke();
-
-    ctx.fillStyle = isDark ? '#EDF9FF' : '#0F52E8';
-    ctx.globalAlpha = 0.85;
-    ctx.fillRect(xStart - 2.5, ey - 2.5, 5, 5);
-    ctx.fillRect(xEnd - 2.5, ey - 2.5, 5, 5);
-  }
-
-  // Clean peripheral telemetry bars strictly outside the central readout zone
-  const barCount = 12;
-  const activeBars = Math.round((progressPct / 100) * barCount);
-  const barW = 4;
-  const barGap = 4;
-  const leftBarX = 18;
-  const rightBarX = w - 22;
-  const startY = cy - (barCount * (barW + barGap)) / 2;
-
-  for (let i = 0; i < barCount; i += 1) {
-    const by = startY + i * (barW + barGap);
-    const lit = barCount - 1 - i < activeBars;
-    const pulse = lit ? 0.78 + 0.22 * Math.sin(timeSec * 3.5 + i * 0.5) : 0.2;
-    ctx.fillStyle = lit ? accentHex : isDark ? '#1D355C' : '#94A3B8';
-    ctx.globalAlpha = pulse;
-    ctx.fillRect(leftBarX, by, 8, barW);
-    ctx.fillRect(rightBarX - 4, by, 8, barW);
-  }
-
-  // Soft radial destination-out depth vignette around central readout (zero harsh rectangular ring-chop)
-  ctx.globalCompositeOperation = 'destination-out';
-  ctx.globalAlpha = 1;
-  const maskR = minDim * 0.35;
-  const radialMask = ctx.createRadialGradient(cx, cy, minDim * 0.16, cx, cy, maskR);
-  radialMask.addColorStop(0, 'rgba(0, 0, 0, 0.96)');
-  radialMask.addColorStop(0.62, 'rgba(0, 0, 0, 0.68)');
-  radialMask.addColorStop(1, 'rgba(0, 0, 0, 0)');
-  ctx.fillStyle = radialMask;
+  ctx.scale(1, 0.34);
+  ctx.fillStyle = floorGrad;
   ctx.beginPath();
-  ctx.arc(cx, cy, maskR, 0, Math.PI * 2);
+  ctx.arc(cx, (cy + 128 * scaleFactor) / 0.34, 118 * scaleFactor, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // Internal cobalt energy aura peeking through seams (intensifies cleanly when split open)
+  const auraR = (54 + split * 62) * scaleFactor;
+  const aura = ctx.createRadialGradient(cx, cy, 4, cx, cy, auraR);
+  const [tr, tg, tb] = coreTint;
+  aura.addColorStop(0, `rgba(244, 250, 255, ${(0.24 + split * 0.42).toFixed(3)})`);
+  aura.addColorStop(0.36, `rgba(${tr}, ${tg}, ${tb}, ${(0.22 + split * 0.36).toFixed(3)})`);
+  aura.addColorStop(0.72, `rgba(29, 107, 255, ${(0.08 + split * 0.14).toFixed(3)})`);
+  aura.addColorStop(1, 'rgba(29, 107, 255, 0)');
+  ctx.fillStyle = aura;
+  ctx.beginPath();
+  ctx.arc(cx, cy, auraR, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.restore();
+  // Studio lights
+  const Lkey = norm([-0.58, -0.66, 0.72]);
+  const Lrim = norm([0.64, 0.24, 0.62]);
+  const V: Vec3 = [0, 0, 1];
+  const Hkey = norm([Lkey[0] + V[0], Lkey[1] + V[1], Lkey[2] + V[2]]);
+  const Hrim = norm([Lrim[0] + V[0], Lrim[1] + V[1], Lrim[2] + V[2]]);
+
+  interface DrawPoly {
+    pts: [number, number][];
+    zAvg: number;
+    fill: string;
+    stroke: string;
+    strokeWidth: number;
+  }
+  const polys: DrawPoly[] = [];
+
+  const project = (p3: Vec3): { x: number; y: number; z: number } => {
+    const z = p3[2] * scaleFactor;
+    const persp = fov / Math.max(120, camZ - z);
+    return {
+      x: cx + p3[0] * scaleFactor * persp,
+      y: cy + p3[1] * scaleFactor * persp,
+      z,
+    };
+  };
+
+  // 1. Inner faceted Electric-Cobalt / Ice-White Crystal Core
+  const coreWorld = CORE_VERTS.map((v) => {
+    const spun = rotVec(v, 0.18, coreSpin, 0.12);
+    return rotVec(spun, rx, ry, 0.08);
+  });
+
+  for (const idxs of CORE_FACES) {
+    const p0 = coreWorld[idxs[0]];
+    const p1 = coreWorld[idxs[1]];
+    const p2 = coreWorld[idxs[2]];
+    const N = norm(cross(sub(p1, p0), sub(p2, p0)));
+    if (N[2] < -0.15) continue;
+
+    const ndl = Math.max(0, dot(N, Lkey));
+    const spec = Math.pow(Math.max(0, dot(N, Hkey)), 24);
+    const k = Math.min(1, 0.35 + ndl * 0.55 + split * 0.25);
+
+    const r = clampByte(24 + tr * k * 0.85 + spec * 180);
+    const g = clampByte(82 + tg * k * 0.85 + spec * 165);
+    const b = clampByte(196 + tb * k * 0.45 + spec * 90);
+
+    const projected = idxs.map((i) => project(coreWorld[i]));
+    const zAvg = projected.reduce((acc, q) => acc + q.z, 0) / projected.length;
+    polys.push({
+      pts: projected.map((q) => [q.x, q.y]),
+      zAvg,
+      fill: `rgb(${r}, ${g}, ${b})`,
+      stroke: `rgba(244, 250, 255, ${(0.55 + spec * 0.45).toFixed(3)})`,
+      strokeWidth: 1.0,
+    });
+  }
+
+  // 2. Four Interlocking 3D Cut-Obsidian Armor Shells (gleaming jet-black glass in BOTH Dark & Light!)
+  const splitDist = split * 30;
+  for (const shell of ARMOR_SHELLS) {
+    const offset: Vec3 = [
+      shell.splitDir[0] * splitDist,
+      shell.splitDir[1] * splitDist,
+      shell.splitDir[2] * splitDist,
+    ];
+    const worldVerts = shell.verts.map((v) => {
+      const shifted: Vec3 = [v[0] + offset[0], v[1] + offset[1], v[2] + offset[2]];
+      return rotVec(shifted, rx, ry, -0.06);
+    });
+
+    for (const face of shell.faces) {
+      const p0 = worldVerts[face.verts[0]];
+      const p1 = worldVerts[face.verts[1]];
+      const p2 = worldVerts[face.verts[2]];
+      const N = norm(cross(sub(p1, p0), sub(p2, p0)));
+      // Backface cull
+      if (N[2] <= -0.04) continue;
+
+      const ndlKey = Math.max(0, dot(N, Lkey));
+      const ndlRim = Math.max(0, dot(N, Lrim));
+      const specKey = Math.pow(Math.max(0, dot(N, Hkey)), 36);
+      const specRim = Math.pow(Math.max(0, dot(N, Hrim)), 22);
+      const fresnel = Math.pow(1 - Math.max(0, N[2]), 2.6);
+
+      let r = 6;
+      let g = 8;
+      let b = 13;
+
+      if (face.kind === 'shell-inner') {
+        // Inner seam wall catches vivid cobalt/cryo bounce light from the crystal core
+        const bounce = 0.25 + split * 0.55 + ndlRim * 0.2;
+        r = clampByte(7 + 28 * bounce + specRim * 60);
+        g = clampByte(16 + 112 * bounce + specRim * 95);
+        b = clampByte(34 + 210 * bounce + specRim * 110);
+      } else if (face.kind === 'shell-bevel') {
+        // Sharp 45-deg CNC bevel catches high-contrast studio strip reflection
+        r = clampByte(10 + ndlKey * 28 + specKey * 232 + fresnel * 20);
+        g = clampByte(14 + ndlKey * 40 + specKey * 242 + specRim * 64 + fresnel * 54);
+        b = clampByte(22 + ndlKey * 66 + specKey * 250 + specRim * 124 + fresnel * 110);
+      } else {
+        // Primary volcanic jet-black cut-obsidian glass face (low saturation, razor studio specular)
+        r = clampByte(4 + ndlKey * 12 + specKey * 210 + fresnel * 10);
+        g = clampByte(5 + ndlKey * 16 + specKey * 224 + specRim * 32 + fresnel * 22);
+        b = clampByte(8 + ndlKey * 24 + specKey * 245 + specRim * 76 + fresnel * 48);
+      }
+
+      const projected = face.verts.map((i) => project(worldVerts[i]));
+      const zAvg = projected.reduce((acc, q) => acc + q.z, 0) / projected.length;
+
+      // Crisp cold-white / cobalt specular knife-edge on bevels & light-facing silhouettes
+      const edgeHighlight = face.kind === 'shell-bevel' ? 0.55 + ndlKey * 0.42 : 0.18 + fresnel * 0.52;
+      const stroke =
+        face.kind === 'shell-inner'
+          ? `rgba(46, 230, 255, ${(0.45 + split * 0.45).toFixed(3)})`
+          : face.kind === 'shell-bevel'
+            ? `rgba(244, 250, 255, ${Math.min(0.95, edgeHighlight).toFixed(3)})`
+            : isDark
+              ? `rgba(56, 189, 248, ${(0.22 + edgeHighlight * 0.35).toFixed(3)})`
+              : `rgba(15, 82, 232, ${(0.34 + edgeHighlight * 0.4).toFixed(3)})`;
+
+      polys.push({
+        pts: projected.map((q) => [q.x, q.y]),
+        zAvg,
+        fill: `rgb(${r}, ${g}, ${b})`,
+        stroke,
+        strokeWidth: face.kind === 'shell-bevel' ? 1.25 : 0.9,
+      });
+    }
+  }
+
+  // Painter's algorithm sort (back to front)
+  polys.sort((a, b) => a.zAvg - b.zAvg);
+
+  ctx.lineJoin = 'round';
+  for (const poly of polys) {
+    ctx.beginPath();
+    poly.pts.forEach(([x, y], idx) => {
+      if (idx === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    });
+    ctx.closePath();
+    ctx.fillStyle = poly.fill;
+    ctx.fill();
+    ctx.strokeStyle = poly.stroke;
+    ctx.lineWidth = poly.strokeWidth;
+    ctx.stroke();
+  }
 }
+
+const VERNIER_MARKS = Array.from({ length: 17 }, (_, i) => ({
+  y: 36 + i * 18,
+  major: i % 4 === 0,
+}));
 
 export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = true }) => {
   const reducedMotion = useReducedMotionSafe();
-  const chassisRef = useRef<HTMLDivElement>(null);
-  const gyroCanvasRef = useRef<HTMLCanvasElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
 
   const [isOpen, setIsOpen] = useState(false);
   const [isDark, setIsDark] = useState(true);
   const [activeId, setActiveId] = useState<VaultChannelId>('habits');
   const activeChannel = CHANNELS.find((c) => c.id === activeId) ?? CHANNELS[0];
 
-  // Track dark/light theme for switch indicator LEDs
-  useEffect(() => {
-    if (typeof document === 'undefined') return;
-    const sync = () => setIsDark(document.documentElement.classList.contains('dark'));
-    sync();
-    const observer = new MutationObserver(sync);
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
-    return () => observer.disconnect();
-  }, []);
+  // Mutable animation state inside refs so pointer/split/spin run smoothly & sleep at 0fps idle
+  const animRef = useRef({
+    rx: -0.22,
+    ry: 0.34,
+    tgtRx: -0.22,
+    tgtRy: 0.34,
+    split: 0,
+    tgtSplit: 0,
+    coreSpin: 0.4,
+    spinUntil: 0,
+    rafId: 0,
+    lastTs: 0,
+    coreTint: CHANNELS[0].coreTint as [number, number, number],
+  });
 
-  // Desktop fine-pointer 2.5D tilt (±4deg) & pointer-tracked rim specular (--mx/--my), zero React setState
-  useEffect(() => {
-    const el = chassisRef.current;
-    if (!el || reducedMotion || typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
-    if (!window.matchMedia('(pointer: fine)').matches) return;
+  const scheduleDraw = useCallback(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const state = animRef.current;
+    if (state.rafId) return;
 
-    let rafId = 0;
-    let clientX = 0;
-    let clientY = 0;
+    const tick = (now: number) => {
+      state.rafId = 0;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
 
-    const update = () => {
-      rafId = 0;
-      const rect = el.getBoundingClientRect();
-      if (rect.width <= 0 || rect.height <= 0) return;
-      const mx = Math.max(0, Math.min(100, ((clientX - rect.left) / rect.width) * 100));
-      const my = Math.max(0, Math.min(100, ((clientY - rect.top) / rect.height) * 100));
-      el.style.setProperty('--mx', `${mx.toFixed(1)}%`);
-      el.style.setProperty('--my', `${my.toFixed(1)}%`);
+      const dt = state.lastTs ? Math.min(0.05, (now - state.lastTs) / 1000) : 0.016;
+      state.lastTs = now;
 
-      if (window.innerWidth >= 1024) {
-        const nx = Math.max(-1, Math.min(1, (mx - 50) / 50));
-        const ny = Math.max(-1, Math.min(1, (my - 50) / 50));
-        el.style.setProperty('--tilt-y', `${(nx * 4).toFixed(2)}deg`);
-        el.style.setProperty('--tilt-x', `${(-ny * 4).toFixed(2)}deg`);
+      let needsMore = false;
+      if (reducedMotion) {
+        state.rx = state.tgtRx;
+        state.ry = state.tgtRy;
+        state.split = state.tgtSplit;
+      } else {
+        const dRx = state.tgtRx - state.rx;
+        const dRy = state.tgtRy - state.ry;
+        const dSplit = state.tgtSplit - state.split;
+
+        if (Math.abs(dRx) + Math.abs(dRy) > 0.0012) {
+          state.rx += dRx * Math.min(1, dt * 10);
+          state.ry += dRy * Math.min(1, dt * 10);
+          needsMore = true;
+        } else {
+          state.rx = state.tgtRx;
+          state.ry = state.tgtRy;
+        }
+
+        if (Math.abs(dSplit) > 0.002) {
+          state.split += dSplit * Math.min(1, dt * 9.5);
+          needsMore = true;
+        } else {
+          state.split = state.tgtSplit;
+        }
+
+        if (now < state.spinUntil) {
+          state.coreSpin += dt * 1.15;
+          needsMore = true;
+        }
+      }
+
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const rect = canvas.getBoundingClientRect();
+      const cssW = Math.max(260, Math.round(rect.width || 400));
+      const cssH = Math.max(260, Math.round(rect.height || 360));
+      const reqW = Math.round(cssW * dpr);
+      const reqH = Math.round(cssH * dpr);
+      if (canvas.width !== reqW || canvas.height !== reqH) {
+        canvas.width = reqW;
+        canvas.height = reqH;
+      }
+
+      const darkNow = document.documentElement.classList.contains('dark');
+      ctx.save();
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      renderMonolithFrame(
+        ctx,
+        cssW,
+        cssH,
+        state.rx,
+        state.ry,
+        state.split,
+        state.coreSpin,
+        darkNow,
+        state.coreTint,
+      );
+      ctx.restore();
+
+      if (needsMore && !document.hidden) {
+        state.rafId = requestAnimationFrame(tick);
+      } else {
+        state.lastTs = 0;
       }
     };
 
+    state.rafId = requestAnimationFrame(tick);
+  }, [reducedMotion]);
+
+  // Sync theme & initial draw
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const sync = () => {
+      setIsDark(document.documentElement.classList.contains('dark'));
+      scheduleDraw();
+    };
+    sync();
+    const observer = new MutationObserver(sync);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    window.addEventListener('resize', scheduleDraw, { passive: true });
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', scheduleDraw);
+      if (animRef.current.rafId) cancelAnimationFrame(animRef.current.rafId);
+    };
+  }, [scheduleDraw]);
+
+  // Sync open/channel state to 3D monolith animation
+  useEffect(() => {
+    const state = animRef.current;
+    state.tgtSplit = isOpen ? 1 : 0;
+    state.coreTint = activeChannel.coreTint;
+    if (isOpen && !reducedMotion) {
+      state.spinUntil = performance.now() + 3500;
+    }
+    scheduleDraw();
+  }, [isOpen, activeChannel, reducedMotion, scheduleDraw]);
+
+  // Fine-pointer 3D rotation tracking (zero React setState, sleeps at 0fps when settled)
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el || reducedMotion || typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    if (!window.matchMedia('(pointer: fine)').matches) return;
+
     const onMove = (e: PointerEvent) => {
-      clientX = e.clientX;
-      clientY = e.clientY;
-      if (!rafId) rafId = requestAnimationFrame(update);
+      const rect = el.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      const nx = Math.max(-1, Math.min(1, ((e.clientX - rect.left) / rect.width - 0.5) * 2));
+      const ny = Math.max(-1, Math.min(1, ((e.clientY - rect.top) / rect.height - 0.5) * 2));
+      animRef.current.tgtRy = 0.34 + nx * 0.28;
+      animRef.current.tgtRx = -0.22 - ny * 0.22;
+      scheduleDraw();
     };
 
     const onLeave = () => {
-      el.style.setProperty('--tilt-x', '0deg');
-      el.style.setProperty('--tilt-y', '0deg');
+      animRef.current.tgtRy = 0.34;
+      animRef.current.tgtRx = -0.22;
+      scheduleDraw();
     };
 
     window.addEventListener('pointermove', onMove, { passive: true });
@@ -329,74 +571,29 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
     return () => {
       window.removeEventListener('pointermove', onMove);
       el.removeEventListener('pointerleave', onLeave);
-      if (rafId) cancelAnimationFrame(rafId);
     };
-  }, [reducedMotion]);
-
-  // Layer 1 Live Optical <canvas>: renders when vault is open, sleeps strictly at 0fps when closed or settled
-  useEffect(() => {
-    const canvas = gyroCanvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    if (!isOpen) {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      return;
-    }
-
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-    const rect = canvas.getBoundingClientRect();
-    const cssW = Math.max(240, Math.round(rect.width || 360));
-    const cssH = Math.max(200, Math.round(rect.height || 296));
-    canvas.width = Math.round(cssW * dpr);
-    canvas.height = Math.round(cssH * dpr);
-
-    let rafId = 0;
-    const startTime = performance.now();
-    const ACTIVE_WINDOW_MS = 4200;
-
-    const renderFrame = (now: number) => {
-      rafId = 0;
-      const darkNow = document.documentElement.classList.contains('dark');
-      const accentHex = darkNow ? activeChannel.accent : activeChannel.accentLight;
-      const elapsed = now - startTime;
-      const tSec = reducedMotion ? 1.15 : elapsed / 1000;
-
-      ctx.save();
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      drawGyroCanvasFrame(ctx, cssW, cssH, tSec, darkNow, accentHex, activeChannel.pct);
-      ctx.restore();
-
-      if (!reducedMotion && elapsed < ACTIVE_WINDOW_MS && !document.hidden) {
-        rafId = requestAnimationFrame(renderFrame);
-      }
-    };
-
-    renderFrame(performance.now());
-
-    const observer = new MutationObserver(() => {
-      if (!rafId) renderFrame(performance.now());
-    });
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
-
-    return () => {
-      if (rafId) cancelAnimationFrame(rafId);
-      observer.disconnect();
-    };
-  }, [isOpen, activeChannel, reducedMotion]);
+  }, [reducedMotion, scheduleDraw]);
 
   const fireVaultVfx = useCallback((el: HTMLElement | null, tier: 'routine' | 'ceremony', color: string) => {
-    const rect = el?.getBoundingClientRect() ?? chassisRef.current?.getBoundingClientRect();
+    const rect = el?.getBoundingClientRect() ?? stageRef.current?.getBoundingClientRect();
     if (!rect) return;
-    window.dispatchEvent(new CustomEvent('vossan:mecha-vfx', { detail: { x: rect.left + rect.width * 0.5, y: rect.top + rect.height * 0.5, color, tier } }));
+    window.dispatchEvent(
+      new CustomEvent('vossan:mecha-vfx', {
+        detail: {
+          x: rect.left + rect.width * 0.5,
+          y: rect.top + rect.height * 0.5,
+          color,
+          tier,
+        },
+      }),
+    );
   }, []);
 
-  const handleVaultToggle = (e: React.MouseEvent<HTMLButtonElement>) => {
+  const handleToggleMonolith = (e: React.MouseEvent<HTMLButtonElement>) => {
     const nextOpen = !isOpen;
     setIsOpen(nextOpen);
     playInterfaceSound(nextOpen ? 'burst' : 'toggle');
-    fireVaultVfx(e.currentTarget, nextOpen ? 'ceremony' : 'routine', isDark ? '#2EE6FF' : '#0F52E8');
+    fireVaultVfx(e.currentTarget, nextOpen ? 'ceremony' : 'routine', isDark ? '#38BDF8' : '#0F52E8');
   };
 
   const handleSelectChannel = (ch: VaultChannel, e: React.MouseEvent<HTMLButtonElement>) => {
@@ -409,327 +606,147 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
 
   return (
     <div
-      className={`obs-stack-group relative mx-auto w-full max-w-[440px] flex flex-col ${poweredOn ? 'opacity-100' : 'opacity-0'}`}
+      ref={stageRef}
       data-testid="welcome-command-core"
-      style={{ perspective: 960 }}
+      data-vault-open={isOpen ? 'true' : 'false'}
+      className={`relative mx-auto w-full max-w-md select-none transition-opacity duration-300 ${
+        poweredOn ? 'opacity-100' : 'opacity-0'
+      }`}
     >
-      {/* L2 Sealed Asymmetric 2-Corner Chamfer Obsidian Armor Vault Chassis */}
-      <div
-        ref={chassisRef}
-        data-testid="armor-vault-chassis"
-        data-vault-open={isOpen ? 'true' : 'false'}
-        className="obs-chamfer obs-pointer-reactive obs-vault-tilt relative w-full"
-      >
-        <div className="obs-chamfer-face obs-panel-pad flex flex-col">
-          {/* Top Machined Status Header */}
-          <div className="obs-stack-tight flex items-center justify-between">
-            <div className="obs-stack-tight flex items-center">
-              <span
-                aria-hidden="true"
-                className="h-2 w-2 rounded-full"
-                style={{
-                  backgroundColor: isOpen ? (isDark ? '#2EE6FF' : '#0284C7') : isDark ? '#1D6BFF' : '#0F52E8',
-                  boxShadow: isOpen
-                    ? `0 0 10px ${isDark ? '#2EE6FF' : '#0284C7'}`
-                    : `0 0 8px ${isDark ? '#1D6BFF' : '#0F52E8'}`,
-                }}
+      {/* Z-Plane 0: Open-Air Architectural Drafting Underlay (Zero Outer Card Box) */}
+      <div className="relative w-full obs-monolith-stage">
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 460 420"
+          className="pointer-events-none absolute inset-0 z-0 h-full w-full"
+        >
+          {/* Subtle open-space axis hairlines */}
+          <line x1="28" y1="206" x2="420" y2="206" stroke="var(--obs-hairline)" strokeWidth="1" strokeDasharray="3 6" />
+          <line x1="224" y1="24" x2="224" y2="388" stroke="var(--obs-hairline)" strokeWidth="1" strokeDasharray="3 6" />
+
+          {/* Open corner + optical registration crosshairs */}
+          {[
+            [24, 24],
+            [426, 24],
+            [24, 384],
+            [426, 384],
+          ].map(([cx, cy], idx) => (
+            <g key={idx} stroke="var(--obs-rim-muted)" strokeWidth="1.2">
+              <line x1={cx - 6} y1={cy} x2={cx + 6} y2={cy} />
+              <line x1={cx} y1={cy - 6} x2={cx} y2={cy + 6} />
+            </g>
+          ))}
+
+          {/* Calibrated vertical millimeter vernier rail along outer right margin */}
+          <g>
+            <line x1="444" y1="36" x2="444" y2="324" stroke="var(--obs-hairline)" strokeWidth="1" />
+            {VERNIER_MARKS.map((m, idx) => (
+              <line
+                key={idx}
+                x1={m.major ? '434' : '439'}
+                y1={m.y}
+                x2="444"
+                y2={m.y}
+                stroke={m.major ? 'var(--obs-accent)' : 'var(--obs-rim-muted)'}
+                strokeOpacity={m.major ? '0.78' : '0.45'}
+                strokeWidth={m.major ? '1.3' : '0.9'}
               />
-              <span className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--obs-ink)]">
-                {isOpen ? 'VAULT UNLOCKED' : 'ARMOR VAULT'}
-              </span>
-            </div>
-            <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--obs-accent)]">
-              {isOpen ? activeChannel.label : 'STANDBY'}
+            ))}
+          </g>
+
+          {/* Bent 1px optical leader line connecting upper-right telemetry callout to monolith edge */}
+          <polyline
+            points="244,126 286,74 328,74"
+            fill="none"
+            stroke="var(--obs-accent)"
+            strokeOpacity={isOpen ? '0.88' : '0.45'}
+            strokeWidth="1.1"
+          />
+          <circle cx="244" cy="126" r="2.5" fill="var(--obs-accent)" />
+        </svg>
+
+        {/* Z-Plane 1: Interactive Unboxed 3D Faceted Splitting Cut-Obsidian Monolith */}
+        <button
+          type="button"
+          data-testid="armor-vault-trigger"
+          aria-expanded={isOpen}
+          aria-label={isOpen ? 'Seal 3D obsidian monolith' : 'Unlock 3D obsidian monolith'}
+          onClick={handleToggleMonolith}
+          className="relative z-10 block h-full w-full cursor-pointer bg-transparent focus-visible:outline-2 focus-visible:outline-[var(--obs-cryo)]"
+        >
+          <canvas
+            ref={canvasRef}
+            data-testid="monolith-canvas"
+            aria-hidden="true"
+            className="pointer-events-none block h-full w-full"
+          />
+        </button>
+
+        {/* Z-Plane 2A: Floating Upper-Right Optical Telemetry Callout (Never Blocks Core) */}
+        <div
+          data-testid="armor-vault-readout"
+          className="pointer-events-none absolute top-4 right-4 z-20 flex flex-col items-end text-right"
+        >
+          <span className="obs-stack-tight inline-flex items-center font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--obs-accent)]">
+            <span
+              aria-hidden="true"
+              className="h-2 w-2 rounded-full"
+              style={{
+                backgroundColor: isOpen ? (isDark ? activeChannel.accent : activeChannel.accentLight) : 'var(--obs-cobalt)',
+                boxShadow: `0 0 8px ${isOpen ? (isDark ? activeChannel.accent : activeChannel.accentLight) : 'var(--obs-cobalt)'}`,
+              }}
+            />
+            <span>{isOpen ? `${activeChannel.label} · UNLOCKED` : 'MONOLITH · STANDBY'}</span>
+          </span>
+          <span className="mt-1 font-display text-2xl sm:text-3xl font-extrabold tabular-nums tracking-tight text-[var(--obs-ink)] leading-none">
+            {activeChannel.value}
+          </span>
+          <span className="mt-1 font-mono text-[11px] font-semibold text-[var(--obs-ink-secondary)]">
+            {isOpen ? activeChannel.subtitle : 'CLICK TO UNLOCK'}
+          </span>
+          {isOpen && (
+            <span className="font-mono text-[10px] text-[var(--obs-ink-muted)]">
+              {activeChannel.detail}
             </span>
-          </div>
+          )}
+        </div>
 
-          {/* Interactive Interlocking Armor Aperture (L1 Sunken Chamber + Layer 1 Canvas + Parametric SVG Doors) */}
-          <button
-            type="button"
-            data-testid="armor-vault-trigger"
-            aria-expanded={isOpen}
-            aria-label={isOpen ? 'Seal armor vault doors' : 'Unlock interlocking armor vault doors'}
-            onClick={handleVaultToggle}
-            className="obs-well relative block w-full aspect-[360/312] overflow-hidden text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--obs-cryo)]"
-          >
-            {/* Glowing Electric-Cobalt + Signal-Amber Hydraulic Lock Rails (revealed behind sliding doors) */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-x-0 top-0 z-10 h-2 flex items-center justify-between px-4 transition-opacity duration-300"
-              style={{
-                opacity: isOpen ? 1 : 0.25,
-                background:
-                  'linear-gradient(90deg, #1D6BFF 0%, #2EE6FF 44%, #FF5A1F 50%, #2EE6FF 56%, #1D6BFF 100%)',
-              }}
-            />
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-2 flex items-center justify-between px-4 transition-opacity duration-300"
-              style={{
-                opacity: isOpen ? 1 : 0.25,
-                background:
-                  'linear-gradient(90deg, #1D6BFF 0%, #2EE6FF 44%, #FF5A1F 50%, #2EE6FF 56%, #1D6BFF 100%)',
-              }}
-            />
-
-            {/* Layer 1: Live 3D-Gyro & Plasma Optical Canvas (soft radial depth vignette, zero rectangular chop) */}
-            <canvas
-              ref={gyroCanvasRef}
-              aria-hidden="true"
-              data-testid="armor-vault-gyro-canvas"
-              className={`pointer-events-none absolute inset-0 z-10 h-full w-full transition-opacity duration-300 ${
-                isOpen ? 'opacity-100' : 'opacity-0'
-              }`}
-            />
-
-            {/* Layer 2: Unobstructed Borderless Floating Telemetry Readout */}
-            <div
-              data-testid="armor-vault-readout"
-              className={`pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center px-8 text-center transition-all duration-300 ${
-                isOpen ? 'opacity-100 scale-100' : 'opacity-0 scale-95'
-              }`}
-            >
-              <div className="obs-readout-floating px-4 py-3">
-                <span className="block font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--obs-accent)]">
-                  {activeChannel.label}
-                </span>
-                <span className="mt-1 block font-display text-3xl sm:text-4xl font-extrabold tabular-nums tracking-tight text-[var(--obs-ink)] leading-none">
-                  {activeChannel.primary}
-                </span>
-                <span className="mt-1 block font-mono text-[11px] font-semibold text-[var(--obs-ink-secondary)]">
-                  {activeChannel.subtitle}
-                </span>
-                <span className="mt-1 block font-mono text-[10px] text-[var(--obs-ink-muted)]">
-                  {activeChannel.detail}
-                </span>
-              </div>
-            </div>
-
-            {/* Layer 3: Parametric Stepped-Tooth Interlocking SVG Armor Doors + Calibrated Vernier Frame */}
-            <svg
-              viewBox="0 0 360 312"
-              className="pointer-events-none absolute inset-0 z-30 h-full w-full"
-              role="img"
-              aria-label="Interlocking obsidian-sapphire armor vault doors"
-            >
-              <defs>
-                <linearGradient id="obsDoorLeftGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stopColor="var(--obs-door-hi)" />
-                  <stop offset="48%" stopColor="var(--obs-door-mid)" />
-                  <stop offset="100%" stopColor="var(--obs-door-lo)" />
-                </linearGradient>
-                <linearGradient id="obsDoorRightGrad" x1="100%" y1="0%" x2="0%" y2="100%">
-                  <stop offset="0%" stopColor="var(--obs-door-hi)" />
-                  <stop offset="46%" stopColor="var(--obs-door-mid)" />
-                  <stop offset="100%" stopColor="var(--obs-door-lo)" />
-                </linearGradient>
-                <linearGradient id="obsCatchlight" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stopColor="var(--obs-rim-ice)" stopOpacity="0.95" />
-                  <stop offset="45%" stopColor="var(--obs-cobalt)" stopOpacity="0.72" />
-                  <stop offset="100%" stopColor="var(--obs-cobalt)" stopOpacity="0.18" />
-                </linearGradient>
-                <linearGradient id="obsSeamGlow" x1="0%" y1="0%" x2="0%" y2="100%">
-                  <stop offset="0%" stopColor="var(--obs-cobalt)" stopOpacity="0.4" />
-                  <stop offset="30%" stopColor="var(--obs-cryo)" stopOpacity="1" />
-                  <stop offset="50%" stopColor="#EDF9FF" stopOpacity="1" />
-                  <stop offset="70%" stopColor="var(--obs-cryo)" stopOpacity="1" />
-                  <stop offset="100%" stopColor="var(--obs-cobalt)" stopOpacity="0.4" />
-                </linearGradient>
-              </defs>
-
-              {/* Left Interlocking SVG Armor Door */}
-              <g
-                data-testid="armor-door-left"
-                className="obs-armor-door"
-                style={{
-                  transform: isOpen ? 'translateX(-116px)' : 'translateX(0px)',
-                }}
+        {/* Z-Plane 2B: Overlapping Machined Obsidian Blade Switchgear (Breaking Lower-Left Stage Edge) */}
+        <div className="obs-stack-tight relative sm:absolute sm:bottom-2 sm:-left-4 z-30 mt-4 sm:mt-0 grid grid-cols-3 w-full sm:w-80">
+          {CHANNELS.map((ch) => {
+            const locked = isOpen && activeId === ch.id;
+            const indicatorColor = locked ? '#F4FAFF' : isDark ? ch.accent : ch.accentLight;
+            return (
+              <button
+                key={ch.id}
+                type="button"
+                data-testid={`core-satellite-${ch.id}`}
+                data-locked={locked ? 'true' : 'false'}
+                data-active={locked ? 'true' : 'false'}
+                aria-pressed={locked}
+                onClick={(e) => handleSelectChannel(ch, e)}
+                className="obs-blade-switch p-3 text-left cursor-pointer"
               >
-                <polygon
-                  points={LEFT_DOOR_POINTS}
-                  fill="url(#obsDoorLeftGrad)"
-                  stroke="url(#obsCatchlight)"
-                  strokeWidth="1.5"
-                />
-                <polyline
-                  points="36,36 146,36 158,48 158,264 36,264"
-                  fill="none"
-                  stroke="var(--obs-cryo)"
-                  strokeOpacity="0.22"
-                  strokeWidth="1"
-                />
-                {[0, 1, 2].map((idx) => {
-                  const y0 = 76 + idx * 18;
-                  return (
-                    <polygon
-                      key={`lv-${idx}`}
-                      points={`44,${y0} 102,${y0} 92,${y0 + 10} 34,${y0 + 10}`}
-                      fill="var(--obs-l0)"
-                      stroke="var(--obs-cobalt)"
-                      strokeOpacity="0.45"
-                      strokeWidth="0.9"
-                    />
-                  );
-                })}
-                <polygon points="34,274 40,270 46,274 46,281 40,285 34,281" fill="var(--obs-l0)" stroke="var(--obs-rim-ice)" strokeOpacity="0.45" strokeWidth="0.8" />
-                <polygon points="136,274 142,270 148,274 148,281 142,285 136,281" fill="var(--obs-l0)" stroke="var(--obs-rim-ice)" strokeOpacity="0.45" strokeWidth="0.8" />
-                <polygon
-                  points="132,146 162,146 162,166 132,166 126,160 126,152"
-                  fill="var(--obs-l0)"
-                  stroke="var(--obs-cryo)"
-                  strokeWidth="1.2"
-                />
-                <rect x="134" y="154" width="20" height="4" fill="var(--obs-cryo)" />
-              </g>
-
-              {/* Right Interlocking SVG Armor Door */}
-              <g
-                data-testid="armor-door-right"
-                className="obs-armor-door"
-                style={{
-                  transform: isOpen ? 'translateX(116px)' : 'translateX(0px)',
-                }}
-              >
-                <polygon
-                  points={RIGHT_DOOR_POINTS}
-                  fill="url(#obsDoorRightGrad)"
-                  stroke="url(#obsCatchlight)"
-                  strokeWidth="1.5"
-                />
-                <polyline
-                  points="324,36 214,36 202,48 202,264 324,264"
-                  fill="none"
-                  stroke="var(--obs-cryo)"
-                  strokeOpacity="0.22"
-                  strokeWidth="1"
-                />
-                {[0, 1, 2].map((idx) => {
-                  const y0 = 186 + idx * 18;
-                  return (
-                    <polygon
-                      key={`rv-${idx}`}
-                      points={`268,${y0} 326,${y0} 316,${y0 + 10} 258,${y0 + 10}`}
-                      fill="var(--obs-l0)"
-                      stroke="var(--obs-cobalt)"
-                      strokeOpacity="0.45"
-                      strokeWidth="0.9"
-                    />
-                  );
-                })}
-                <polygon points="314,30 320,26 326,30 326,37 320,41 314,37" fill="var(--obs-l0)" stroke="var(--obs-rim-ice)" strokeOpacity="0.45" strokeWidth="0.8" />
-                <polygon points="212,30 218,26 224,30 224,37 218,41 212,37" fill="var(--obs-l0)" stroke="var(--obs-rim-ice)" strokeOpacity="0.45" strokeWidth="0.8" />
-                <polygon
-                  points="198,146 228,146 234,152 234,160 228,166 198,166"
-                  fill="var(--obs-l0)"
-                  stroke="var(--obs-cobalt)"
-                  strokeWidth="1.2"
-                />
-                <rect x="206" y="154" width="16" height="4" fill="#FF5A1F" />
-              </g>
-
-              {/* Luminous 2px Cryo-Blue Optical Energy Seam (visible when closed) */}
-              <polyline
-                data-testid="armor-vault-seam"
-                points={SEAM_POLYLINE_POINTS}
-                fill="none"
-                stroke="url(#obsSeamGlow)"
-                strokeWidth="2"
-                className="transition-opacity duration-200"
-                style={{ opacity: isOpen ? 0 : 1 }}
-              />
-
-              {/* Calibrated Vertical Vernier Graduations on Left & Right Chassis Edges */}
-              <g aria-hidden="true">
-                {VERNIER_TICKS.map((tick, idx) => (
-                  <React.Fragment key={idx}>
-                    <line
-                      x1="4"
-                      y1={tick.y}
-                      x2={tick.major ? '12' : '8'}
-                      y2={tick.y}
-                      stroke="var(--obs-cryo)"
-                      strokeOpacity={tick.major ? '0.62' : '0.28'}
-                      strokeWidth={tick.major ? '1.3' : '0.9'}
-                    />
-                    <line
-                      x1={tick.major ? '348' : '352'}
-                      y1={tick.y}
-                      x2="356"
-                      y2={tick.y}
-                      stroke="var(--obs-cryo)"
-                      strokeOpacity={tick.major ? '0.62' : '0.28'}
-                      strokeWidth={tick.major ? '1.3' : '0.9'}
-                    />
-                  </React.Fragment>
-                ))}
-              </g>
-            </svg>
-
-            {/* Layer 4: Sleek Recessed Standby Optical Lock Emblem & Live Telemetry Preview (fades smoothly on unlock) */}
-            <div
-              data-testid="armor-vault-standby"
-              aria-hidden={isOpen}
-              className={`pointer-events-none absolute inset-0 z-40 flex items-center justify-center p-4 transition-all duration-200 ${
-                isOpen ? 'opacity-0 scale-95' : 'opacity-100 scale-100'
-              }`}
-            >
-              <div className="obs-chamfer-sm max-w-[248px] w-full">
-                <div className="obs-chamfer-sm-face obs-stack-tight px-4 py-3 flex flex-col items-center text-center">
-                  <span className="obs-stack-tight inline-flex items-center font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--obs-accent)]">
-                    <span
-                      aria-hidden="true"
-                      className="h-2 w-2 rounded-full bg-[var(--obs-cryo)] shadow-[0_0_8px_var(--obs-cryo)]"
-                    />
-                    <span>ARMOR VAULT · STANDBY</span>
+                <div className="obs-stack-micro flex items-center justify-between">
+                  <span className="font-mono text-[10px] font-bold tracking-[0.14em] uppercase">
+                    {ch.label}
                   </span>
-                  <span className="font-mono text-xs font-bold tabular-nums tracking-[0.06em] text-[var(--obs-ink)]">
-                    87% · 2h 14m · LV 12
-                  </span>
-                  <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--obs-ink-secondary)]">
-                    CLICK TO UNLOCK
-                  </span>
+                  <span
+                    aria-hidden="true"
+                    data-testid={`core-switch-led-${ch.id}`}
+                    className="h-2 w-2 shrink-0"
+                    style={{
+                      backgroundColor: indicatorColor,
+                      boxShadow: locked ? '0 0 8px #F4FAFF' : `0 0 6px ${indicatorColor}`,
+                    }}
+                  />
                 </div>
-              </div>
-            </div>
-          </button>
-
-          {/* 3 Physical Machined Rocker Switches (HABITS / FOCUS / LEVEL) */}
-          <div className="obs-stack-tight grid grid-cols-3">
-            {CHANNELS.map((ch) => {
-              const locked = isOpen && activeId === ch.id;
-              const indicatorColor = locked ? '#EDF9FF' : isDark ? ch.accent : ch.accentLight;
-              return (
-                <button
-                  key={ch.id}
-                  type="button"
-                  data-testid={`core-satellite-${ch.id}`}
-                  data-locked={locked ? 'true' : 'false'}
-                  data-active={locked ? 'true' : 'false'}
-                  aria-pressed={locked}
-                  onClick={(e) => handleSelectChannel(ch, e)}
-                  className="obs-switch p-3 text-left cursor-pointer"
-                >
-                  <div className="obs-stack-micro flex items-center justify-between">
-                    <span className="font-mono text-[10px] font-bold tracking-[0.14em] uppercase">
-                      {ch.label}
-                    </span>
-                    <span
-                      aria-hidden="true"
-                      data-testid={`core-switch-led-${ch.id}`}
-                      className="h-2 w-2 shrink-0 rounded-[1px]"
-                      style={{
-                        backgroundColor: indicatorColor,
-                        boxShadow: locked ? '0 0 8px #EDF9FF' : `0 0 6px ${indicatorColor}`,
-                      }}
-                    />
-                  </div>
-                  <p className="mt-2 font-display text-base font-extrabold tabular-nums leading-none">
-                    {ch.value}
-                  </p>
-                </button>
-              );
-            })}
-          </div>
+                <p className="mt-2 font-display text-sm sm:text-base font-extrabold tabular-nums leading-none">
+                  {ch.value}
+                </p>
+              </button>
+            );
+          })}
         </div>
       </div>
     </div>

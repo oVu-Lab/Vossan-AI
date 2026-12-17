@@ -63,7 +63,7 @@ export const LaunchCta: React.FC<{
           aria-hidden="true"
           className="pointer-events-none absolute left-1 top-2 bottom-2 w-[3px] bg-[#FF5A1F] shadow-[0_0_8px_rgba(255,90,31,0.65)]"
         />
-        <Rocket className="w-4 h-4 shrink-0 relative z-10 text-[#2EE6FF]" aria-hidden="true" />
+        <Rocket className="w-4 h-4 shrink-0 relative z-10 text-[var(--obs-cryo)]" aria-hidden="true" />
         {mobileLabel ? (
           <>
             <span className="sm:hidden relative z-10">{mobileLabel}</span>
@@ -115,7 +115,7 @@ export const MarketingHeader: React.FC<{ onLaunch?: () => void }> = ({ onLaunch 
     document.documentElement.classList.toggle('dark', nextDark);
     setIsDark(nextDark);
     const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', nextDark ? '#03060E' : '#E8EFF8');
+    if (meta) meta.setAttribute('content', nextDark ? '#030407' : '#E9EEF6');
     playInterfaceSound('toggle');
   };
 
@@ -205,7 +205,7 @@ export const MarketingHeader: React.FC<{ onLaunch?: () => void }> = ({ onLaunch 
             className="obs-switch inline-flex h-10 w-10 items-center justify-center cursor-pointer"
           >
             {isDark ? (
-              <Sun className="w-4 h-4 text-[#2EE6FF]" aria-hidden="true" />
+              <Sun className="w-4 h-4 text-[var(--obs-cryo)]" aria-hidden="true" />
             ) : (
               <Moon className="w-4 h-4 text-[#0F52E8]" aria-hidden="true" />
             )}
