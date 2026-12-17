@@ -23,10 +23,10 @@ void main() {
 }
 `;
 
-// Exact 2-level BSP partition carving 6 sweeping macro diagonal obsidian crystal facets.
-// Every cut line is evaluated ONLY within its parent half-space so glowing ice-blue / cobalt
-// refraction ridges appear EXCLUSIVELY along real facet boundaries where two distinct 3D normals meet
-// (zero ghost seam lines slicing across flat planes).
+// Genuine 3D perspective ray-cast architectural cut-obsidian stage.
+// Casts perspective rays across 4 monumental angled 3D cut-obsidian monoliths receding into depth,
+// lit by a top-left studio strip key light + pointer-tracked 3D rim light, with sharp cobalt/ice
+// bevel speculars and deep volcanic-black shadows (zero navy wash, zero flat 2D wallpaper).
 const FRAG_SRC = `
 precision highp float;
 varying vec2 v_uv;
@@ -36,134 +36,222 @@ uniform float u_dark;
 uniform vec2 u_pulsePos;
 uniform float u_pulseProgress;
 
-float signedLineDist(vec2 p, vec2 a, vec2 b) {
-  vec2 ab = b - a;
-  vec2 n = normalize(vec2(-ab.y, ab.x));
-  return dot(p - a, n);
+mat3 rotY(float a) {
+  float c = cos(a);
+  float s = sin(a);
+  return mat3(c, 0.0, s, 0.0, 1.0, 0.0, -s, 0.0, c);
+}
+
+mat3 rotX(float a) {
+  float c = cos(a);
+  float s = sin(a);
+  return mat3(1.0, 0.0, 0.0, 0.0, c, -s, 0.0, s, c);
+}
+
+mat3 rotZ(float a) {
+  float c = cos(a);
+  float s = sin(a);
+  return mat3(c, -s, 0.0, s, c, 0.0, 0.0, 0.0, 1.0);
+}
+
+// Analytical ray vs oriented 3D box (OBB).
+// Returns hit distance (>0) or -1.0; outputs world normal and edge bevel proximity.
+float hitOBB(
+  vec3 ro,
+  vec3 rd,
+  vec3 center,
+  mat3 invRot,
+  vec3 halfSize,
+  out vec3 outNormal,
+  out float outEdge
+) {
+  vec3 rO = invRot * (ro - center);
+  vec3 rD = invRot * rd;
+
+  vec3 invD = 1.0 / (rD + vec3(
+    abs(rD.x) < 1e-5 ? 1e-5 : 0.0,
+    abs(rD.y) < 1e-5 ? 1e-5 : 0.0,
+    abs(rD.z) < 1e-5 ? 1e-5 : 0.0
+  ));
+  vec3 t0 = (-halfSize - rO) * invD;
+  vec3 t1 = (halfSize - rO) * invD;
+  vec3 tmin = min(t0, t1);
+  vec3 tmax = max(t0, t1);
+
+  float tNear = max(max(tmin.x, tmin.y), tmin.z);
+  float tFar = min(min(tmax.x, tmax.y), tmax.z);
+
+  if (tFar < max(tNear, 0.001)) {
+    outNormal = vec3(0.0, 0.0, 1.0);
+    outEdge = 1.0;
+    return -1.0;
+  }
+
+  vec3 localN = -sign(rD) * step(tmin.yzx, tmin.xyz) * step(tmin.zxy, tmin.xyz);
+  vec3 localHit = rO + rD * tNear;
+  vec3 d = abs(halfSize - abs(localHit));
+  // Distance to nearest 3D box edge (second smallest component of d)
+  float m1 = min(d.x, min(d.y, d.z));
+  float m2 = max(min(d.x, d.y), min(max(d.x, d.y), d.z));
+  outEdge = max(m1, m2);
+
+  // transpose(invRot) = rot for orthonormal matrix
+  outNormal = normalize(vec3(
+    dot(vec3(invRot[0][0], invRot[1][0], invRot[2][0]), localN),
+    dot(vec3(invRot[0][1], invRot[1][1], invRot[2][1]), localN),
+    dot(vec3(invRot[0][2], invRot[1][2], invRot[2][2]), localN)
+  ));
+  return tNear;
 }
 
 void main() {
   vec2 uv = vec2(v_uv.x, 1.0 - v_uv.y);
   float aspect = u_res.x / max(u_res.y, 1.0);
-  vec2 p = vec2((uv.x - 0.5) * aspect, uv.y - 0.5);
+  vec2 p = vec2((uv.x - 0.5) * aspect, -(uv.y - 0.5));
 
-  // Level 0 root diagonal split dividing the viewport into two macro crystal half-spaces
-  float dRoot = signedLineDist(p, vec2(-0.78, -0.54), vec2(0.76, 0.56));
+  // Pointer-driven subtle 3D camera parallax
+  vec2 ptrN = vec2((u_pointer.x - 0.5) * 2.0, -(u_pointer.y - 0.5) * 2.0);
+  vec3 ro = vec3(ptrN.x * 0.26, ptrN.y * 0.16, 3.6);
+  vec3 rd = normalize(vec3(p.x - ptrN.x * 0.04, p.y - ptrN.y * 0.03, -1.62));
 
-  vec3 N;
-  float facetShift;
-  float seamDist = abs(dRoot);
+  float bestT = 1e6;
+  vec3 bestN = vec3(0.0, 0.0, 1.0);
+  float bestEdge = 1.0;
+  float bestId = 0.0;
 
-  if (dRoot < 0.0) {
-    // Upper-right half-space -> Level 1 split
-    float dA = signedLineDist(p, vec2(-0.14, -0.66), vec2(0.42, 0.64));
-    seamDist = min(seamDist, abs(dA));
-    if (dA < 0.0) {
-      // Level 2 split inside upper-center crystal wing
-      float dA2 = signedLineDist(p, vec2(-0.85, -0.06), vec2(0.55, -0.28));
-      seamDist = min(seamDist, abs(dA2));
-      if (dA2 < 0.0) {
-        N = normalize(vec3(-0.34, -0.24, 0.91));
-        facetShift = 0.14;
-      } else {
-        N = normalize(vec3(0.14, -0.34, 0.93));
-        facetShift = 0.27;
-      }
-    } else {
-      N = normalize(vec3(0.34, -0.20, 0.92));
-      facetShift = 0.22;
-    }
-  } else {
-    // Lower-left half-space -> Level 1 split
-    float dB = signedLineDist(p, vec2(0.24, -0.64), vec2(-0.44, 0.66));
-    seamDist = min(seamDist, abs(dB));
-    if (dB < 0.0) {
-      N = normalize(vec3(-0.28, 0.28, 0.92));
-      facetShift = 0.06;
-    } else {
-      // Level 2 split inside lower-right crystal wing
-      float dB2 = signedLineDist(p, vec2(-0.42, 0.24), vec2(0.96, -0.06));
-      seamDist = min(seamDist, abs(dB2));
-      if (dB2 < 0.0) {
-        N = normalize(vec3(-0.10, 0.16, 0.98));
-        facetShift = 0.11;
-      } else {
-        N = normalize(vec3(0.36, 0.22, 0.91));
-        facetShift = 0.20;
-      }
-    }
+  vec3 nTmp;
+  float eTmp;
+  float tTmp;
+
+  // Monolith 1: Left-foreground monumental angled obsidian architectural fin
+  mat3 inv1 = rotZ(-0.18) * rotX(0.14) * rotY(-0.56);
+  tTmp = hitOBB(ro, rd, vec3(-1.85, 0.08, -0.85), inv1, vec3(0.92, 2.35, 0.42), nTmp, eTmp);
+  if (tTmp > 0.0 && tTmp < bestT) {
+    bestT = tTmp;
+    bestN = nTmp;
+    bestEdge = eTmp;
+    bestId = 1.0;
   }
 
-  // Razor ice-blue / cobalt refraction ridge strictly along exact BSP facet boundaries
-  float ridgeSharp = exp(-seamDist * 260.0);
-  float ridgeGlow = exp(-seamDist * 38.0);
+  // Monolith 2: Upper-center canted obsidian structural beam receding into depth
+  mat3 inv2 = rotZ(0.24) * rotX(-0.34) * rotY(0.32);
+  tTmp = hitOBB(ro, rd, vec3(0.12, 1.38, -2.05), inv2, vec3(2.35, 0.62, 0.55), nTmp, eTmp);
+  if (tTmp > 0.0 && tTmp < bestT) {
+    bestT = tTmp;
+    bestN = nTmp;
+    bestEdge = eTmp;
+    bestId = 2.0;
+  }
 
-  // View vector & 3D directional rim light (cool top-left)
-  vec3 V = normalize(vec3(0.0, 0.0, 1.0));
-  vec3 Ldir = normalize(vec3(-0.56, -0.52, 0.65));
-  vec3 Hdir = normalize(Ldir + V);
-  float ndlDir = max(dot(N, Ldir), 0.0);
-  float specDir = pow(max(dot(N, Hdir), 0.0), 18.0);
+  // Monolith 3: Right-midground sculpted obsidian tower framing Hero showpiece
+  mat3 inv3 = rotZ(0.12) * rotX(-0.12) * rotY(0.62);
+  tTmp = hitOBB(ro, rd, vec3(2.05, -0.14, -1.35), inv3, vec3(0.88, 2.45, 0.48), nTmp, eTmp);
+  if (tTmp > 0.0 && tTmp < bestT) {
+    bestT = tTmp;
+    bestN = nTmp;
+    bestEdge = eTmp;
+    bestId = 3.0;
+  }
 
-  // 3D pointer-tracked specular point light
-  vec2 ptr = vec2((u_pointer.x - 0.5) * aspect, u_pointer.y - 0.5);
-  vec3 LptrVec = vec3(ptr - p, 0.52);
+  // Monolith 4: Deep lower-center architectural obsidian plinth
+  mat3 inv4 = rotZ(-0.08) * rotX(0.46) * rotY(-0.22);
+  tTmp = hitOBB(ro, rd, vec3(-0.18, -1.55, -2.55), inv4, vec3(2.45, 0.68, 0.72), nTmp, eTmp);
+  if (tTmp > 0.0 && tTmp < bestT) {
+    bestT = tTmp;
+    bestN = nTmp;
+    bestEdge = eTmp;
+    bestId = 4.0;
+  }
+
+  // Deep architectural backplane at z = -4.8 so every ray resolves in 3D space
+  float tBack = (-4.8 - ro.z) / min(rd.z, -0.001);
+  if (tBack > 0.0 && tBack < bestT) {
+    bestT = tBack;
+    bestN = normalize(vec3(0.06, -0.08, 0.99));
+    bestEdge = 1.0;
+    bestId = 0.0;
+  }
+
+  vec3 hitPos = ro + rd * bestT;
+  vec3 V = -rd;
+
+  // Studio strip key light (top-left) + pointer-tracked 3D rim light
+  vec3 Lkey = normalize(vec3(-0.62, 0.74, 0.52));
+  vec3 Hkey = normalize(Lkey + V);
+  float ndlKey = max(dot(bestN, Lkey), 0.0);
+  float specKey = pow(max(dot(bestN, Hkey), 0.0), 28.0);
+
+  vec3 ptrLightPos = vec3(ptrN.x * 2.2, ptrN.y * 1.4, 1.55);
+  vec3 LptrVec = ptrLightPos - hitPos;
   float ptrDist = length(LptrVec);
-  vec3 Lptr = LptrVec / max(ptrDist, 0.0001);
+  vec3 Lptr = LptrVec / max(ptrDist, 0.001);
   vec3 Hptr = normalize(Lptr + V);
-  float atten = 1.0 / (1.0 + ptrDist * ptrDist * 2.2);
-  float ndlPtr = max(dot(N, Lptr), 0.0) * atten;
-  float specPtr = pow(max(dot(N, Hptr), 0.0), 26.0) * atten;
+  float ptrAtten = 1.0 / (1.0 + ptrDist * ptrDist * 0.22);
+  float ndlPtr = max(dot(bestN, Lptr), 0.0) * ptrAtten;
+  float specPtr = pow(max(dot(bestN, Hptr), 0.0), 34.0) * ptrAtten;
 
-  // Refractive shockwave on vossan:obsidian-pulse (560ms)
-  float shockRing = 0.0;
+  // Fresnel grazing sheen & razor CNC 3D bevel edge reflection
+  float fresnel = pow(1.0 - max(dot(bestN, V), 0.0), 3.0);
+  float bevelSharp = bestId > 0.5 ? exp(-bestEdge * 42.0) : 0.0;
+  float bevelGlow = bestId > 0.5 ? exp(-bestEdge * 10.5) : 0.0;
+
+  // Subtle architectural depth fog
+  float depthFog = clamp((bestT - 2.6) / 6.2, 0.0, 1.0);
+
+  // Expanding 3D cobalt-ice refractive light sweep on vossan:obsidian-pulse
+  float pulseWave = 0.0;
   if (u_pulseProgress > 0.0 && u_pulseProgress < 1.0) {
-    vec2 pulseP = vec2((u_pulsePos.x - 0.5) * aspect, u_pulsePos.y - 0.5);
-    float distPulse = length(p - pulseP);
-    float radius = u_pulseProgress * 1.45;
-    float band = exp(-pow((distPulse - radius) * 26.0, 2.0));
+    vec2 pulseScreen = vec2((u_pulsePos.x - 0.5) * aspect, -(u_pulsePos.y - 0.5));
+    float dPulse = length(p - pulseScreen);
+    float radius = u_pulseProgress * 1.55;
+    float band = exp(-pow((dPulse - radius) * 24.0, 2.0));
     float fade = (1.0 - u_pulseProgress) * smoothstep(0.0, 0.08, u_pulseProgress);
-    shockRing = band * fade;
+    pulseWave = band * fade * (0.55 + 0.45 * (1.0 - depthFog));
   }
 
   vec3 color;
   if (u_dark > 0.5) {
-    // Dark Mode: Cut-Obsidian (#040814 -> #0D1C36 -> #172E54) + Electric Cobalt (#1D6BFF) + Ice-Blue (#7CE8FF)
-    vec3 obsidianDeep = vec3(0.014, 0.026, 0.068);
-    vec3 obsidianMid = vec3(0.044, 0.094, 0.184);
-    vec3 obsidianLit = vec3(0.078, 0.156, 0.288);
-    vec3 cobalt = vec3(0.114, 0.420, 1.000);
-    vec3 iceBlue = vec3(0.486, 0.910, 1.000);
+    // Deep volcanic obsidian (85% near-black, low saturation) + studio strip speculars
+    vec3 voidBlack = vec3(0.012, 0.016, 0.027);     // #030407
+    vec3 obsidianShadow = vec3(0.020, 0.026, 0.042); // #05070B
+    vec3 obsidianGraze = vec3(0.114, 0.153, 0.231);  // #1D273B
+    vec3 cobalt = vec3(0.114, 0.420, 1.000);         // #1D6BFF
+    vec3 cryo = vec3(0.220, 0.741, 0.973);           // #38BDF8
+    vec3 ice = vec3(0.957, 0.980, 1.000);            // #F4FAFF
 
-    float shade = clamp(facetShift + ndlDir * 0.38 + ndlPtr * 0.40, 0.0, 1.0);
-    vec3 base = mix(obsidianDeep, obsidianMid, smoothstep(0.06, 0.64, shade));
-    base = mix(base, obsidianLit, smoothstep(0.58, 1.0, shade));
+    float faceLit = clamp(ndlKey * 0.52 + ndlPtr * 0.44 + fresnel * 0.36, 0.0, 1.0);
+    vec3 surf = mix(obsidianShadow, obsidianGraze, smoothstep(0.08, 0.88, faceLit));
+    if (bestId < 0.5) {
+      // Subtle recessed backplane gradient so foreground monoliths pop in silhouette
+      surf = mix(voidBlack, vec3(0.028, 0.036, 0.056), clamp(ndlPtr * 0.65 + (1.0 - length(p) * 0.55) * 0.28, 0.0, 1.0));
+    }
 
-    float ridgeMod = 0.36 + 0.64 * atten;
-    color = base
-      + cobalt * (specDir * 0.16 + specPtr * 0.26 + ridgeGlow * 0.12 * ridgeMod)
-      + iceBlue * (ridgeSharp * 0.48 * ridgeMod + specPtr * 0.13)
-      + mix(cobalt, iceBlue, 0.55) * shockRing * 0.48;
+    float edgeLight = 0.35 + 0.65 * clamp(ndlKey + ptrAtten * 0.7, 0.0, 1.0);
+    surf += cobalt * (specKey * 0.28 + specPtr * 0.42 + bevelGlow * 0.16 * edgeLight);
+    surf += cryo * (bevelSharp * 0.36 * edgeLight + specPtr * 0.22);
+    surf += ice * (bevelSharp * 0.34 * edgeLight + pow(specKey, 2.0) * 0.22);
+    surf += mix(cobalt, ice, 0.5) * pulseWave * 0.52;
 
-    float vig = smoothstep(1.35, 0.32, length(p));
-    color *= mix(0.68, 1.0, vig);
+    color = mix(surf, voidBlack, depthFog * 0.68);
   } else {
-    // Light Mode: Honed Ceramic-Titanium (#E8EFF8) + Sapphire Glass reflections (#0F52E8 / #0284C7)
-    vec3 ceramicShadow = vec3(0.745, 0.816, 0.918);
-    vec3 ceramicBase = vec3(0.892, 0.928, 0.972);
-    vec3 ceramicLit = vec3(0.976, 0.988, 1.000);
-    vec3 sapphire = vec3(0.059, 0.322, 0.910);
-    vec3 skySapphire = vec3(0.008, 0.518, 0.780);
+    // Light Mode: Studio Obsidian-Ceramic (#E9EEF6) 3D monoliths + dark-slate shadows + sapphire bevels
+    vec3 studioBg = vec3(0.914, 0.933, 0.965);       // #E9EEF6
+    vec3 ceramicShadow = vec3(0.768, 0.816, 0.886);  // #C4D0E2
+    vec3 ceramicLit = vec3(0.968, 0.978, 0.996);     // #F7FAFE
+    vec3 sapphire = vec3(0.059, 0.322, 0.910);       // #0F52E8
 
-    float shade = clamp(facetShift * 1.15 + ndlDir * 0.48 + ndlPtr * 0.38, 0.0, 1.0);
-    vec3 base = mix(ceramicShadow, ceramicBase, smoothstep(0.04, 0.56, shade));
-    base = mix(base, ceramicLit, smoothstep(0.54, 1.0, shade));
+    float faceLit = clamp(ndlKey * 0.56 + ndlPtr * 0.34 + fresnel * 0.22, 0.0, 1.0);
+    vec3 surf = mix(ceramicShadow, ceramicLit, smoothstep(0.06, 0.86, faceLit));
+    if (bestId < 0.5) {
+      surf = mix(vec3(0.845, 0.878, 0.928), studioBg, clamp(0.45 + ndlPtr * 0.45, 0.0, 1.0));
+    }
 
-    float ridgeMod = 0.45 + 0.55 * atten;
-    color = base
-      - (vec3(1.0) - sapphire) * (ridgeSharp * 0.30 * ridgeMod + ridgeGlow * 0.09 * ridgeMod)
-      + vec3(0.03, 0.05, 0.07) * (specPtr * 0.45 + specDir * 0.22)
-      - (vec3(1.0) - skySapphire) * shockRing * 0.22;
+    float edgeLight = 0.40 + 0.60 * ptrAtten;
+    surf = mix(surf, sapphire, clamp(bevelSharp * 0.34 * edgeLight + bevelGlow * 0.08 * edgeLight, 0.0, 0.52));
+    surf += vec3(0.04, 0.05, 0.06) * (specKey * 0.35 + specPtr * 0.45);
+    surf = mix(surf, sapphire, pulseWave * 0.22);
+
+    color = mix(surf, studioBg, depthFog * 0.55);
   }
 
   gl_FragColor = vec4(clamp(color, 0.0, 1.0), 1.0);
@@ -194,80 +282,64 @@ function drawCanvas2DFallback(
   pulseProgress: number,
 ) {
   ctx.clearRect(0, 0, w, h);
-
-  ctx.fillStyle = isDark ? '#040814' : '#E8EFF8';
+  ctx.fillStyle = isDark ? '#030407' : '#E9EEF6';
   ctx.fillRect(0, 0, w, h);
 
-  // 6 exact non-overlapping crystal facets matching the 2-level BSP topology
-  const planes: Array<{ pts: [number, number][]; shift: number }> = [
-    { pts: [[0, 0], [0.52, 0], [0.22, 0.58], [0, 0.44]], shift: 0.14 },
-    { pts: [[0.52, 0], [1, 0], [1, 0.42], [0.46, 0.66], [0.22, 0.58]], shift: 0.27 },
-    { pts: [[0, 0.44], [0.22, 0.58], [0.38, 1], [0, 1]], shift: 0.06 },
-    { pts: [[0.22, 0.58], [0.46, 0.66], [0.76, 1], [0.38, 1]], shift: 0.22 },
-    { pts: [[0.46, 0.66], [1, 0.42], [1, 0.82], [0.76, 1]], shift: 0.11 },
-    { pts: [[0.76, 1], [1, 0.82], [1, 1]], shift: 0.20 },
+  const shiftX = (px - 0.5) * w * 0.045;
+  const shiftY = (py - 0.5) * h * 0.035;
+
+  // 4 perspective-projected angled obsidian architectural slabs
+  const slabs: Array<{ pts: [number, number][]; depth: number; lit: number }> = [
+    { pts: [[-0.04, -0.05], [0.24, -0.05], [0.16, 1.05], [-0.04, 1.05]], depth: 1.0, lit: 0.65 },
+    { pts: [[0.22, -0.04], [0.84, -0.04], [0.76, 0.26], [0.28, 0.18]], depth: 0.65, lit: 0.48 },
+    { pts: [[0.78, -0.05], [1.05, -0.05], [1.05, 1.05], [0.84, 1.05]], depth: 0.9, lit: 0.72 },
+    { pts: [[0.14, 0.80], [0.82, 0.72], [0.88, 1.05], [0.08, 1.05]], depth: 0.55, lit: 0.4 },
   ];
 
-  const lx = px * w;
-  const ly = py * h;
-
-  for (const plane of planes) {
-    let cx = 0;
-    let cy = 0;
-    for (const [x, y] of plane.pts) {
-      cx += x * w;
-      cy += y * h;
-    }
-    cx /= plane.pts.length;
-    cy /= plane.pts.length;
-    const dist = Math.hypot(cx - lx, cy - ly) / Math.max(w, h);
-    const atten = 1 / (1 + dist * dist * 3.5);
-
+  for (const slab of slabs) {
+    const ox = shiftX * slab.depth;
+    const oy = shiftY * slab.depth;
     const grad = ctx.createLinearGradient(0, 0, w, h);
     if (isDark) {
-      const k = Math.min(1, plane.shift + atten * 0.42);
-      const r = Math.round(5 + k * 21);
-      const g = Math.round(10 + k * 42);
-      const b = Math.round(22 + k * 70);
-      grad.addColorStop(0, `rgb(${r + 5}, ${g + 10}, ${b + 16})`);
-      grad.addColorStop(1, `rgb(${Math.max(4, r - 3)}, ${Math.max(8, g - 6)}, ${Math.max(18, b - 10)})`);
+      grad.addColorStop(0, slab.lit > 0.6 ? '#182133' : '#101520');
+      grad.addColorStop(0.55, '#080B12');
+      grad.addColorStop(1, '#040508');
     } else {
-      const k = Math.min(1, plane.shift + atten * 0.35);
-      const r = Math.round(209 + k * 34);
-      const g = Math.round(222 + k * 26);
-      const b = Math.round(239 + k * 14);
-      grad.addColorStop(0, `rgb(${Math.min(250, r + 5)}, ${Math.min(252, g + 4)}, ${Math.min(255, b + 2)})`);
-      grad.addColorStop(1, `rgb(${r}, ${g}, ${b})`);
+      grad.addColorStop(0, '#F7FAFE');
+      grad.addColorStop(0.6, '#DCE4F0');
+      grad.addColorStop(1, '#C4D0E2');
     }
 
     ctx.beginPath();
-    plane.pts.forEach(([x, y], i) => {
-      if (i === 0) ctx.moveTo(x * w, y * h);
-      else ctx.lineTo(x * w, y * h);
+    slab.pts.forEach(([x, y], i) => {
+      const sx = x * w + ox;
+      const sy = y * h + oy;
+      if (i === 0) ctx.moveTo(sx, sy);
+      else ctx.lineTo(sx, sy);
     });
     ctx.closePath();
     ctx.fillStyle = grad;
     ctx.fill();
 
-    ctx.strokeStyle = isDark
-      ? `rgba(124, 232, 255, ${(0.18 + atten * 0.34).toFixed(3)})`
-      : `rgba(15, 82, 232, ${(0.14 + atten * 0.22).toFixed(3)})`;
+    ctx.strokeStyle = isDark ? 'rgba(244, 250, 255, 0.24)' : 'rgba(15, 82, 232, 0.22)';
     ctx.lineWidth = 1.25;
     ctx.stroke();
   }
 
-  const rad = Math.max(w, h) * 0.42;
-  const specGrad = ctx.createRadialGradient(lx, ly, 0, lx, ly, rad);
+  const lx = px * w;
+  const ly = py * h;
+  const rad = Math.max(w, h) * 0.44;
+  const spec = ctx.createRadialGradient(lx, ly, 0, lx, ly, rad);
   if (isDark) {
-    specGrad.addColorStop(0, 'rgba(46, 230, 255, 0.20)');
-    specGrad.addColorStop(0.4, 'rgba(29, 107, 255, 0.11)');
-    specGrad.addColorStop(1, 'rgba(4, 8, 20, 0)');
+    spec.addColorStop(0, 'rgba(56, 189, 248, 0.16)');
+    spec.addColorStop(0.38, 'rgba(29, 107, 255, 0.08)');
+    spec.addColorStop(1, 'rgba(3, 4, 7, 0)');
   } else {
-    specGrad.addColorStop(0, 'rgba(255, 255, 255, 0.42)');
-    specGrad.addColorStop(0.5, 'rgba(15, 82, 232, 0.06)');
-    specGrad.addColorStop(1, 'rgba(232, 239, 248, 0)');
+    spec.addColorStop(0, 'rgba(255, 255, 255, 0.48)');
+    spec.addColorStop(0.45, 'rgba(15, 82, 232, 0.06)');
+    spec.addColorStop(1, 'rgba(233, 238, 246, 0)');
   }
-  ctx.fillStyle = specGrad;
+  ctx.fillStyle = spec;
   ctx.fillRect(0, 0, w, h);
 
   if (pulseProgress > 0 && pulseProgress < 1) {
@@ -276,9 +348,9 @@ function drawCanvas2DFallback(
     ctx.beginPath();
     ctx.arc(pulseX * w, pulseY * h, r, 0, Math.PI * 2);
     ctx.strokeStyle = isDark
-      ? `rgba(124, 232, 255, ${alpha.toFixed(3)})`
+      ? `rgba(244, 250, 255, ${alpha.toFixed(3)})`
       : `rgba(15, 82, 232, ${(alpha * 0.65).toFixed(3)})`;
-    ctx.lineWidth = 2.5;
+    ctx.lineWidth = 2;
     ctx.stroke();
   }
 }
@@ -354,10 +426,10 @@ export const ObsidianPrismBackdrop: React.FC = () => {
 
     let width = 0;
     let height = 0;
-    let curX = 0.28;
-    let curY = 0.26;
-    let tgtX = 0.28;
-    let tgtY = 0.26;
+    let curX = 0.30;
+    let curY = 0.24;
+    let tgtX = 0.30;
+    let tgtY = 0.24;
     let pulseStart = -1;
     let pulseX = 0.5;
     let pulseY = 0.5;

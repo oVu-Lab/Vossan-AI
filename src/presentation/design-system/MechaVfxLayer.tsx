@@ -95,7 +95,7 @@ function resolveEnergyTarget(originX: number, originY: number): { x: number; y: 
   return { x: originX + 120, y: Math.max(48, originY - 130) };
 }
 
-/** Midpoint-displacement branching Electric-Cobalt / Cryo-Ice plasma lightning bolt. */
+/** Midpoint-displacement thin pure-white core + electric-cobalt branching plasma arc. */
 function buildLightningBolt(
   x1: number,
   y1: number,
@@ -125,37 +125,19 @@ function buildLightningBolt(
   buildLightningBolt(px, py, x2, y2, displace * 0.54, depth - 1, width, out);
 
   if (depth >= 3 && Math.random() > 0.35) {
-    const forkAngle = Math.atan2(dy, dx) + (Math.random() > 0.5 ? 0.55 : -0.55);
-    const forkLen = len * (0.22 + Math.random() * 0.16);
+    const forkAngle = Math.atan2(dy, dx) + (Math.random() > 0.5 ? 0.52 : -0.52);
+    const forkLen = len * (0.2 + Math.random() * 0.14);
     buildLightningBolt(
       px,
       py,
       px + Math.cos(forkAngle) * forkLen,
       py + Math.sin(forkAngle) * forkLen,
-      displace * 0.35,
+      displace * 0.34,
       depth - 2,
-      Math.max(0.8, width * 0.55),
+      Math.max(0.7, width * 0.52),
       out,
     );
   }
-}
-
-function drawOctagon(
-  ctx: CanvasRenderingContext2D,
-  cx: number,
-  cy: number,
-  radius: number,
-  rotation: number,
-): void {
-  ctx.beginPath();
-  for (let i = 0; i < 8; i += 1) {
-    const a = rotation + (i * Math.PI) / 4;
-    const x = cx + Math.cos(a) * radius;
-    const y = cy + Math.sin(a) * radius;
-    if (i === 0) ctx.moveTo(x, y);
-    else ctx.lineTo(x, y);
-  }
-  ctx.closePath();
 }
 
 export interface MechaVfxLayerProps {
@@ -204,8 +186,8 @@ export const MechaVfxLayer: React.FC<MechaVfxLayerProps> = () => {
       const isDark = document.documentElement.classList.contains('dark');
       const blendMode: GlobalCompositeOperation = isDark ? 'lighter' : 'source-over';
       const cobaltCore = isDark ? '#1D6BFF' : '#0F52E8';
-      const cryoAura = isDark ? '#2EE6FF' : '#0284C7';
-      const hotCore = isDark ? '#EDF9FF' : '#FFFFFF';
+      const cryoAura = isDark ? '#38BDF8' : '#0284C7';
+      const hotCore = isDark ? '#F4FAFF' : '#FFFFFF';
       const amberSpark = '#FF5A1F';
 
       const active = effectsRef.current;
@@ -223,73 +205,59 @@ export const MechaVfxLayer: React.FC<MechaVfxLayerProps> = () => {
         ctx.globalCompositeOperation = blendMode;
 
         if (fx.tier === 'routine') {
-          const r = 10 + easeOut * 28;
+          // Surgical fast razor horizontal light-cut (300ms, never bulky)
+          const cutAlpha = Math.sin(t * Math.PI);
+          const halfSpan = 26 + easeOut * 52;
+          const grad = ctx.createLinearGradient(fx.x - halfSpan, fx.y, fx.x + halfSpan, fx.y);
+          grad.addColorStop(0, 'rgba(29, 107, 255, 0)');
+          grad.addColorStop(0.28, isDark ? 'rgba(56, 189, 248, 0.72)' : 'rgba(15, 82, 232, 0.65)');
+          grad.addColorStop(0.5, isDark ? 'rgba(244, 250, 255, 0.96)' : 'rgba(255, 255, 255, 0.95)');
+          grad.addColorStop(0.72, isDark ? 'rgba(56, 189, 248, 0.72)' : 'rgba(15, 82, 232, 0.65)');
+          grad.addColorStop(1, 'rgba(29, 107, 255, 0)');
           ctx.save();
-          ctx.globalAlpha = fade * 0.92;
-          ctx.strokeStyle = fx.color;
-          ctx.lineWidth = 1.6;
-          drawOctagon(ctx, fx.x, fx.y, r, t * 0.65);
-          ctx.stroke();
-
-          ctx.strokeStyle = hotCore;
-          ctx.globalAlpha = Math.max(0, (1 - t * 1.6) * 0.85);
-          ctx.lineWidth = 1;
-          drawOctagon(ctx, fx.x, fx.y, r * 0.56, -t * 0.9);
-          ctx.stroke();
+          ctx.globalAlpha = cutAlpha * 0.92;
+          ctx.fillStyle = grad;
+          ctx.fillRect(fx.x - halfSpan, fx.y - 1, halfSpan * 2, 2);
           ctx.restore();
         } else {
-          const rOuter = 16 + easeOut * 110;
-          const rInner = 10 + easeOut * 74;
-          ctx.save();
-          ctx.globalAlpha = fade * 0.95;
-          ctx.strokeStyle = cryoAura;
-          ctx.lineWidth = 2.2 * (1 - t * 0.4);
-          drawOctagon(ctx, fx.x, fx.y, rOuter, t * 1.25);
-          ctx.stroke();
-
-          ctx.strokeStyle = cobaltCore;
-          ctx.lineWidth = 1.8 * (1 - t * 0.35);
-          drawOctagon(ctx, fx.x, fx.y, rInner, -t * 1.65 + Math.PI / 8);
-          ctx.stroke();
-          ctx.restore();
-
+          // Ceremony: crisp anamorphic optical slice + thin pure-white/cobalt plasma arc
           if (t < 0.62) {
             const cutAlpha = Math.sin((t / 0.62) * Math.PI);
-            const halfSpan = 56 + easeOut * 165;
+            const halfSpan = 64 + easeOut * 180;
             const grad = ctx.createLinearGradient(fx.x - halfSpan, fx.y, fx.x + halfSpan, fx.y);
             grad.addColorStop(0, 'rgba(29, 107, 255, 0)');
-            grad.addColorStop(0.28, isDark ? 'rgba(46, 230, 255, 0.72)' : 'rgba(15, 82, 232, 0.65)');
-            grad.addColorStop(0.5, isDark ? 'rgba(237, 249, 255, 0.98)' : 'rgba(255, 255, 255, 0.95)');
-            grad.addColorStop(0.72, isDark ? 'rgba(46, 230, 255, 0.72)' : 'rgba(15, 82, 232, 0.65)');
+            grad.addColorStop(0.26, isDark ? 'rgba(56, 189, 248, 0.78)' : 'rgba(15, 82, 232, 0.68)');
+            grad.addColorStop(0.5, isDark ? 'rgba(244, 250, 255, 0.98)' : 'rgba(255, 255, 255, 0.98)');
+            grad.addColorStop(0.74, isDark ? 'rgba(56, 189, 248, 0.78)' : 'rgba(15, 82, 232, 0.68)');
             grad.addColorStop(1, 'rgba(29, 107, 255, 0)');
             ctx.save();
             ctx.globalAlpha = cutAlpha * 0.95;
             ctx.fillStyle = grad;
-            ctx.fillRect(fx.x - halfSpan, fx.y - 1.5, halfSpan * 2, 3);
+            ctx.fillRect(fx.x - halfSpan, fx.y - 1.25, halfSpan * 2, 2.5);
             ctx.restore();
           }
 
           if (t < 0.78) {
-            const boltAlpha = Math.pow(1 - t / 0.78, 0.7);
-            const flicker = 0.78 + 0.22 * Math.sin(age * 0.14);
+            const boltAlpha = Math.pow(1 - t / 0.78, 0.72);
+            const flicker = 0.8 + 0.2 * Math.sin(age * 0.14);
             ctx.save();
             ctx.lineCap = 'round';
             ctx.lineJoin = 'round';
 
             for (const bolt of fx.bolts) {
-              ctx.globalAlpha = boltAlpha * 0.45 * flicker;
+              ctx.globalAlpha = boltAlpha * 0.42 * flicker;
               ctx.strokeStyle = cobaltCore;
               for (const seg of bolt) {
-                ctx.lineWidth = seg.width * 5.2;
+                ctx.lineWidth = seg.width * 4.4;
                 ctx.beginPath();
                 ctx.moveTo(seg.x1, seg.y1);
                 ctx.lineTo(seg.x2, seg.y2);
                 ctx.stroke();
               }
-              ctx.globalAlpha = boltAlpha * 0.85 * flicker;
+              ctx.globalAlpha = boltAlpha * 0.84 * flicker;
               ctx.strokeStyle = cryoAura;
               for (const seg of bolt) {
-                ctx.lineWidth = seg.width * 2.4;
+                ctx.lineWidth = seg.width * 2.0;
                 ctx.beginPath();
                 ctx.moveTo(seg.x1, seg.y1);
                 ctx.lineTo(seg.x2, seg.y2);
@@ -298,7 +266,7 @@ export const MechaVfxLayer: React.FC<MechaVfxLayerProps> = () => {
               ctx.globalAlpha = boltAlpha * 0.98;
               ctx.strokeStyle = hotCore;
               for (const seg of bolt) {
-                ctx.lineWidth = Math.max(0.9, seg.width * 0.95);
+                ctx.lineWidth = Math.max(0.85, seg.width * 0.85);
                 ctx.beginPath();
                 ctx.moveTo(seg.x1, seg.y1);
                 ctx.lineTo(seg.x2, seg.y2);
@@ -306,21 +274,27 @@ export const MechaVfxLayer: React.FC<MechaVfxLayerProps> = () => {
               }
             }
 
-            const impR = 8 + easeOut * 20;
-            ctx.globalAlpha = boltAlpha * 0.8;
-            ctx.strokeStyle = cryoAura;
-            ctx.lineWidth = 1.6;
-            drawOctagon(ctx, fx.targetX, fx.targetY, impR, -t * 2.1);
+            // Crisp optical crosshair flash at XP target arrival
+            const cr = 7 + easeOut * 14;
+            ctx.globalAlpha = boltAlpha * 0.85;
+            ctx.strokeStyle = hotCore;
+            ctx.lineWidth = 1.25;
+            ctx.beginPath();
+            ctx.moveTo(fx.targetX - cr, fx.targetY);
+            ctx.lineTo(fx.targetX + cr, fx.targetY);
+            ctx.moveTo(fx.targetX, fx.targetY - cr);
+            ctx.lineTo(fx.targetX, fx.targetY + cr);
             ctx.stroke();
             ctx.restore();
           }
         }
 
+        // Geometric diamond & needle shards
         for (const s of fx.shards) {
-          const sx = fx.x + s.vx * easeOut * 14;
-          const sy = fx.y + s.vy * easeOut * 14 + t * t * 18;
+          const sx = fx.x + s.vx * easeOut * 13;
+          const sy = fx.y + s.vy * easeOut * 13 + t * t * 14;
           const ang = Math.atan2(s.vy, s.vx);
-          const sc = 1 - t * 0.5;
+          const sc = 1 - t * 0.48;
           ctx.save();
           ctx.translate(sx, sy);
           ctx.rotate(ang);
@@ -358,23 +332,23 @@ export const MechaVfxLayer: React.FC<MechaVfxLayerProps> = () => {
 
       const isDark = document.documentElement.classList.contains('dark');
       const tier: MechaVfxTier = detail.tier ?? 'routine';
-      const baseColor = detail.color ?? (isDark ? '#2EE6FF' : '#0F52E8');
-      const shardCount = tier === 'ceremony' ? 14 : 5;
+      const baseColor = detail.color ?? (isDark ? '#38BDF8' : '#0F52E8');
+      const shardCount = tier === 'ceremony' ? 12 : 5;
       const palette = isDark
-        ? [baseColor, '#2EE6FF', '#1D6BFF', '#EDF9FF', '#00E599']
-        : [baseColor, '#0F52E8', '#0284C7', '#00A870', '#0F52E8'];
+        ? ['#F4FAFF', '#38BDF8', '#1D6BFF', baseColor]
+        : ['#0F52E8', '#0284C7', '#06080D', baseColor];
 
       const shards: CanvasShard[] = Array.from({ length: shardCount }, (_, idx) => {
         const angle = (Math.PI * 2 * idx) / shardCount + (Math.random() - 0.5) * 0.35;
-        const speed = tier === 'ceremony' ? 4.2 + Math.random() * 5.2 : 2.1 + Math.random() * 2.2;
+        const speed = tier === 'ceremony' ? 4.0 + Math.random() * 4.8 : 2.0 + Math.random() * 2.0;
         const isAmberSpark = tier === 'ceremony' && idx === shardCount - 1;
         return {
           x: detail.x,
           y: detail.y,
           vx: Math.cos(angle) * speed,
           vy: Math.sin(angle) * speed,
-          len: tier === 'ceremony' ? 7 + Math.random() * 6 : 4.5 + Math.random() * 3,
-          wid: tier === 'ceremony' ? 1.8 + Math.random() * 1.4 : 1.4,
+          len: tier === 'ceremony' ? 6.5 + Math.random() * 5.5 : 4.0 + Math.random() * 2.5,
+          wid: tier === 'ceremony' ? 1.5 + Math.random() * 1.2 : 1.2,
           color: isAmberSpark ? 'amber' : palette[idx % palette.length],
           kind: idx % 2 === 0 ? 'needle' : 'diamond',
         };
@@ -384,19 +358,19 @@ export const MechaVfxLayer: React.FC<MechaVfxLayerProps> = () => {
       const bolts: BoltSegment[][] = [];
       if (tier === 'ceremony') {
         const dist = Math.hypot(target.x - detail.x, target.y - detail.y);
-        const displace = Math.max(26, Math.min(72, dist * 0.24));
+        const displace = Math.max(22, Math.min(64, dist * 0.22));
         const primary: BoltSegment[] = [];
-        buildLightningBolt(detail.x, detail.y, target.x, target.y, displace, 4, 2.2, primary);
+        buildLightningBolt(detail.x, detail.y, target.x, target.y, displace, 4, 1.8, primary);
         bolts.push(primary);
         const secondary: BoltSegment[] = [];
         buildLightningBolt(
-          detail.x + (Math.random() - 0.5) * 14,
-          detail.y + (Math.random() - 0.5) * 14,
+          detail.x + (Math.random() - 0.5) * 12,
+          detail.y + (Math.random() - 0.5) * 12,
           target.x,
           target.y,
-          displace * 0.85,
+          displace * 0.82,
           3,
-          1.35,
+          1.15,
           secondary,
         );
         bolts.push(secondary);
@@ -410,7 +384,7 @@ export const MechaVfxLayer: React.FC<MechaVfxLayerProps> = () => {
         y: detail.y,
         color: baseColor,
         bornAt: performance.now(),
-        duration: tier === 'ceremony' ? 620 : 380,
+        duration: tier === 'ceremony' ? 580 : 300,
         shards,
         bolts,
         targetX: target.x,
