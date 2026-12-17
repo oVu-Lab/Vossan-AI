@@ -214,27 +214,27 @@ function shadeObsidianFace(
   const spec = Math.pow(Math.max(0, dot3(N, STUDIO_HALF_KEY)), kind === 'bevel' ? 18 : 32);
   const fresnel = Math.pow(1 - nDotV, 2.5);
 
-  // True jet volcanic obsidian body in both Dark & Light modes (high contrast vs studio catchlights)
-  let r = isDark ? 4 : 8;
-  let g = isDark ? 6 : 11;
-  let b = isDark ? 11 : 19;
+  // Dark: honed volcanic obsidian; Light: Endfield anodized titanium-slate (zero flat white cap blowout)
+  let r = isDark ? 6 : 38;
+  let g = isDark ? 9 : 48;
+  let b = isDark ? 16 : 68;
 
-  const diffScale = kind === 'bevel' ? 24 : kind === 'top' ? 20 : 12;
+  const diffScale = kind === 'bevel' ? 22 : kind === 'top' ? 18 : 12;
   r += nDotKey * diffScale + nDotRim * 4;
   g += nDotKey * (diffScale + 3) + nDotRim * 8;
-  b += nDotKey * (diffScale + 9) + nDotRim * 19;
+  b += nDotKey * (diffScale + 8) + nDotRim * 16;
 
-  // Focused luminous energy on top cap & bevels; sides stay sleek dark volcanic glass
-  const eBoost = kind === 'top' ? 0.62 : kind === 'bevel' ? 0.72 : 0.14;
+  // Controlled luminous cobalt energy on top cap & bevels — never washes out to flat white
+  const eBoost = kind === 'top' ? 0.36 : kind === 'bevel' ? 0.46 : 0.14;
   r += accent[0] * energy * eBoost;
   g += accent[1] * energy * eBoost;
   b += accent[2] * energy * eBoost;
 
-  // Sharp studio white-blue specular + Fresnel grazing sheen
-  const specMul = kind === 'bevel' ? 185 : 135;
-  r += spec * specMul + fresnel * (accent[0] * (0.18 + energy * 0.42));
-  g += spec * (specMul + 18) + fresnel * (accent[1] * (0.22 + energy * 0.46));
-  b += spec * (specMul + 34) + fresnel * (accent[2] * (0.30 + energy * 0.50));
+  // Calibrated anisotropic specular + Fresnel grazing sheen
+  const specMul = kind === 'bevel' ? 92 : 52;
+  r += spec * specMul + fresnel * (accent[0] * (0.14 + energy * 0.30));
+  g += spec * (specMul + 14) + fresnel * (accent[1] * (0.18 + energy * 0.34));
+  b += spec * (specMul + 26) + fresnel * (accent[2] * (0.24 + energy * 0.38));
 
   const rimAlpha = Math.min(
     0.96,
@@ -760,11 +760,11 @@ function drawHabitsCrystalMatrix(
   // Negative rx looks cleanly DOWN from above onto the 35 extruded obsidian crystal towers
   const rx = -0.52;
   const ry = -0.56;
-  const focal = Math.min(w, h) * 2.45;
-  const camZ = 420;
+  const focal = Math.min(w, h) * 2.75;
+  const camZ = 395;
   const cx = w * 0.50;
-  const cy = h * 0.58;
-  const baseY = 30;
+  const cy = h * 0.52;
+  const baseY = 26;
   const stepX = 24;
   const stepZ = 24;
   const halfW = 8.4;
@@ -1434,26 +1434,35 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
   const focusSs = String(focusRemainingSec % 60).padStart(2, '0');
 
   return (
-    <div
-      data-testid="live-demo-deck"
-      data-focus-engaged={focusRunning ? 'true' : 'false'}
-      className="obs-demo-deck obs-pointer-reactive relative mt-8 w-full flex flex-col"
-    >
-      {/* Etched Corner + Optical Crosshairs directly on Z-1 Smoked-Obsidian Glass */}
-      <span aria-hidden="true" className="obs-reg-mark top-3 left-3">+</span>
-      <span aria-hidden="true" className="obs-reg-mark top-3 right-3">+</span>
-      <span aria-hidden="true" className="obs-reg-mark bottom-3 left-3">+</span>
-      <span aria-hidden="true" className="obs-reg-mark bottom-3 right-3">+</span>
+    <div className="relative mt-8 w-full">
+      {/* Protruding Chamfered CNC Armored Header Fin (outside glass deck so backdrop-filter stays unblocked) */}
+      <div className="flex items-end justify-between">
+        <span aria-hidden="true" className="obs-shoulder-fin">
+          <span className="obs-index-code">SYS.01</span>
+          <span>LIVE COMMAND CONSOLE</span>
+        </span>
+        <span aria-hidden="true" className="hidden sm:inline-block font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--obs-ink-muted)] pb-1.5">
+          LOCAL ENGINE · 0 BYTES SENT
+        </span>
+      </div>
 
-      {/* Integrated Flush Top Command Strip */}
-      <div className="obs-group-pad sm:px-8 sm:py-5 border-b border-[var(--obs-hairline)] flex flex-wrap items-center justify-between">
-        <div className="obs-stack-group flex flex-wrap items-center min-w-0">
-          <span
-            data-testid="demo-level-slab"
-            className="obs-invert-slab px-3 py-1 font-mono text-xs font-bold uppercase tracking-[0.14em]"
-          >
-            LV {level} · {getRankForLevel(level)}
-          </span>
+      <div
+        data-testid="live-demo-deck"
+        data-focus-engaged={focusRunning ? 'true' : 'false'}
+        className="obs-demo-deck obs-pointer-reactive relative w-full flex flex-col"
+      >
+
+        {/* Integrated Flush Top Command Strip */}
+        <div className="obs-group-pad sm:px-8 sm:py-5 border-b border-[var(--obs-hairline)] flex flex-wrap items-center justify-between">
+          <div className="obs-stack-group flex flex-wrap items-center min-w-0">
+            <span
+              data-testid="demo-level-slab"
+              className="obs-index-blade font-mono text-xs font-bold uppercase tracking-[0.14em]"
+            >
+              <span className="obs-index-code">LV {level}</span>
+              <span aria-hidden="true" className="opacity-40">·</span>
+              <span>{getRankForLevel(level)}</span>
+            </span>
 
           {/* Precision 10px Recessed Optical XP Conduit with 10% Calibration Ticks */}
           <div
@@ -1477,13 +1486,13 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
                 className="absolute inset-y-0 left-0"
                 style={{
                   width: `${xpPct}%`,
-                  background: 'linear-gradient(90deg, #1D6BFF 0%, #38BDF8 78%, #F4FAFF 100%)',
+                  background: 'linear-gradient(90deg, #1D6BFF 0%, #2563EB 55%, #38BDF8 100%)',
                   transition: wrapping || reducedMotion ? 'none' : 'width 240ms cubic-bezier(0.16, 1, 0.3, 1)',
                 }}
               >
                 <span
                   aria-hidden="true"
-                  className="pointer-events-none absolute right-0 inset-y-0 w-[2px] bg-[#F4FAFF] shadow-[0_0_8px_#F4FAFF]"
+                  className="pointer-events-none absolute right-0 inset-y-0 w-[2px] bg-[#7DD3FC] shadow-[0_0_6px_#38BDF8]"
                 />
               </div>
               {/* Etched vertical 10% calibration ticks */}
@@ -1539,7 +1548,7 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
             })}
           </div>
 
-          {interacted && (
+          {interacted && activeTab !== 'focus' && (
             <button
               type="button"
               data-testid="demo-reset-btn"
@@ -1664,7 +1673,7 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
                               data-checked={task.done ? 'true' : 'false'}
                               className="obs-latch w-5 h-5 shrink-0 inline-flex items-center justify-center"
                             >
-                              {task.done && <Check className="w-3.5 h-3.5 stroke-[2.8] text-[#030407]" />}
+                              {task.done && <Check className="w-3.5 h-3.5 stroke-[2.8] text-[#F4FAFF]" />}
                             </span>
 
                             <span className="flex flex-col min-w-0 flex-1 gap-1.5">
@@ -1790,8 +1799,8 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
                     </div>
                   </div>
 
-                  {/* Right (5 cols): Open Flush Controls */}
-                  <div className="obs-stack-group lg:col-span-5 lg:border-l lg:border-[var(--obs-hairline)] lg:pl-8 flex flex-col">
+                  {/* Right (5 cols): Recessed Hardware Control Bay */}
+                  <div className="obs-recessed-well obs-stack-group lg:col-span-5 p-5 flex flex-col justify-between">
                     <div className="obs-stack-micro flex flex-col">
                       <span className="font-mono text-xs font-semibold uppercase tracking-[0.12em] text-[var(--obs-accent)]">
                         Active Focus Block
@@ -1924,7 +1933,7 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
                                   data-checked={h.done ? 'true' : 'false'}
                                   className="obs-latch w-5 h-5 shrink-0 inline-flex items-center justify-center"
                                 >
-                                  {h.done && <Check className="w-3.5 h-3.5 stroke-[2.8] text-[#030407]" />}
+                                  {h.done && <Check className="w-3.5 h-3.5 stroke-[2.8] text-[#F4FAFF]" />}
                                 </span>
                                 <span className="text-sm sm:text-base font-medium text-[var(--obs-ink)] truncate">
                                   {h.name}
@@ -1952,8 +1961,8 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
                                   })}
                                 </span>
 
-                                <span className="obs-stack-micro inline-flex items-center font-mono text-xs tabular-nums text-[var(--obs-accent)] min-w-[44px] justify-end">
-                                  <Flame className="w-4 h-4 text-[#FF5A1F]" aria-hidden="true" />
+                                <span className="obs-stack-micro inline-flex items-center font-mono text-xs font-bold tabular-nums text-[var(--obs-accent)] min-w-[48px] justify-end">
+                                  <span aria-hidden="true" className="h-2.5 w-[3px] bg-[var(--obs-cobalt)]" />
                                   <span data-testid={`demo-habit-streak-${h.id}`}>{h.streak}d</span>
                                 </span>
                               </span>
@@ -2023,6 +2032,7 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
           </button>
         </div>
       </div>
+    </div>
     </div>
   );
 };
