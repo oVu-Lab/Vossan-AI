@@ -27,6 +27,8 @@ const INITIAL_TASKS: readonly ConsoleTask[] = [
   { id: 't3', title: 'Evening shutdown checklist', block: '15m', done: true },
 ];
 
+const BASE_TOTAL_XP = 12 * 100 + 68; // Starts LV 12 · WAYFINDER at 68%
+
 const LEVEL_RANKS: Record<number, string> = {
   12: 'WAYFINDER',
   13: 'VANGUARD',
@@ -34,6 +36,21 @@ const LEVEL_RANKS: Record<number, string> = {
   15: 'SENTINEL',
   16: 'APEX',
 };
+
+// 36 calibrated radial vernier ticks around the Focus Overdrive Chamber ring
+const CHAMBER_RADIAL_TICKS = Array.from({ length: 36 }, (_, idx) => {
+  const angle = (idx * 10 * Math.PI) / 180;
+  const major = idx % 3 === 0;
+  const rIn = major ? 92 : 95;
+  const rOut = 101;
+  return {
+    x1: Number((116 + Math.cos(angle) * rIn).toFixed(2)),
+    y1: Number((116 + Math.sin(angle) * rIn).toFixed(2)),
+    x2: Number((116 + Math.cos(angle) * rOut).toFixed(2)),
+    y2: Number((116 + Math.sin(angle) * rOut).toFixed(2)),
+    major,
+  };
+});
 
 function getRankForLevel(level: number): string {
   return LEVEL_RANKS[level] ?? 'OVERDRIVE';
@@ -80,9 +97,6 @@ function drawFocusChamberCanvas(
   const minDim = Math.min(w, h);
   const fov = minDim * 1.95;
 
-  // Keep central timer readout unobstructed
-  const safeR = minDim * 0.29;
-
   ctx.save();
   ctx.globalCompositeOperation = isDark ? 'lighter' : 'source-over';
 
@@ -110,7 +124,6 @@ function drawFocusChamberCanvas(
   const steps = 64;
   for (const ring of rings) {
     ctx.beginPath();
-    let penDown = false;
     for (let i = 0; i <= steps; i += 1) {
       const a = (i / steps) * Math.PI * 2;
       const pt = project3D(
@@ -124,16 +137,8 @@ function drawFocusChamberCanvas(
         cy,
         fov,
       );
-      if (Math.hypot(pt.x - cx, pt.y - cy) < safeR) {
-        penDown = false;
-        continue;
-      }
-      if (!penDown) {
-        ctx.moveTo(pt.x, pt.y);
-        penDown = true;
-      } else {
-        ctx.lineTo(pt.x, pt.y);
-      }
+      if (i === 0) ctx.moveTo(pt.x, pt.y);
+      else ctx.lineTo(pt.x, pt.y);
     }
     ctx.strokeStyle = ring.color;
     ctx.globalAlpha = ring.alpha;
@@ -164,6 +169,19 @@ function drawFocusChamberCanvas(
     }
   }
 
+  // Soft radial fade around central timer readout
+  ctx.globalCompositeOperation = 'destination-out';
+  ctx.globalAlpha = 1;
+  const maskR = minDim * 0.31;
+  const maskGrad = ctx.createRadialGradient(cx, cy, minDim * 0.16, cx, cy, maskR);
+  maskGrad.addColorStop(0, 'rgba(0, 0, 0, 0.96)');
+  maskGrad.addColorStop(0.68, 'rgba(0, 0, 0, 0.62)');
+  maskGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = maskGrad;
+  ctx.beginPath();
+  ctx.arc(cx, cy, maskR, 0, Math.PI * 2);
+  ctx.fill();
+
   ctx.restore();
 }
 
@@ -184,7 +202,9 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
   const [tabDir, setTabDir] = useState<1 | -1>(1);
   const [interacted, setInteracted] = useState(false);
 
-  // Dynamic RPG progression state (starts LV 12 · WAYFINDER at 68%)
+  // Dynamic RPG progression state backed by monotonic totalXp so unchecking deducts cleanly (no infinite XP farming)
+  const totalXpRef = useRef(BASE_TOTAL_XP);
+  const awardedItemXpRef = useRef<Map<string, number>>(new Map());
   const [level, setLevel] = useState(12);
   const [xpPct, setXpPct] = useState(68);
   const [trailPct, setTrailPct] = useState(68);
@@ -258,20 +278,34 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
     xpTimersRef.current.add(id);
   }, []);
 
-  const awardXp = useCallback(
+  const applyXpDelta = useCallback(
     (delta: number, originEl: HTMLElement | null, forceCeremony = false, color = '#2EE6FF') => {
       setInteracted(true);
+      const prevTotal = totalXpRef.current;
+      const nextTotal = Math.max(BASE_TOTAL_XP, prevTotal + delta);
+      totalXpRef.current = nextTotal;
+
+      const prevLvl = Math.floor(prevTotal / 100);
+      const nextLvl = Math.floor(nextTotal / 100);
+      const nextPct = nextTotal % 100;
+
+      // Deduction path (cleanly reverses XP without negative wrap or VFX spam)
+      if (delta < 0) {
+        for (const t of xpTimersRef.current) window.clearTimeout(t);
+        xpTimersRef.current.clear();
+        setWrapping(false);
+        setLevel(nextLvl);
+        setXpPct(nextPct);
+        setTrailPct(nextPct);
+        playInterfaceSound('toggle');
+        return;
+      }
+
       const rect = originEl?.getBoundingClientRect() ?? xpTargetRef.current?.getBoundingClientRect();
       const ox = rect ? rect.left + rect.width * 0.5 : window.innerWidth * 0.5;
       const oy = rect ? rect.top + rect.height * 0.5 : window.innerHeight * 0.5;
 
-      const rawNext = xpPct + delta;
-      const leveledUp = rawNext >= 100;
-
-      if (leveledUp) {
-        const remainder = rawNext % 100;
-        const nextLvl = level + Math.floor(rawNext / 100);
-        // Clean 100% -> 0% -> remainder wrap
+      if (nextLvl > prevLvl) {
         setTrailPct(100);
         setXpPct(100);
         playInterfaceSound('burst');
@@ -290,18 +324,17 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
           setTrailPct(0);
           scheduleXpTimer(() => {
             setWrapping(false);
-            setTrailPct(remainder);
-            setXpPct(remainder);
+            setTrailPct(nextPct);
+            setXpPct(nextPct);
           }, 40);
         }, 260);
       } else {
-        const clamped = Math.max(0, rawNext);
-        setTrailPct(clamped);
+        setTrailPct(nextPct);
         if (reducedMotion) {
-          setXpPct(clamped);
+          setXpPct(nextPct);
         } else {
           scheduleXpTimer(() => {
-            setXpPct(clamped);
+            setXpPct(nextPct);
           }, 120);
         }
         playInterfaceSound(forceCeremony ? 'burst' : 'confirm');
@@ -314,7 +347,7 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
         });
       }
     },
-    [level, reducedMotion, scheduleXpTimer, xpPct],
+    [reducedMotion, scheduleXpTimer],
   );
 
   // Wall-clock focus countdown tick (zero drift; completion handled cleanly OUTSIDE React setState updaters)
@@ -346,8 +379,8 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
     setFocusTodayMin((prev) => prev + focusPresetMin);
     setFocusSessions((prev) => prev + 1);
     setFocusRemainingSec(focusPresetMin * 60);
-    awardXp(35, focusCanvasRef.current, true, '#2EE6FF');
-  }, [awardXp, focusPresetMin, focusRemainingSec, focusRunning]);
+    applyXpDelta(35, focusCanvasRef.current, true, '#2EE6FF');
+  }, [applyXpDelta, focusPresetMin, focusRemainingSec, focusRunning]);
 
   // Focus Overdrive Chamber live 3D-gyro / plasma canvas (0fps idle when paused & settled)
   useEffect(() => {
@@ -427,11 +460,20 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
     const nextTasks = tasks.map((t) => (t.id === taskId ? { ...t, done: turningOn } : t));
     setTasks(nextTasks);
     setInteracted(true);
+    const key = `task:${taskId}`;
     if (turningOn) {
       const allCleared = nextTasks.every((t) => t.done);
-      awardXp(allCleared ? 25 : 15, e.currentTarget, allCleared, allCleared ? '#2EE6FF' : '#00E599');
+      const delta = allCleared ? 25 : 15;
+      awardedItemXpRef.current.set(key, delta);
+      applyXpDelta(delta, e.currentTarget, allCleared, allCleared ? '#2EE6FF' : '#00E599');
     } else {
-      playInterfaceSound('toggle');
+      const prevAward = awardedItemXpRef.current.get(key) ?? 0;
+      awardedItemXpRef.current.delete(key);
+      if (prevAward > 0) {
+        applyXpDelta(-prevAward, e.currentTarget);
+      } else {
+        playInterfaceSound('toggle');
+      }
     }
   };
 
@@ -495,17 +537,28 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
     );
     setHabits(nextHabits);
     setInteracted(true);
+    const key = `habit:${habitId}`;
     if (turningOn) {
       const allDone = nextHabits.every((h) => h.done);
-      awardXp(allDone ? 25 : 15, e.currentTarget, allDone, allDone ? '#2EE6FF' : '#00E599');
+      const delta = allDone ? 25 : 15;
+      awardedItemXpRef.current.set(key, delta);
+      applyXpDelta(delta, e.currentTarget, allDone, allDone ? '#2EE6FF' : '#00E599');
     } else {
-      playInterfaceSound('toggle');
+      const prevAward = awardedItemXpRef.current.get(key) ?? 0;
+      awardedItemXpRef.current.delete(key);
+      if (prevAward > 0) {
+        applyXpDelta(-prevAward, e.currentTarget);
+      } else {
+        playInterfaceSound('toggle');
+      }
     }
   };
 
   const handleResetDemo = () => {
     for (const t of xpTimersRef.current) window.clearTimeout(t);
     xpTimersRef.current.clear();
+    totalXpRef.current = BASE_TOTAL_XP;
+    awardedItemXpRef.current.clear();
     setLevel(12);
     setXpPct(68);
     setTrailPct(68);
@@ -540,10 +593,10 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
       data-testid="live-demo-deck"
       className="obs-chamfer obs-pointer-reactive mt-8 w-full"
     >
-      <div className="obs-chamfer-face p-6 flex flex-col gap-6">
-        {/* Top Machined Command Ledge: Inverted Level Slab + Trailing Cobalt/Cryo XP Bar + Conditional Reset */}
-        <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[var(--obs-hairline)]">
-          <div className="flex flex-wrap items-center gap-4 min-w-0">
+      <div className="obs-chamfer-face obs-console-pad flex flex-col">
+        {/* Top Machined Command Ledge: Inverted Level Slab + High-Contrast Ghost XP Bar + Conditional Reset */}
+        <div className="obs-stack-group flex flex-wrap items-center justify-between pb-4 border-b border-[var(--obs-hairline)]">
+          <div className="obs-stack-group flex flex-wrap items-center min-w-0">
             <span
               data-testid="demo-level-slab"
               className="obs-invert-slab px-3 py-1 font-mono text-xs font-bold uppercase tracking-[0.14em]"
@@ -554,13 +607,13 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
             <div
               ref={xpTargetRef}
               data-vfx-xp-target="true"
-              className="flex items-center gap-2 min-w-[180px] sm:min-w-[220px]"
+              className="obs-stack-tight flex items-center min-w-[180px] sm:min-w-[220px]"
             >
               <div className="obs-well relative h-2 w-32 sm:w-44 overflow-hidden">
-                {/* Trailing energy layer (at rest: trail === fill, diffPx === 0) */}
+                {/* High-contrast Ice-White / Signal Amber trailing RPG ghost bar (at rest: diffPx === 0) */}
                 <div
                   data-testid="demo-xp-trail"
-                  className="absolute inset-y-0 left-0 bg-[#2EE6FF]/60"
+                  className="obs-xp-trail absolute inset-y-0 left-0"
                   style={{
                     width: `${trailPct}%`,
                     transition: wrapping || reducedMotion ? 'none' : 'width 160ms ease-out',
@@ -586,13 +639,13 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
             </div>
           </div>
 
-          <div className="flex items-center gap-4">
+          <div className="obs-stack-group flex items-center">
             {/* Role=tablist Channel Switcher */}
             <div
               role="tablist"
               aria-label="Interactive console views"
               onKeyDown={onTabKeyDown}
-              className="obs-well inline-flex items-center gap-1 p-1"
+              className="obs-well obs-stack-micro inline-flex items-center p-1"
             >
               {CONSOLE_TABS.map((t) => {
                 const selected = t.id === activeTab;
@@ -635,9 +688,9 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
                 type="button"
                 data-testid="demo-reset-btn"
                 onClick={handleResetDemo}
-                className="inline-flex items-center gap-1 min-h-[36px] px-3 font-mono text-xs uppercase tracking-[0.1em] text-[var(--obs-ink-secondary)] hover:text-[var(--obs-accent)] cursor-pointer transition-colors"
+                className="obs-stack-micro inline-flex items-center min-h-[36px] px-3 font-mono text-xs uppercase tracking-[0.1em] text-[var(--obs-ink-secondary)] hover:text-[var(--obs-accent)] cursor-pointer transition-colors"
               >
-                <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                <RotateCcw className="w-4 h-4" aria-hidden="true" />
                 <span>Reset demo</span>
               </button>
             )}
@@ -649,7 +702,7 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
           id={`${baseId}-panel`}
           role="tabpanel"
           aria-labelledby={`${baseId}-tab-${activeTab}`}
-          className="relative min-h-[304px] overflow-hidden"
+          className="relative min-h-[280px] overflow-hidden"
         >
           <AnimatePresence initial={false} custom={tabDir}>
             <motion.div
@@ -661,9 +714,9 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
               className="w-full"
             >
               {activeTab === 'planner' && (
-                <div className="flex flex-col gap-4">
-                  <div className="flex items-center justify-between gap-4">
-                    <div className="flex items-center gap-2">
+                <div className="obs-stack-group flex flex-col">
+                  <div className="obs-stack-group flex items-center justify-between">
+                    <div className="obs-stack-tight flex items-center">
                       <h3 className="font-display text-lg font-bold text-[var(--obs-ink)]">Today&apos;s Plan</h3>
                       <span className="font-mono text-xs tabular-nums text-[var(--obs-ink-muted)]">
                         {tasks.filter((t) => t.done).length}/{tasks.length} done
@@ -675,16 +728,16 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
                         type="button"
                         data-testid="demo-add-task-trigger"
                         onClick={() => setAddingTask(true)}
-                        className="obs-switch inline-flex items-center gap-1 px-3 py-2 font-mono text-xs font-semibold uppercase tracking-[0.1em] cursor-pointer"
+                        className="obs-switch obs-stack-micro inline-flex items-center px-3 py-2 font-mono text-xs font-semibold uppercase tracking-[0.1em] cursor-pointer"
                       >
-                        <Plus className="w-3.5 h-3.5 text-[var(--obs-accent)]" aria-hidden="true" />
+                        <Plus className="w-4 h-4 text-[var(--obs-accent)]" aria-hidden="true" />
                         <span>Add task</span>
                       </button>
                     ) : null}
                   </div>
 
                   {addingTask && (
-                    <form onSubmit={handleAddTaskSubmit} className="obs-well p-2 flex items-center gap-2">
+                    <form onSubmit={handleAddTaskSubmit} className="obs-well obs-stack-tight p-2 flex items-center">
                       <label htmlFor={`${baseId}-new-task`} className="sr-only">
                         New task title
                       </label>
@@ -716,12 +769,13 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
                     </form>
                   )}
 
-                  {/* Recessed L1 Task List Trough */}
+                  {/* Recessed L1 Task List Trough (strict parentPadding 16px >= childGap 12px) */}
                   <ul className="obs-well divide-y divide-[var(--obs-hairline)]">
                     {tasks.map((task) => (
                       <li
                         key={task.id}
-                        className="flex items-center justify-between gap-4 px-4 py-3"
+                        data-testid={`demo-task-row-${task.id}`}
+                        className="flex items-center justify-between gap-3 p-4"
                       >
                         <button
                           type="button"
@@ -738,7 +792,7 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
                                 : 'border border-[var(--obs-rim-muted)] group-hover:border-[var(--obs-cryo)]'
                             }`}
                           >
-                            {task.done && <Check className="w-3.5 h-3.5 stroke-[2.5]" />}
+                            {task.done && <Check className="w-4 h-4 stroke-[2.5]" />}
                           </span>
                           <span
                             className={`text-sm sm:text-base font-medium truncate transition-colors ${
@@ -758,9 +812,9 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
                           type="button"
                           data-testid={`demo-task-focus-${task.id}`}
                           onClick={(e) => handleFocusHandoff(task, e)}
-                          className="inline-flex items-center gap-1 min-h-[32px] px-3 font-mono text-xs font-semibold uppercase tracking-[0.1em] text-[var(--obs-accent)] hover:bg-[var(--obs-cobalt)]/15 cursor-pointer transition-colors shrink-0"
+                          className="obs-stack-micro inline-flex items-center min-h-[32px] px-3 font-mono text-xs font-semibold uppercase tracking-[0.1em] text-[var(--obs-accent)] hover:bg-[var(--obs-cobalt)]/15 cursor-pointer transition-colors shrink-0"
                         >
-                          <Timer className="w-3.5 h-3.5" aria-hidden="true" />
+                          <Timer className="w-4 h-4" aria-hidden="true" />
                           <span>Focus</span>
                         </button>
                       </li>
@@ -770,124 +824,171 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
               )}
 
               {activeTab === 'focus' && (
-                <div className="grid gap-8 md:grid-cols-[248px_1fr] items-center">
-                  {/* Multi-layered Parametric SVG + Live 3D-Gyro/Plasma Canvas Focus Overdrive Chamber */}
-                  <div
-                    data-testid="focus-overdrive-chamber"
-                    data-running={focusRunning ? 'true' : 'false'}
-                    className="obs-well relative mx-auto w-[232px] h-[232px] flex items-center justify-center overflow-hidden"
-                  >
-                    <canvas
-                      ref={focusCanvasRef}
-                      aria-hidden="true"
-                      data-testid="focus-chamber-canvas"
-                      className="pointer-events-none absolute inset-0 z-10 h-full w-full"
-                    />
-                    <svg
-                      viewBox="0 0 232 232"
-                      className="pointer-events-none absolute inset-0 z-20 h-full w-full"
-                      role="img"
-                      aria-label={`Focus timer ${focusMm}:${focusSs}, ${focusRunning ? 'running' : 'ready'}`}
+                <div className="obs-stack-module grid md:grid-cols-[248px_1fr] items-center">
+                  {/* Sealed 2-Corner 45° Chamfered Recessed Mecha Focus Overdrive Chamber */}
+                  <div className="obs-focus-chamber-wrap mx-auto w-[236px] h-[236px]">
+                    <div
+                      data-testid="focus-overdrive-chamber"
+                      data-running={focusRunning ? 'true' : 'false'}
+                      className="obs-focus-chamber relative w-full h-full flex items-center justify-center overflow-hidden"
                     >
-                      {/* Machined corner vernier brackets */}
-                      <g stroke="var(--obs-rim-cobalt)" strokeWidth="1.2" opacity="0.65" fill="none">
-                        <polyline points="8,22 8,8 22,8" />
-                        <polyline points="210,8 224,8 224,22" />
-                        <polyline points="8,210 8,224 22,224" />
-                        <polyline points="210,224 224,224 224,210" />
-                      </g>
-                      {/* Outer recessed track & energized cobalt-to-cryo remaining-charge arc */}
-                      <circle
-                        cx="116"
-                        cy="116"
-                        r="84"
-                        fill="none"
-                        stroke="var(--obs-hairline)"
-                        strokeWidth="6"
+                      <canvas
+                        ref={focusCanvasRef}
+                        aria-hidden="true"
+                        data-testid="focus-chamber-canvas"
+                        className="pointer-events-none absolute inset-0 z-10 h-full w-full"
                       />
-                      <circle
-                        cx="116"
-                        cy="116"
-                        r="84"
-                        fill="none"
-                        stroke={focusRunning ? '#2EE6FF' : '#1D6BFF'}
-                        strokeWidth="6"
-                        strokeLinecap="butt"
-                        strokeDasharray={focusCirc}
-                        strokeDashoffset={focusCirc * focusProgress}
-                        opacity={focusRunning ? 0.92 : 0.45}
-                        transform="rotate(-90 116 116)"
-                        style={{ transition: 'stroke-dashoffset 260ms linear, stroke 240ms ease, opacity 240ms ease' }}
-                      />
+                      <svg
+                        viewBox="0 0 232 232"
+                        className="pointer-events-none absolute inset-0 z-20 h-full w-full"
+                        role="img"
+                        aria-label={`Focus timer ${focusMm}:${focusSs}, ${focusRunning ? 'running' : 'ready'}`}
+                      >
+                        {/* Calibrated 36-step Radial Vernier Ticks */}
+                        <g aria-hidden="true">
+                          {CHAMBER_RADIAL_TICKS.map((tk, idx) => (
+                            <line
+                              key={idx}
+                              x1={tk.x1}
+                              y1={tk.y1}
+                              x2={tk.x2}
+                              y2={tk.y2}
+                              stroke={tk.major ? 'var(--obs-cryo)' : 'var(--obs-cobalt)'}
+                              strokeOpacity={tk.major ? (focusRunning ? 0.85 : 0.55) : 0.28}
+                              strokeWidth={tk.major ? '1.4' : '0.9'}
+                            />
+                          ))}
+                        </g>
 
-                      {/* Left Beveled Mechanical Locking Clamp (visibly unlocks & ignites on Start Focus) */}
-                      <g
-                        data-testid="focus-clamp-left"
-                        className="obs-focus-clamp"
-                        style={{
-                          transform: focusRunning ? 'translateX(-12px)' : 'translateX(0px)',
-                        }}
-                      >
-                        <polygon
-                          points="14,88 30,88 38,96 38,136 30,144 14,144 14,132 24,132 24,100 14,100"
-                          fill="var(--obs-door-mid)"
-                          stroke={focusRunning ? '#2EE6FF' : 'var(--obs-rim-ice)'}
-                          strokeWidth="1.4"
-                        />
-                        <rect
-                          x="18"
-                          y="108"
-                          width="4"
-                          height="16"
-                          fill={focusRunning ? '#FF5A1F' : '#1D6BFF'}
-                        />
-                      </g>
+                        {/* Machined Corner Vernier Brackets (visible defined tokens in Dark & Light) */}
+                        <g
+                          data-testid="focus-corner-brackets"
+                          stroke="var(--obs-cryo)"
+                          strokeWidth="1.6"
+                          opacity="0.92"
+                          fill="none"
+                        >
+                          <polyline points="20,8 8,20 8,32" />
+                          <polyline points="204,8 224,8 224,28" />
+                          <polyline points="8,204 8,224 28,224" />
+                          <polyline points="212,224 224,212 224,200" />
+                        </g>
+                        <g stroke="var(--obs-cobalt)" strokeWidth="1" opacity="0.65" fill="none">
+                          <polyline points="210,14 218,14 218,22" />
+                          <polyline points="14,210 14,218 22,218" />
+                        </g>
 
-                      {/* Right Beveled Mechanical Locking Clamp */}
-                      <g
-                        data-testid="focus-clamp-right"
-                        className="obs-focus-clamp"
-                        style={{
-                          transform: focusRunning ? 'translateX(12px)' : 'translateX(0px)',
-                        }}
-                      >
-                        <polygon
-                          points="218,88 202,88 194,96 194,136 202,144 218,144 218,132 208,132 208,100 218,100"
-                          fill="var(--obs-door-mid)"
-                          stroke={focusRunning ? '#2EE6FF' : 'var(--obs-rim-ice)'}
-                          strokeWidth="1.4"
+                        {/* Outer recessed track & energized cobalt-to-cryo remaining-charge arc */}
+                        <circle
+                          cx="116"
+                          cy="116"
+                          r="84"
+                          fill="none"
+                          stroke="var(--obs-hairline)"
+                          strokeWidth="6"
                         />
-                        <rect
-                          x="210"
-                          y="108"
-                          width="4"
-                          height="16"
-                          fill={focusRunning ? '#FF5A1F' : '#1D6BFF'}
+                        <circle
+                          cx="116"
+                          cy="116"
+                          r="84"
+                          fill="none"
+                          stroke={focusRunning ? 'var(--obs-cryo)' : 'var(--obs-cobalt)'}
+                          strokeWidth="6"
+                          strokeLinecap="butt"
+                          strokeDasharray={focusCirc}
+                          strokeDashoffset={focusCirc * focusProgress}
+                          opacity={focusRunning ? 0.95 : 0.55}
+                          transform="rotate(-90 116 116)"
+                          style={{ transition: 'stroke-dashoffset 260ms linear, stroke 240ms ease, opacity 240ms ease' }}
                         />
-                      </g>
-                    </svg>
 
-                    {/* Single Massive Countdown Readout (NEVER duplicated side-by-side) */}
-                    <div className="relative z-30 flex flex-col items-center justify-center text-center">
-                      <span
-                        data-testid="demo-focus-readout"
-                        className="font-mono text-4xl font-extrabold tabular-nums tracking-tight text-[var(--obs-ink)] leading-none"
-                      >
-                        {focusMm}:{focusSs}
-                      </span>
-                      <span
-                        data-testid="demo-focus-status"
-                        className="mt-2 font-mono text-[10px] font-bold uppercase tracking-[0.16em]"
-                        style={{ color: focusRunning ? '#2EE6FF' : 'var(--obs-ink-muted)' }}
-                      >
-                        {focusRunning ? 'OVERDRIVE' : focusJustCompleted ? 'COMPLETE · +35 XP' : 'STANDBY'}
-                      </span>
+                        {/* Left Multi-Part Beveled Mechanical Locking Clamp */}
+                        <g
+                          data-testid="focus-clamp-left"
+                          className="obs-focus-clamp"
+                          style={{
+                            transform: focusRunning ? 'translateX(-12px)' : 'translateX(0px)',
+                          }}
+                        >
+                          <polygon
+                            points="12,86 30,86 39,95 39,137 30,146 12,146 12,134 24,134 24,98 12,98"
+                            fill="var(--obs-door-mid)"
+                            stroke={focusRunning ? 'var(--obs-cryo)' : 'var(--obs-rim-ice)'}
+                            strokeWidth="1.5"
+                          />
+                          <polyline
+                            points="28,92 34,98 34,134 28,140"
+                            fill="none"
+                            stroke="var(--obs-cobalt)"
+                            strokeWidth="1"
+                            strokeOpacity="0.7"
+                          />
+                          <rect
+                            x="16"
+                            y="106"
+                            width="5"
+                            height="20"
+                            fill={focusRunning ? '#FF5A1F' : 'var(--obs-cobalt)'}
+                          />
+                          <circle cx="18" cy="92" r="1.5" fill="var(--obs-rim-ice)" opacity="0.75" />
+                          <circle cx="18" cy="140" r="1.5" fill="var(--obs-rim-ice)" opacity="0.75" />
+                        </g>
+
+                        {/* Right Multi-Part Beveled Mechanical Locking Clamp */}
+                        <g
+                          data-testid="focus-clamp-right"
+                          className="obs-focus-clamp"
+                          style={{
+                            transform: focusRunning ? 'translateX(12px)' : 'translateX(0px)',
+                          }}
+                        >
+                          <polygon
+                            points="220,86 202,86 193,95 193,137 202,146 220,146 220,134 208,134 208,98 220,98"
+                            fill="var(--obs-door-mid)"
+                            stroke={focusRunning ? 'var(--obs-cryo)' : 'var(--obs-rim-ice)'}
+                            strokeWidth="1.5"
+                          />
+                          <polyline
+                            points="204,92 198,98 198,134 204,140"
+                            fill="none"
+                            stroke="var(--obs-cobalt)"
+                            strokeWidth="1"
+                            strokeOpacity="0.7"
+                          />
+                          <rect
+                            x="211"
+                            y="106"
+                            width="5"
+                            height="20"
+                            fill={focusRunning ? '#FF5A1F' : 'var(--obs-cobalt)'}
+                          />
+                          <circle cx="214" cy="92" r="1.5" fill="var(--obs-rim-ice)" opacity="0.75" />
+                          <circle cx="214" cy="140" r="1.5" fill="var(--obs-rim-ice)" opacity="0.75" />
+                        </g>
+                      </svg>
+
+                      {/* Single Massive Countdown Readout */}
+                      <div className="relative z-30 flex flex-col items-center justify-center text-center">
+                        <span
+                          data-testid="demo-focus-readout"
+                          className="font-mono text-4xl font-extrabold tabular-nums tracking-tight text-[var(--obs-ink)] leading-none"
+                        >
+                          {focusMm}:{focusSs}
+                        </span>
+                        <span
+                          data-testid="demo-focus-status"
+                          className="mt-2 font-mono text-[10px] font-bold uppercase tracking-[0.16em]"
+                          style={{ color: focusRunning ? 'var(--obs-cryo)' : 'var(--obs-ink-muted)' }}
+                        >
+                          {focusRunning ? 'OVERDRIVE' : focusJustCompleted ? 'COMPLETE · +35 XP' : 'STANDBY'}
+                        </span>
+                      </div>
                     </div>
                   </div>
 
                   {/* Focus Controls & Stats */}
-                  <div className="flex flex-col gap-4">
-                    <div className="flex flex-col gap-1">
+                  <div className="obs-stack-group flex flex-col">
+                    <div className="obs-stack-micro flex flex-col">
                       <span className="font-mono text-xs font-semibold uppercase tracking-[0.12em] text-[var(--obs-accent)]">
                         Active Focus Block
                       </span>
@@ -903,7 +1004,7 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
                       </p>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="obs-stack-tight flex flex-wrap items-center">
                       {([25, 50] as const).map((min) => {
                         const active = focusPresetMin === min;
                         return (
@@ -929,12 +1030,12 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
                       })}
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-4 pt-2">
+                    <div className="obs-stack-group flex flex-wrap items-center pt-2">
                       <button
                         type="button"
                         data-testid="demo-focus-toggle"
                         onClick={handleToggleFocus}
-                        className="obs-cta-sm inline-flex items-center gap-2 min-h-[44px] px-6 font-mono text-xs font-bold uppercase tracking-[0.12em] cursor-pointer"
+                        className="obs-cta-sm obs-stack-tight inline-flex items-center min-h-[44px] px-6 font-mono text-xs font-bold uppercase tracking-[0.12em] cursor-pointer"
                       >
                         {focusRunning ? (
                           <>
@@ -958,9 +1059,9 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
                           setFocusJustCompleted(false);
                           playInterfaceSound('toggle');
                         }}
-                        className="obs-switch inline-flex items-center gap-2 min-h-[44px] px-4 font-mono text-xs font-semibold uppercase tracking-[0.1em] cursor-pointer"
+                        className="obs-switch obs-stack-tight inline-flex items-center min-h-[44px] px-4 font-mono text-xs font-semibold uppercase tracking-[0.1em] cursor-pointer"
                       >
-                        <RotateCcw className="w-3.5 h-3.5 text-[var(--obs-accent)]" aria-hidden="true" />
+                        <RotateCcw className="w-4 h-4 text-[var(--obs-accent)]" aria-hidden="true" />
                         <span>Reset</span>
                       </button>
                     </div>
@@ -969,9 +1070,9 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
               )}
 
               {activeTab === 'habits' && (
-                <div className="grid gap-8 lg:grid-cols-12 items-start">
-                  <div className="lg:col-span-7 flex flex-col gap-4">
-                    <div className="flex items-center justify-between gap-2">
+                <div className="obs-stack-module grid lg:grid-cols-12 items-start">
+                  <div className="obs-stack-group lg:col-span-7 flex flex-col">
+                    <div className="obs-stack-tight flex items-center justify-between">
                       <h3 className="font-display text-lg font-bold text-[var(--obs-ink)]">Daily Habits</h3>
                       <span className="font-mono text-xs font-bold tabular-nums text-[#00E599]">
                         {doneHabits}/{habits.length} complete
@@ -986,7 +1087,7 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
                             data-testid={`demo-habit-${h.id}`}
                             aria-pressed={h.done}
                             onClick={(e) => handleToggleHabit(h.id, e)}
-                            className="w-full flex items-center justify-between gap-4 px-4 py-3 text-left cursor-pointer hover:bg-[var(--obs-cobalt)]/8 transition-colors"
+                            className="w-full flex items-center justify-between gap-3 p-4 text-left cursor-pointer hover:bg-[var(--obs-cobalt)]/8 transition-colors"
                           >
                             <span className="flex items-center gap-3 min-w-0">
                               <span
@@ -997,15 +1098,15 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
                                     : 'border border-[var(--obs-rim-muted)]'
                                 }`}
                               >
-                                {h.done && <Check className="w-3.5 h-3.5 stroke-[2.5]" />}
+                                {h.done && <Check className="w-4 h-4 stroke-[2.5]" />}
                               </span>
                               <span className="text-sm font-medium text-[var(--obs-ink)] truncate">
                                 {h.name}
                               </span>
                             </span>
 
-                            <span className="inline-flex items-center gap-1 font-mono text-xs tabular-nums text-[var(--obs-accent)] shrink-0">
-                              <Flame className="w-3.5 h-3.5 text-[#FF5A1F]" aria-hidden="true" />
+                            <span className="obs-stack-micro inline-flex items-center font-mono text-xs tabular-nums text-[var(--obs-accent)] shrink-0">
+                              <Flame className="w-4 h-4 text-[#FF5A1F]" aria-hidden="true" />
                               <span data-testid={`demo-habit-streak-${h.id}`}>{h.streak}d</span>
                             </span>
                           </button>
@@ -1015,8 +1116,8 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
                   </div>
 
                   {/* Recessed L1 5-Week Heatmap with Live TODAY Cell */}
-                  <div className="lg:col-span-5 flex flex-col gap-4">
-                    <div className="flex items-center justify-between gap-2">
+                  <div className="obs-stack-group lg:col-span-5 flex flex-col">
+                    <div className="obs-stack-tight flex items-center justify-between">
                       <span className="font-mono text-xs font-semibold uppercase tracking-[0.12em] text-[var(--obs-ink-secondary)]">
                         5-Week Consistency
                       </span>
@@ -1027,7 +1128,7 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
 
                     <div className="obs-well p-4">
                       <div
-                        className="grid grid-cols-7 gap-2"
+                        className="obs-stack-tight grid grid-cols-7"
                         role="img"
                         aria-label={`Five-week habit heatmap, today intensity level ${todayHeat} of 4`}
                       >
@@ -1058,21 +1159,27 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
                         })}
                       </div>
                     </div>
-
-                    <button
-                      type="button"
-                      data-testid="demo-enter-workspace"
-                      onClick={onLaunch}
-                      className="obs-cta-sm w-full inline-flex items-center justify-center gap-2 min-h-[44px] px-4 font-mono text-xs font-bold uppercase tracking-[0.12em] cursor-pointer"
-                    >
-                      <span>ENTER FULL WORKSPACE</span>
-                      <ArrowRight className="w-4 h-4" aria-hidden="true" />
-                    </button>
                   </div>
                 </div>
               )}
             </motion.div>
           </AnimatePresence>
+        </div>
+
+        {/* Persistent Console Footer Strip — ENTER FULL WORKSPACE visible across Planner, Focus & Habits */}
+        <div className="obs-stack-group flex flex-wrap items-center justify-between pt-4 border-t border-[var(--obs-hairline)]">
+          <span className="font-mono text-xs text-[var(--obs-ink-muted)]">
+            Live sandbox · Local-first HUD preview
+          </span>
+          <button
+            type="button"
+            data-testid="demo-enter-workspace"
+            onClick={onLaunch}
+            className="obs-cta-sm obs-stack-tight inline-flex items-center justify-center min-h-[44px] px-6 font-mono text-xs font-bold uppercase tracking-[0.12em] cursor-pointer"
+          >
+            <span>ENTER FULL WORKSPACE</span>
+            <ArrowRight className="w-4 h-4" aria-hidden="true" />
+          </button>
         </div>
       </div>
     </div>
