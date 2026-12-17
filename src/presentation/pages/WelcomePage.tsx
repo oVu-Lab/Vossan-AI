@@ -154,10 +154,10 @@ export const WelcomePage: React.FC = () => {
               </a>
             </div>
 
-            {/* Clean 4-Column Monochrome Ice/Cobalt Precision Index Outcomes Row */}
+            {/* Open-Air Top-Hairline Architectural Spec Strip (Zero Box Cage) */}
             <ul
               data-testid="hero-outcomes-row"
-              className="obs-cnc-slab obs-pointer-reactive obs-group-pad grid grid-cols-2 sm:grid-cols-4"
+              className="obs-stack-group border-t border-[var(--obs-hairline)] pt-4 grid grid-cols-2 sm:grid-cols-4"
               aria-label="Core benefits"
             >
               {HERO_OUTCOMES.map((item) => (

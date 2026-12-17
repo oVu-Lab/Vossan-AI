@@ -997,25 +997,29 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
                 data-active={locked ? 'true' : 'false'}
                 aria-pressed={locked}
                 onClick={(e) => handleSelectChannel(ch, e)}
-                className="obs-blade-switch obs-pointer-reactive p-3 text-left cursor-pointer"
+                className="obs-blade-wrap text-left cursor-pointer"
               >
-                <div className="obs-stack-micro relative z-10 flex items-center justify-between">
-                  <span className="font-mono text-[10px] font-bold tracking-[0.14em] uppercase">
-                    {ch.label}
+                <span className="obs-blade-bevel obs-pointer-reactive">
+                  <span className="obs-blade-face p-3">
+                    <span className="obs-stack-micro flex items-center justify-between">
+                      <span className="font-mono text-[10px] font-bold tracking-[0.14em] uppercase">
+                        {ch.label}
+                      </span>
+                      <span
+                        aria-hidden="true"
+                        data-testid={`core-switch-led-${ch.id}`}
+                        className="h-2 w-2 shrink-0"
+                        style={{
+                          backgroundColor: indicatorColor,
+                          boxShadow: locked ? '0 0 8px #F4FAFF' : `0 0 6px ${indicatorColor}`,
+                        }}
+                      />
+                    </span>
+                    <span className="block mt-2 font-display text-sm sm:text-base font-extrabold tabular-nums leading-none">
+                      {ch.value}
+                    </span>
                   </span>
-                  <span
-                    aria-hidden="true"
-                    data-testid={`core-switch-led-${ch.id}`}
-                    className="h-2 w-2 shrink-0"
-                    style={{
-                      backgroundColor: indicatorColor,
-                      boxShadow: locked ? '0 0 8px #F4FAFF' : `0 0 6px ${indicatorColor}`,
-                    }}
-                  />
-                </div>
-                <p className="relative z-10 mt-2 font-display text-sm sm:text-base font-extrabold tabular-nums leading-none">
-                  {ch.value}
-                </p>
+                </span>
               </button>
             );
           })}

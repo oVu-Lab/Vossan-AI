@@ -41,18 +41,22 @@ export const FEATURE_ICONS: Record<FeatureIconKey, React.ComponentType<{ classNa
 const sectionWrap = 'obs-section relative max-w-7xl mx-auto px-4 sm:px-6 scroll-mt-16';
 
 /* -------------------------------------------------------------------------- */
-/* 1. Lazy-Loaded Layered CNC Cut-Obsidian Command Deck                       */
+/* 1. Lazy-Loaded Single-Stage Smoked-Obsidian Command Console                */
 /* -------------------------------------------------------------------------- */
 const DemoSkeleton: React.FC = () => (
-  <div className="obs-deck-baseplate mt-8 w-full" aria-hidden="true">
-    <div className="obs-deck-bridge obs-group-pad flex items-center justify-between">
-      <div className="h-7 w-40 bg-white/10 animate-pulse" />
-      <div className="h-9 w-56 bg-white/10 animate-pulse" />
-    </div>
-    <div className="obs-console-pad min-h-[340px] flex flex-col">
-      <div className="h-14 w-full bg-[var(--obs-hairline)] animate-pulse" />
-      <div className="h-14 w-full bg-[var(--obs-hairline)] animate-pulse" />
-      <div className="h-14 w-4/5 bg-[var(--obs-hairline)] animate-pulse" />
+  <div className="obs-plate-wrap mt-8 w-full" aria-hidden="true">
+    <div className="obs-plate-bevel">
+      <div className="obs-plate-face obs-stage-face flex flex-col">
+        <div className="obs-group-pad border-b border-[var(--obs-hairline)] flex items-center justify-between">
+          <div className="h-7 w-40 bg-[var(--obs-hairline)] animate-pulse" />
+          <div className="h-7 w-56 bg-[var(--obs-hairline)] animate-pulse" />
+        </div>
+        <div className="obs-console-pad min-h-[320px] flex flex-col">
+          <div className="h-12 w-full bg-[var(--obs-hairline)] animate-pulse" />
+          <div className="h-12 w-full bg-[var(--obs-hairline)] animate-pulse" />
+          <div className="h-12 w-4/5 bg-[var(--obs-hairline)] animate-pulse" />
+        </div>
+      </div>
     </div>
   </div>
 );
@@ -73,7 +77,7 @@ export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
 );
 
 /* -------------------------------------------------------------------------- */
-/* 2. Unified Cut-Obsidian CNC 8-Module Showcase (Zero Outer .obs-well Box)   */
+/* 2. Un-Nested 2-Layer Chamfer Cut-Obsidian 8-Module Showcase                */
 /* -------------------------------------------------------------------------- */
 const MicroInstrument: React.FC<{ icon: FeatureIconKey }> = ({ icon }) => {
   if (icon === 'habits') {
@@ -214,37 +218,39 @@ export const ModulesSection: React.FC = () => {
               <Link
                 to={`/features/${m.slug}`}
                 data-testid={`module-card-${m.slug}`}
-                className="obs-cnc-slab obs-pointer-reactive obs-panel-pad group h-full flex flex-col justify-between focus-visible:outline-2 focus-visible:outline-[var(--obs-cryo)]"
+                className="obs-plate-wrap group h-full focus-visible:outline-2 focus-visible:outline-[var(--obs-cryo)]"
               >
-                <div className="obs-stack-group flex flex-col">
-                  <div className="obs-stack-tight flex items-center justify-between">
-                    <div className="obs-stack-tight flex items-center min-w-0">
-                      <span className="obs-well w-8 h-8 shrink-0 inline-flex items-center justify-center text-[var(--obs-accent)]">
-                        <Icon className="w-4 h-4" aria-hidden="true" />
-                      </span>
-                      <h3 className="font-display text-base sm:text-lg font-bold text-[var(--obs-ink)] truncate">
-                        {m.name}
-                      </h3>
+                <div className="obs-plate-bevel obs-pointer-reactive">
+                  <div className="obs-plate-face obs-panel-pad flex flex-col justify-between">
+                    <div className="obs-stack-group flex flex-col">
+                      <div className="obs-stack-tight flex items-center justify-between">
+                        <div className="obs-stack-tight flex items-center min-w-0">
+                          <Icon className="w-5 h-5 shrink-0 text-[var(--obs-accent)]" aria-hidden="true" />
+                          <h3 className="font-display text-base sm:text-lg font-bold text-[var(--obs-ink)] truncate">
+                            {m.name}
+                          </h3>
+                        </div>
+                        <span className="font-mono text-[10px] font-bold tracking-[0.14em] text-[var(--obs-ink-muted)] shrink-0">
+                          {code}
+                        </span>
+                      </div>
+
+                      <p className="text-sm leading-relaxed text-[var(--obs-ink-secondary)]">
+                        {m.tagline}
+                      </p>
+
+                      <div className="pt-4 border-t border-[var(--obs-hairline)]">
+                        <MicroInstrument icon={m.icon} />
+                      </div>
                     </div>
-                    <span className="font-mono text-[10px] font-bold tracking-[0.14em] text-[var(--obs-ink-muted)] shrink-0">
-                      {code}
-                    </span>
+
+                    <div className="flex items-center justify-between pt-4 border-t border-[var(--obs-hairline)]">
+                      <span className="obs-stack-tight inline-flex items-center font-mono text-xs uppercase tracking-[0.1em] font-semibold text-[var(--obs-accent)]">
+                        <span>Explore module</span>
+                        <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" aria-hidden="true" />
+                      </span>
+                    </div>
                   </div>
-
-                  <p className="text-sm leading-relaxed text-[var(--obs-ink-secondary)]">
-                    {m.tagline}
-                  </p>
-
-                  <div className="obs-well p-4">
-                    <MicroInstrument icon={m.icon} />
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between pt-4 border-t border-[var(--obs-hairline)]">
-                  <span className="obs-stack-tight inline-flex items-center font-mono text-xs uppercase tracking-[0.1em] font-semibold text-[var(--obs-accent)]">
-                    <span>Explore module</span>
-                    <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" aria-hidden="true" />
-                  </span>
                 </div>
               </Link>
             </RevealItem>
@@ -266,7 +272,7 @@ export const ModulesSection: React.FC = () => {
 };
 
 /* -------------------------------------------------------------------------- */
-/* 3. Privacy Architecture (Unified Cut-Obsidian CNC Slab + Optical Flow)     */
+/* 3. Privacy Architecture (2-Layer Chamfer Obsidian Slab + Optical Flow)     */
 /* -------------------------------------------------------------------------- */
 export const PrivacySection: React.FC = () => {
   const reducedMotion = useReducedMotionSafe();
@@ -283,167 +289,171 @@ export const PrivacySection: React.FC = () => {
         sub="Local-only is the permanent default; end-to-end encrypted sync is opt-in."
       />
       <div className="obs-stack-module mt-8 grid lg:grid-cols-[1.45fr_1fr] items-center">
-        <div className="obs-cnc-slab obs-pointer-reactive obs-panel-pad flex flex-col">
-          <div className="obs-stack-group flex flex-wrap items-center justify-between pb-4 border-b border-[var(--obs-hairline)]">
-            <div className="obs-well obs-stack-micro inline-flex p-1" role="group" aria-label="Privacy architecture mode">
-              <button
-                type="button"
-                data-testid="privacy-mode-local"
-                aria-pressed={mode === 'local'}
-                onClick={() => setMode('local')}
-                className={`relative min-h-[36px] px-4 font-mono text-xs uppercase tracking-[0.1em] cursor-pointer transition-colors ${
-                  mode === 'local' ? 'text-[var(--obs-ink)] font-semibold' : 'text-[var(--obs-ink-secondary)] hover:text-[var(--obs-ink)]'
-                }`}
-              >
-                {mode === 'local' && (
-                  <motion.span
-                    layoutId={`${toggleId}-privacy-blade`}
-                    className="absolute inset-x-1 bottom-0 h-[2px] bg-[var(--obs-cryo)]"
-                    transition={reducedMotion ? { duration: 0 } : { duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-                    aria-hidden="true"
-                  />
-                )}
-                <span className="relative z-10">Local-Only</span>
-              </button>
-              <button
-                type="button"
-                data-testid="privacy-mode-e2ee"
-                aria-pressed={mode === 'e2ee'}
-                onClick={() => setMode('e2ee')}
-                className={`relative min-h-[36px] px-4 font-mono text-xs uppercase tracking-[0.1em] cursor-pointer transition-colors ${
-                  mode === 'e2ee' ? 'text-[#00E599] font-semibold' : 'text-[var(--obs-ink-secondary)] hover:text-[var(--obs-ink)]'
-                }`}
-              >
-                {mode === 'e2ee' && (
-                  <motion.span
-                    layoutId={`${toggleId}-privacy-blade`}
-                    className="absolute inset-x-1 bottom-0 h-[2px] bg-[#00E599]"
-                    transition={reducedMotion ? { duration: 0 } : { duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-                    aria-hidden="true"
-                  />
-                )}
-                <span className="relative z-10">Optional E2EE</span>
-              </button>
-            </div>
-            <span
-              data-testid="privacy-mode-status"
-              className="font-mono text-xs font-semibold uppercase tracking-[0.12em] text-[#00E599]"
-            >
-              {mode === 'local' ? '0 bytes uploaded' : 'AES-256-GCM active'}
-            </span>
-          </div>
-
-          <div className="obs-well p-4">
-            <svg viewBox="0 0 600 280" className="w-full h-auto" role="img" aria-labelledby="privacy-diagram-desc">
-              <desc id="privacy-diagram-desc">
-                Data flow diagram comparing Local-Only default mode (0 bytes uploaded, direct BYOK AI link)
-                and Optional E2EE Sync (AES-256-GCM encrypted tunnel where Vossan servers never see your key).
-              </desc>
-
-              <path
-                d="M210 132 L110 132 L110 92"
-                fill="none"
-                stroke="#1D6BFF"
-                strokeWidth="1.8"
-                strokeOpacity="0.45"
-              />
-              <path
-                d="M210 132 L110 132 L110 92"
-                fill="none"
-                stroke="#38BDF8"
-                strokeWidth="2.4"
-                strokeDasharray="18 140"
-                className={reducedMotion ? undefined : 'mecha-packet-flow'}
-              />
-
-              <path
-                d="M390 164 L495 164 L495 204"
-                fill="none"
-                stroke={mode === 'e2ee' ? '#00E599' : 'var(--obs-rim-muted)'}
-                strokeWidth={mode === 'e2ee' ? '1.8' : '1.2'}
-                strokeDasharray={mode === 'e2ee' ? undefined : '4 6'}
-                strokeOpacity={mode === 'e2ee' ? '0.65' : '0.45'}
-              />
-              {mode === 'e2ee' && (
-                <path
-                  d="M390 164 L495 164 L495 204"
-                  fill="none"
-                  stroke="#00E599"
-                  strokeWidth="2.6"
-                  strokeDasharray="22 140"
-                  className={reducedMotion ? undefined : 'mecha-packet-flow'}
-                />
-              )}
-
-              <g fontFamily="var(--font-mono)" fontSize="11.5" letterSpacing="1.2">
-                <polygon
-                  points="222,104 390,104 390,174 378,186 210,186 210,116"
-                  fill="var(--obs-slab-top)"
-                  stroke="#38BDF8"
-                  strokeWidth="1.6"
-                />
-                <text x="300" y="138" textAnchor="middle" fill="var(--obs-ink)" fontWeight="700">
-                  YOUR DEVICE
-                </text>
-                <text x="300" y="158" textAnchor="middle" fill="var(--obs-accent)" fontSize="10.5">
-                  LOCAL INDEXEDDB VAULT
-                </text>
-
-                <polygon
-                  points="30,22 192,22 192,82 182,92 20,92 20,32"
-                  fill="var(--obs-slab-top)"
-                  stroke="#1D6BFF"
-                  strokeWidth="1.4"
-                />
-                <text x="106" y="52" textAnchor="middle" fill="var(--obs-ink)" fontWeight="600">
-                  YOUR AI PROVIDER
-                </text>
-                <text x="106" y="72" textAnchor="middle" fill="var(--obs-ink-secondary)" fontSize="10">
-                  DIRECT · BYOK ONLY
-                </text>
-
-                <polygon
-                  points="418,204 580,204 580,264 570,274 408,274 408,214"
-                  fill="var(--obs-slab-top)"
-                  stroke={mode === 'e2ee' ? '#00E599' : 'var(--obs-rim-muted)'}
-                  strokeWidth="1.4"
-                  strokeDasharray={mode === 'e2ee' ? undefined : '5 4'}
-                  opacity={mode === 'e2ee' ? 1 : 0.6}
-                />
-                <text x="494" y="234" textAnchor="middle" fill="var(--obs-ink)" fontWeight="600">
-                  CLOUDFLARE E2EE
-                </text>
-                <text
-                  x="494"
-                  y="254"
-                  textAnchor="middle"
-                  fill={mode === 'e2ee' ? '#00E599' : 'var(--obs-ink-muted)'}
-                  fontSize="10"
+        <div className="obs-plate-wrap">
+          <div className="obs-plate-bevel obs-pointer-reactive">
+            <div className="obs-plate-face obs-panel-pad flex flex-col">
+              <div className="obs-stack-group flex flex-wrap items-center justify-between pb-4 border-b border-[var(--obs-hairline)]">
+                <div className="obs-stack-tight inline-flex items-center" role="group" aria-label="Privacy architecture mode">
+                  <button
+                    type="button"
+                    data-testid="privacy-mode-local"
+                    aria-pressed={mode === 'local'}
+                    onClick={() => setMode('local')}
+                    className={`relative min-h-[36px] px-3 font-mono text-xs uppercase tracking-[0.1em] cursor-pointer transition-colors ${
+                      mode === 'local' ? 'text-[var(--obs-ink)] font-semibold' : 'text-[var(--obs-ink-secondary)] hover:text-[var(--obs-ink)]'
+                    }`}
+                  >
+                    {mode === 'local' && (
+                      <motion.span
+                        layoutId={`${toggleId}-privacy-blade`}
+                        className="absolute inset-x-0 bottom-0 h-[2px] bg-[var(--obs-cryo)]"
+                        transition={reducedMotion ? { duration: 0 } : { duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span className="relative z-10">Local-Only</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="privacy-mode-e2ee"
+                    aria-pressed={mode === 'e2ee'}
+                    onClick={() => setMode('e2ee')}
+                    className={`relative min-h-[36px] px-3 font-mono text-xs uppercase tracking-[0.1em] cursor-pointer transition-colors ${
+                      mode === 'e2ee' ? 'text-[var(--obs-emerald)] font-semibold' : 'text-[var(--obs-ink-secondary)] hover:text-[var(--obs-ink)]'
+                    }`}
+                  >
+                    {mode === 'e2ee' && (
+                      <motion.span
+                        layoutId={`${toggleId}-privacy-blade`}
+                        className="absolute inset-x-0 bottom-0 h-[2px] bg-[var(--obs-emerald)]"
+                        transition={reducedMotion ? { duration: 0 } : { duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span className="relative z-10">Optional E2EE</span>
+                  </button>
+                </div>
+                <span
+                  data-testid="privacy-mode-status"
+                  className="font-mono text-xs font-semibold uppercase tracking-[0.12em] text-[var(--obs-emerald)]"
                 >
-                  {mode === 'e2ee' ? 'CIPHERTEXT ONLY' : 'DISCONNECTED'}
-                </text>
+                  {mode === 'local' ? '0 bytes uploaded' : 'AES-256-GCM active'}
+                </span>
+              </div>
 
-                <polygon
-                  points="418,24 580,24 580,72 570,82 408,82 408,34"
-                  fill="none"
-                  stroke="var(--obs-rim-muted)"
-                  strokeDasharray="3 4"
-                />
-                <text x="494" y="48" textAnchor="middle" fontSize="10.5" fill="var(--obs-ink-secondary)">
-                  VOSSAN SERVERS
-                </text>
-                <text x="494" y="66" textAnchor="middle" fontSize="10" fill="#FF5A1F">
-                  ZERO KEY ACCESS
-                </text>
-              </g>
+              <div className="pt-2">
+                <svg viewBox="0 0 600 280" className="w-full h-auto" role="img" aria-labelledby="privacy-diagram-desc">
+                  <desc id="privacy-diagram-desc">
+                    Data flow diagram comparing Local-Only default mode (0 bytes uploaded, direct BYOK AI link)
+                    and Optional E2EE Sync (AES-256-GCM encrypted tunnel where Vossan servers never see your key).
+                  </desc>
 
-              <g fontFamily="var(--font-mono)" fontSize="9.5" fill="var(--obs-ink-secondary)">
-                <text x="106" y="152" textAnchor="middle">DIRECT · YOUR KEY</text>
-                <text x="494" y="152" textAnchor="middle" fill={mode === 'e2ee' ? '#00E599' : 'var(--obs-ink-muted)'}>
-                  {mode === 'e2ee' ? 'AES-256-GCM ENCRYPTED' : 'NO SYNC TRAFFIC'}
-                </text>
-              </g>
-            </svg>
+                  <path
+                    d="M210 132 L110 132 L110 92"
+                    fill="none"
+                    stroke="#1D6BFF"
+                    strokeWidth="1.8"
+                    strokeOpacity="0.45"
+                  />
+                  <path
+                    d="M210 132 L110 132 L110 92"
+                    fill="none"
+                    stroke="#38BDF8"
+                    strokeWidth="2.4"
+                    strokeDasharray="18 140"
+                    className={reducedMotion ? undefined : 'mecha-packet-flow'}
+                  />
+
+                  <path
+                    d="M390 164 L495 164 L495 204"
+                    fill="none"
+                    stroke={mode === 'e2ee' ? '#00E599' : 'var(--obs-rim-muted)'}
+                    strokeWidth={mode === 'e2ee' ? '1.8' : '1.2'}
+                    strokeDasharray={mode === 'e2ee' ? undefined : '4 6'}
+                    strokeOpacity={mode === 'e2ee' ? '0.65' : '0.45'}
+                  />
+                  {mode === 'e2ee' && (
+                    <path
+                      d="M390 164 L495 164 L495 204"
+                      fill="none"
+                      stroke="#00E599"
+                      strokeWidth="2.6"
+                      strokeDasharray="22 140"
+                      className={reducedMotion ? undefined : 'mecha-packet-flow'}
+                    />
+                  )}
+
+                  <g fontFamily="var(--font-mono)" fontSize="11.5" letterSpacing="1.2">
+                    <polygon
+                      points="222,104 390,104 390,174 378,186 210,186 210,116"
+                      fill="var(--obs-slab-top)"
+                      stroke="#38BDF8"
+                      strokeWidth="1.6"
+                    />
+                    <text x="300" y="138" textAnchor="middle" fill="var(--obs-ink)" fontWeight="700">
+                      YOUR DEVICE
+                    </text>
+                    <text x="300" y="158" textAnchor="middle" fill="var(--obs-accent)" fontSize="10.5">
+                      LOCAL INDEXEDDB VAULT
+                    </text>
+
+                    <polygon
+                      points="30,22 192,22 192,82 182,92 20,92 20,32"
+                      fill="var(--obs-slab-top)"
+                      stroke="#1D6BFF"
+                      strokeWidth="1.4"
+                    />
+                    <text x="106" y="52" textAnchor="middle" fill="var(--obs-ink)" fontWeight="600">
+                      YOUR AI PROVIDER
+                    </text>
+                    <text x="106" y="72" textAnchor="middle" fill="var(--obs-ink-secondary)" fontSize="10">
+                      DIRECT · BYOK ONLY
+                    </text>
+
+                    <polygon
+                      points="418,204 580,204 580,264 570,274 408,274 408,214"
+                      fill="var(--obs-slab-top)"
+                      stroke={mode === 'e2ee' ? '#00E599' : 'var(--obs-rim-muted)'}
+                      strokeWidth="1.4"
+                      strokeDasharray={mode === 'e2ee' ? undefined : '5 4'}
+                      opacity={mode === 'e2ee' ? 1 : 0.6}
+                    />
+                    <text x="494" y="234" textAnchor="middle" fill="var(--obs-ink)" fontWeight="600">
+                      CLOUDFLARE E2EE
+                    </text>
+                    <text
+                      x="494"
+                      y="254"
+                      textAnchor="middle"
+                      fill={mode === 'e2ee' ? '#00E599' : 'var(--obs-ink-muted)'}
+                      fontSize="10"
+                    >
+                      {mode === 'e2ee' ? 'CIPHERTEXT ONLY' : 'DISCONNECTED'}
+                    </text>
+
+                    <polygon
+                      points="418,24 580,24 580,72 570,82 408,82 408,34"
+                      fill="none"
+                      stroke="var(--obs-rim-muted)"
+                      strokeDasharray="3 4"
+                    />
+                    <text x="494" y="48" textAnchor="middle" fontSize="10.5" fill="var(--obs-ink-secondary)">
+                      VOSSAN SERVERS
+                    </text>
+                    <text x="494" y="66" textAnchor="middle" fontSize="10" fill="#FF5A1F">
+                      ZERO KEY ACCESS
+                    </text>
+                  </g>
+
+                  <g fontFamily="var(--font-mono)" fontSize="9.5" fill="var(--obs-ink-secondary)">
+                    <text x="106" y="152" textAnchor="middle">DIRECT · YOUR KEY</text>
+                    <text x="494" y="152" textAnchor="middle" fill={mode === 'e2ee' ? '#00E599' : 'var(--obs-ink-muted)'}>
+                      {mode === 'e2ee' ? 'AES-256-GCM ENCRYPTED' : 'NO SYNC TRAFFIC'}
+                    </text>
+                  </g>
+                </svg>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -463,7 +473,7 @@ export const PrivacySection: React.FC = () => {
             },
             {
               icon: Shield,
-              color: '#00E599',
+              color: 'var(--obs-emerald)',
               title: 'Encrypted sync, opt-in',
               text: 'Premium sync encrypts sensitive categories with AES-256-GCM before upload.',
             },
@@ -474,12 +484,7 @@ export const PrivacySection: React.FC = () => {
                 className="pointer-events-none absolute left-0 top-4 bottom-4 w-[2px]"
                 style={{ backgroundColor: color }}
               />
-              <span
-                className="obs-well w-8 h-8 shrink-0 inline-flex items-center justify-center"
-                style={{ color }}
-              >
-                <Icon className="w-4 h-4" aria-hidden="true" />
-              </span>
+              <Icon className="w-5 h-5 mt-0.5 shrink-0" style={{ color }} aria-hidden="true" />
               <div className="obs-stack-micro min-w-0 flex flex-col">
                 <h3 className="font-display text-sm font-bold text-[var(--obs-ink)]">{title}</h3>
                 <p className="text-sm leading-relaxed text-[var(--obs-ink-secondary)]">{text}</p>
@@ -511,19 +516,23 @@ export const HowItWorksSection: React.FC = () => (
           key={s.n}
           className={idx === 0 ? 'md:col-span-5' : idx === 1 ? 'md:col-span-4' : 'md:col-span-3'}
         >
-          <div className="obs-cnc-slab obs-pointer-reactive obs-panel-pad relative h-full flex flex-col justify-between overflow-hidden">
-            <span
-              aria-hidden="true"
-              className="pointer-events-none select-none absolute -bottom-2 right-4 font-hud text-[64px] font-black leading-none text-[var(--obs-ink)] opacity-[0.05]"
-            >
-              {s.n}
-            </span>
-            <span className="obs-invert-slab self-start px-3 py-1 font-mono text-[11px] font-bold uppercase tracking-[0.14em]">
-              Phase {s.n}
-            </span>
-            <div className="obs-stack-tight relative z-10 flex flex-col">
-              <h3 className="font-display text-lg font-bold text-[var(--obs-ink)]">{s.title}</h3>
-              <p className="text-sm leading-relaxed text-[var(--obs-ink-secondary)]">{s.text}</p>
+          <div className="obs-plate-wrap h-full">
+            <div className="obs-plate-bevel obs-pointer-reactive">
+              <div className="obs-plate-face obs-panel-pad relative flex flex-col justify-between overflow-hidden">
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none select-none absolute -bottom-2 right-4 font-hud text-[64px] font-black leading-none text-[var(--obs-ink)] opacity-[0.05]"
+                >
+                  {s.n}
+                </span>
+                <span className="obs-invert-slab self-start px-3 py-1 font-mono text-[11px] font-bold uppercase tracking-[0.14em]">
+                  Phase {s.n}
+                </span>
+                <div className="obs-stack-tight relative z-10 flex flex-col">
+                  <h3 className="font-display text-lg font-bold text-[var(--obs-ink)]">{s.title}</h3>
+                  <p className="text-sm leading-relaxed text-[var(--obs-ink-secondary)]">{s.text}</p>
+                </div>
+              </div>
             </div>
           </div>
         </RevealItem>
@@ -545,42 +554,46 @@ export const TESTIMONIALS: readonly Testimonial[] = [];
 export const SocialProofSection: React.FC = () => (
   <section id="proof" aria-labelledby="proof-title" className={sectionWrap}>
     <SectionTitle code="05" kicker="OPEN SOURCE" id="proof-title" title="Built in the open, verified by automated tests" />
-    <div className="obs-cnc-slab obs-pointer-reactive mt-8 grid sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[var(--obs-hairline)]">
-      <div className="obs-stack-tight p-6 flex flex-col">
-        <p className="font-mono text-xs uppercase tracking-[0.12em] text-[var(--obs-ink-muted)]">Automated Verification</p>
-        <p className="font-display text-4xl font-bold tabular-nums text-[var(--obs-ink)]">
-          <Counter to={70} suffix="+" />
-        </p>
-        <p className="text-sm text-[var(--obs-ink-secondary)]">automated test suites</p>
+    <div className="obs-plate-wrap mt-8">
+      <div className="obs-plate-bevel obs-pointer-reactive">
+        <div className="obs-plate-face grid sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[var(--obs-hairline)]">
+          <div className="obs-stack-tight p-6 flex flex-col">
+            <p className="font-mono text-xs uppercase tracking-[0.12em] text-[var(--obs-ink-muted)]">Automated Verification</p>
+            <p className="font-display text-4xl font-bold tabular-nums text-[var(--obs-ink)]">
+              <Counter to={70} suffix="+" />
+            </p>
+            <p className="text-sm text-[var(--obs-ink-secondary)]">automated test suites</p>
+          </div>
+          <div className="obs-stack-tight p-6 flex flex-col">
+            <p className="font-mono text-xs uppercase tracking-[0.12em] text-[var(--obs-ink-muted)]">Local-First Core</p>
+            <p className="font-display text-4xl font-bold tabular-nums text-[var(--obs-emerald)]">
+              <Counter to={0} prefix="$" />
+            </p>
+            <p className="text-sm text-[var(--obs-ink-secondary)]">to run locally, forever</p>
+          </div>
+          <a
+            href={GITHUB_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="obs-stack-tight group p-6 flex flex-col hover:bg-[var(--obs-cobalt)]/8 transition-colors"
+          >
+            <p className="font-mono text-xs uppercase tracking-[0.12em] text-[var(--obs-ink-muted)]">License &amp; Auditability</p>
+            <p className="obs-stack-tight font-display text-3xl font-bold text-[var(--obs-ink)] inline-flex items-center">
+              <span>Open source</span>
+              <ArrowRight className="w-5 h-5 text-[var(--obs-accent)] transition-transform group-hover:translate-x-1" aria-hidden="true" />
+            </p>
+            <p className="text-sm text-[var(--obs-ink-secondary)]">{LICENSE_NAME} · inspect on GitHub</p>
+          </a>
+        </div>
       </div>
-      <div className="obs-stack-tight p-6 flex flex-col">
-        <p className="font-mono text-xs uppercase tracking-[0.12em] text-[var(--obs-ink-muted)]">Local-First Core</p>
-        <p className="font-display text-4xl font-bold tabular-nums text-[#00E599]">
-          <Counter to={0} prefix="$" />
-        </p>
-        <p className="text-sm text-[var(--obs-ink-secondary)]">to run locally, forever</p>
-      </div>
-      <a
-        href={GITHUB_URL}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="obs-stack-tight group p-6 flex flex-col hover:bg-[var(--obs-cobalt)]/8 transition-colors"
-      >
-        <p className="font-mono text-xs uppercase tracking-[0.12em] text-[var(--obs-ink-muted)]">License &amp; Auditability</p>
-        <p className="obs-stack-tight font-display text-3xl font-bold text-[var(--obs-ink)] inline-flex items-center">
-          <span>Open source</span>
-          <ArrowRight className="w-5 h-5 text-[var(--obs-accent)] transition-transform group-hover:translate-x-1" aria-hidden="true" />
-        </p>
-        <p className="text-sm text-[var(--obs-ink-secondary)]">{LICENSE_NAME} · inspect on GitHub</p>
-      </a>
     </div>
-    <ul className="obs-stack-tight mt-4 flex flex-wrap" aria-label="Security controls">
+    <ul className="obs-stack-group mt-4 flex flex-wrap" aria-label="Security controls">
       {['Strict CSP', 'AES-256-GCM E2EE', 'CSRF Enforced', 'Turnstile Shield'].map((c) => (
         <li
           key={c}
-          className="obs-well obs-stack-tight inline-flex items-center px-3 py-1 font-mono text-xs uppercase tracking-[0.1em] text-[#00E599]"
+          className="obs-stack-tight inline-flex items-center py-1 font-mono text-xs uppercase tracking-[0.1em] text-[var(--obs-emerald)]"
         >
-          <span aria-hidden="true" className="h-2 w-2 rounded-full bg-[#00E599]" />
+          <span aria-hidden="true" className="h-2 w-2 rounded-full bg-[var(--obs-emerald)]" />
           <span>{c}</span>
         </li>
       ))}
@@ -625,37 +638,39 @@ export const PricingTeaserSection: React.FC = () => (
         return (
           <div
             key={p.id}
-            className={`obs-cnc-slab obs-pointer-reactive obs-panel-pad h-full flex flex-col justify-between ${
-              isFlagship ? 'obs-slab-lead' : ''
-            }`}
+            className={`obs-plate-wrap h-full ${isFlagship ? 'obs-plate-lead' : ''}`}
           >
-            <div className="obs-stack-group flex flex-col">
-              <div className="obs-stack-tight flex items-center justify-between">
-                <span className={`font-mono text-xs font-semibold uppercase tracking-[0.12em] ${isFlagship ? 'text-[var(--obs-accent)]' : 'text-[var(--obs-ink-muted)]'}`}>
-                  {p.tag}
-                </span>
-                {isFlagship && (
-                  <span className="obs-invert-slab px-2 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.12em]">
-                    DEFAULT
-                  </span>
-                )}
+            <div className="obs-plate-bevel obs-pointer-reactive">
+              <div className="obs-plate-face obs-panel-pad flex flex-col justify-between">
+                <div className="obs-stack-group flex flex-col">
+                  <div className="obs-stack-tight flex items-center justify-between">
+                    <span className={`font-mono text-xs font-semibold uppercase tracking-[0.12em] ${isFlagship ? 'text-[var(--obs-accent)]' : 'text-[var(--obs-ink-muted)]'}`}>
+                      {p.tag}
+                    </span>
+                    {isFlagship && (
+                      <span className="obs-invert-slab px-2 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.12em]">
+                        DEFAULT
+                      </span>
+                    )}
+                  </div>
+                  <div className="obs-stack-tight flex items-baseline justify-between">
+                    <h3 className="font-display text-xl font-bold text-[var(--obs-ink)]">{p.name}</h3>
+                    <span className="font-display text-2xl font-bold tabular-nums text-[var(--obs-ink)]">{p.price}</span>
+                  </div>
+                  <p className="text-sm leading-relaxed text-[var(--obs-ink-secondary)]">{p.blurb}</p>
+                  <ul className="obs-stack-tight flex flex-col pt-4 border-t border-[var(--obs-hairline)]">
+                    {bullets.map((b) => (
+                      <li key={b} className="obs-stack-tight flex items-start text-xs text-[var(--obs-ink-secondary)]">
+                        <Check
+                          className={`w-4 h-4 shrink-0 ${isFlagship ? 'text-[var(--obs-accent)]' : 'text-[var(--obs-emerald)]'}`}
+                          aria-hidden="true"
+                        />
+                        <span>{b}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               </div>
-              <div className="obs-stack-tight flex items-baseline justify-between">
-                <h3 className="font-display text-xl font-bold text-[var(--obs-ink)]">{p.name}</h3>
-                <span className="font-display text-2xl font-bold tabular-nums text-[var(--obs-ink)]">{p.price}</span>
-              </div>
-              <p className="text-sm leading-relaxed text-[var(--obs-ink-secondary)]">{p.blurb}</p>
-              <ul className="obs-stack-tight flex flex-col pt-4 border-t border-[var(--obs-hairline)]">
-                {bullets.map((b) => (
-                  <li key={b} className="obs-stack-tight flex items-start text-xs text-[var(--obs-ink-secondary)]">
-                    <Check
-                      className={`w-4 h-4 shrink-0 ${isFlagship ? 'text-[var(--obs-accent)]' : 'text-[#00E599]'}`}
-                      aria-hidden="true"
-                    />
-                    <span>{b}</span>
-                  </li>
-                ))}
-              </ul>
             </div>
           </div>
         );
@@ -758,7 +773,7 @@ const WaitlistForm: React.FC = () => {
   };
   if (state === 'done') {
     return (
-      <p className="text-sm text-[#00E599]" role="status">
+      <p className="text-sm text-[var(--obs-emerald)]" role="status">
         Check your inbox to confirm.
       </p>
     );
@@ -796,26 +811,30 @@ const WaitlistForm: React.FC = () => {
 
 export const FinalCtaSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) => (
   <section aria-labelledby="final-cta-title" className={sectionWrap}>
-    <div className="obs-cnc-slab obs-pointer-reactive obs-panel-pad sm:p-8">
-      <div className="obs-stack-pad grid lg:grid-cols-12 items-center">
-        <div className="obs-stack-group lg:col-span-7 flex flex-col text-left">
-          <span className="obs-invert-slab self-start px-3 py-1 font-mono text-xs font-bold uppercase tracking-[0.14em]">
-            READY TO START
-          </span>
-          <h2 id="final-cta-title" className="hud-h2 text-[var(--obs-ink)]">
-            Put your life on the HUD.
-          </h2>
-          <p className="text-base text-[var(--obs-ink-secondary)] max-w-xl">
-            Free, private, and yours. No account needed to start.
-          </p>
-        </div>
-        <div className="obs-stack-group lg:col-span-5 flex flex-col items-start lg:items-end">
-          <LaunchCta onLaunch={onLaunch} label="LAUNCH VOSSAN" size="lg" />
-          {MARKETING_FLAGS.waitlist && (
-            <div className="w-full max-w-md lg:flex lg:justify-end">
-              <WaitlistForm />
+    <div className="obs-plate-wrap">
+      <div className="obs-plate-bevel obs-pointer-reactive">
+        <div className="obs-plate-face obs-panel-pad sm:p-8">
+          <div className="obs-stack-pad grid lg:grid-cols-12 items-center">
+            <div className="obs-stack-group lg:col-span-7 flex flex-col text-left">
+              <span className="obs-invert-slab self-start px-3 py-1 font-mono text-xs font-bold uppercase tracking-[0.14em]">
+                READY TO START
+              </span>
+              <h2 id="final-cta-title" className="hud-h2 text-[var(--obs-ink)]">
+                Put your life on the HUD.
+              </h2>
+              <p className="text-base text-[var(--obs-ink-secondary)] max-w-xl">
+                Free, private, and yours. No account needed to start.
+              </p>
             </div>
-          )}
+            <div className="obs-stack-group lg:col-span-5 flex flex-col items-start lg:items-end">
+              <LaunchCta onLaunch={onLaunch} label="LAUNCH VOSSAN" size="lg" />
+              {MARKETING_FLAGS.waitlist && (
+                <div className="w-full max-w-md lg:flex lg:justify-end">
+                  <WaitlistForm />
+                </div>
+              )}
+            </div>
+          </div>
         </div>
       </div>
     </div>
