@@ -49,6 +49,7 @@ interface CanvasEffect {
   color: string;
   bornAt: number;
   duration: number;
+  lastJitterAt: number;
   shards: CanvasShard[];
   bolts: BoltSegment[][];
   targetX: number;
@@ -124,9 +125,9 @@ function buildLightningBolt(
   buildLightningBolt(x1, y1, px, py, displace * 0.54, depth - 1, width, out);
   buildLightningBolt(px, py, x2, y2, displace * 0.54, depth - 1, width, out);
 
-  if (depth >= 3 && Math.random() > 0.35) {
+  if (depth >= 3 && Math.random() > 0.32) {
     const forkAngle = Math.atan2(dy, dx) + (Math.random() > 0.5 ? 0.52 : -0.52);
-    const forkLen = len * (0.2 + Math.random() * 0.14);
+    const forkLen = len * (0.22 + Math.random() * 0.16);
     buildLightningBolt(
       px,
       py,
@@ -138,6 +139,103 @@ function buildLightningBolt(
       out,
     );
   }
+}
+
+function generateCeremonyBolts(x: number, y: number, targetX: number, targetY: number): BoltSegment[][] {
+  const dist = Math.hypot(targetX - x, targetY - y);
+  const displace = Math.max(24, Math.min(68, dist * 0.24));
+  const primary: BoltSegment[] = [];
+  buildLightningBolt(x, y, targetX, targetY, displace, 4, 1.9, primary);
+  const secondary: BoltSegment[] = [];
+  buildLightningBolt(
+    x + (Math.random() - 0.5) * 14,
+    y + (Math.random() - 0.5) * 14,
+    targetX,
+    targetY,
+    displace * 0.85,
+    3,
+    1.15,
+    secondary,
+  );
+  return [primary, secondary];
+}
+
+/** Razor chromatic-split horizontal optical slash / anamorphic flare (3 offset optical planes). */
+function drawChromaticSlash(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  halfSpan: number,
+  alpha: number,
+  thickness: number,
+  isDark: boolean,
+) {
+  const drawStrip = (dy: number, h: number, cMid: string, cEdge: string, op: number) => {
+    const g = ctx.createLinearGradient(x - halfSpan, y + dy, x + halfSpan, y + dy);
+    g.addColorStop(0, 'rgba(29, 107, 255, 0)');
+    g.addColorStop(0.28, cEdge);
+    g.addColorStop(0.5, cMid);
+    g.addColorStop(0.72, cEdge);
+    g.addColorStop(1, 'rgba(29, 107, 255, 0)');
+    ctx.save();
+    ctx.globalAlpha = alpha * op;
+    ctx.fillStyle = g;
+    ctx.fillRect(x - halfSpan, y + dy - h * 0.5, halfSpan * 2, h);
+    ctx.restore();
+  };
+
+  // Top +1.5px Electric-Cobalt aberration hairline
+  drawStrip(-1.5, Math.max(1, thickness * 0.65), isDark ? '#1D6BFF' : '#0F52E8', 'rgba(29, 107, 255, 0.45)', 0.72);
+  // Bottom +1.5px Cryo-Blue aberration hairline
+  drawStrip(1.5, Math.max(1, thickness * 0.65), isDark ? '#38BDF8' : '#0284C7', 'rgba(56, 189, 248, 0.45)', 0.78);
+  // Center pure Ice-White / High-contrast sapphire razor core
+  drawStrip(
+    0,
+    thickness,
+    isDark ? '#F4FAFF' : '#06080D',
+    isDark ? 'rgba(56, 189, 248, 0.82)' : 'rgba(15, 82, 232, 0.78)',
+    0.96,
+  );
+}
+
+/** Faceted 8-point chamfered crystal shockwave ring (never a generic smooth circle). */
+function drawFacetedShockwave(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  radius: number,
+  alpha: number,
+  isDark: boolean,
+) {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.beginPath();
+  for (let i = 0; i < 8; i += 1) {
+    const a = (Math.PI * 2 * i) / 8 + Math.PI / 8;
+    const px = x + Math.cos(a) * radius;
+    const py = y + Math.sin(a) * radius;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.strokeStyle = isDark ? '#38BDF8' : '#0F52E8';
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
+
+  ctx.beginPath();
+  const inner = radius * 0.78;
+  for (let i = 0; i < 4; i += 1) {
+    const a = (Math.PI * 2 * i) / 4;
+    const px = x + Math.cos(a) * inner;
+    const py = y + Math.sin(a) * inner;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.strokeStyle = isDark ? '#F4FAFF' : '#0284C7';
+  ctx.lineWidth = 1.0;
+  ctx.stroke();
+  ctx.restore();
 }
 
 export interface MechaVfxLayerProps {
@@ -187,7 +285,7 @@ export const MechaVfxLayer: React.FC<MechaVfxLayerProps> = () => {
       const blendMode: GlobalCompositeOperation = isDark ? 'lighter' : 'source-over';
       const cobaltCore = isDark ? '#1D6BFF' : '#0F52E8';
       const cryoAura = isDark ? '#38BDF8' : '#0284C7';
-      const hotCore = isDark ? '#F4FAFF' : '#FFFFFF';
+      const hotCore = isDark ? '#F4FAFF' : '#06080D';
       const amberSpark = '#FF5A1F';
 
       const active = effectsRef.current;
@@ -205,59 +303,52 @@ export const MechaVfxLayer: React.FC<MechaVfxLayerProps> = () => {
         ctx.globalCompositeOperation = blendMode;
 
         if (fx.tier === 'routine') {
-          // Surgical fast razor horizontal light-cut (300ms, never bulky)
+          // 320ms razor chromatic-split optical slash
           const cutAlpha = Math.sin(t * Math.PI);
-          const halfSpan = 26 + easeOut * 52;
-          const grad = ctx.createLinearGradient(fx.x - halfSpan, fx.y, fx.x + halfSpan, fx.y);
-          grad.addColorStop(0, 'rgba(29, 107, 255, 0)');
-          grad.addColorStop(0.28, isDark ? 'rgba(56, 189, 248, 0.72)' : 'rgba(15, 82, 232, 0.65)');
-          grad.addColorStop(0.5, isDark ? 'rgba(244, 250, 255, 0.96)' : 'rgba(255, 255, 255, 0.95)');
-          grad.addColorStop(0.72, isDark ? 'rgba(56, 189, 248, 0.72)' : 'rgba(15, 82, 232, 0.65)');
-          grad.addColorStop(1, 'rgba(29, 107, 255, 0)');
-          ctx.save();
-          ctx.globalAlpha = cutAlpha * 0.92;
-          ctx.fillStyle = grad;
-          ctx.fillRect(fx.x - halfSpan, fx.y - 1, halfSpan * 2, 2);
-          ctx.restore();
+          const halfSpan = 28 + easeOut * 58;
+          drawChromaticSlash(ctx, fx.x, fx.y, halfSpan, cutAlpha, 2.0, isDark);
         } else {
-          // Ceremony: crisp anamorphic optical slice + thin pure-white/cobalt plasma arc
-          if (t < 0.62) {
-            const cutAlpha = Math.sin((t / 0.62) * Math.PI);
-            const halfSpan = 64 + easeOut * 180;
-            const grad = ctx.createLinearGradient(fx.x - halfSpan, fx.y, fx.x + halfSpan, fx.y);
-            grad.addColorStop(0, 'rgba(29, 107, 255, 0)');
-            grad.addColorStop(0.26, isDark ? 'rgba(56, 189, 248, 0.78)' : 'rgba(15, 82, 232, 0.68)');
-            grad.addColorStop(0.5, isDark ? 'rgba(244, 250, 255, 0.98)' : 'rgba(255, 255, 255, 0.98)');
-            grad.addColorStop(0.74, isDark ? 'rgba(56, 189, 248, 0.78)' : 'rgba(15, 82, 232, 0.68)');
-            grad.addColorStop(1, 'rgba(29, 107, 255, 0)');
-            ctx.save();
-            ctx.globalAlpha = cutAlpha * 0.95;
-            ctx.fillStyle = grad;
-            ctx.fillRect(fx.x - halfSpan, fx.y - 1.25, halfSpan * 2, 2.5);
-            ctx.restore();
+          // 620ms Ceremony: Live re-jittering high-voltage plasma arcs (re-jitter every ~45ms during first 440ms)
+          if (age < 440 && now - fx.lastJitterAt >= 45) {
+            fx.bolts = generateCeremonyBolts(fx.x, fx.y, fx.targetX, fx.targetY);
+            fx.lastJitterAt = now;
           }
 
-          if (t < 0.78) {
-            const boltAlpha = Math.pow(1 - t / 0.78, 0.72);
-            const flicker = 0.8 + 0.2 * Math.sin(age * 0.14);
+          // Chromatic-aberration horizontal anamorphic lens flare
+          if (t < 0.68) {
+            const cutAlpha = Math.sin((t / 0.68) * Math.PI);
+            const halfSpan = 72 + easeOut * 210;
+            drawChromaticSlash(ctx, fx.x, fx.y, halfSpan, cutAlpha, 2.8, isDark);
+          }
+
+          // Faceted crystal shockwave burst at origin
+          if (t < 0.64) {
+            const waveAlpha = (1 - t / 0.64) * 0.85;
+            drawFacetedShockwave(ctx, fx.x, fx.y, 14 + easeOut * 52, waveAlpha, isDark);
+          }
+
+          // Live crackling plasma arcs into [data-vfx-xp-target="true"]
+          if (t < 0.82) {
+            const boltAlpha = Math.pow(1 - t / 0.82, 0.72);
+            const flicker = 0.82 + 0.18 * Math.sin(age * 0.16);
             ctx.save();
             ctx.lineCap = 'round';
             ctx.lineJoin = 'round';
 
             for (const bolt of fx.bolts) {
-              ctx.globalAlpha = boltAlpha * 0.42 * flicker;
+              ctx.globalAlpha = boltAlpha * 0.44 * flicker;
               ctx.strokeStyle = cobaltCore;
               for (const seg of bolt) {
-                ctx.lineWidth = seg.width * 4.4;
+                ctx.lineWidth = seg.width * 4.5;
                 ctx.beginPath();
                 ctx.moveTo(seg.x1, seg.y1);
                 ctx.lineTo(seg.x2, seg.y2);
                 ctx.stroke();
               }
-              ctx.globalAlpha = boltAlpha * 0.84 * flicker;
+              ctx.globalAlpha = boltAlpha * 0.86 * flicker;
               ctx.strokeStyle = cryoAura;
               for (const seg of bolt) {
-                ctx.lineWidth = seg.width * 2.0;
+                ctx.lineWidth = seg.width * 2.1;
                 ctx.beginPath();
                 ctx.moveTo(seg.x1, seg.y1);
                 ctx.lineTo(seg.x2, seg.y2);
@@ -274,9 +365,16 @@ export const MechaVfxLayer: React.FC<MechaVfxLayerProps> = () => {
               }
             }
 
-            // Crisp optical crosshair flash at XP target arrival
+            // Arrival implosion flare ring + optical crosshair at XP target
+            const impR = Math.max(4, (1 - easeOut) * 26 + 4);
+            ctx.globalAlpha = boltAlpha * 0.88;
+            ctx.strokeStyle = cryoAura;
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.arc(fx.targetX, fx.targetY, impR, 0, Math.PI * 2);
+            ctx.stroke();
+
             const cr = 7 + easeOut * 14;
-            ctx.globalAlpha = boltAlpha * 0.85;
             ctx.strokeStyle = hotCore;
             ctx.lineWidth = 1.25;
             ctx.beginPath();
@@ -289,10 +387,10 @@ export const MechaVfxLayer: React.FC<MechaVfxLayerProps> = () => {
           }
         }
 
-        // Geometric diamond & needle shards
+        // Geometric diamond & needle prism shards
         for (const s of fx.shards) {
-          const sx = fx.x + s.vx * easeOut * 13;
-          const sy = fx.y + s.vy * easeOut * 13 + t * t * 14;
+          const sx = fx.x + s.vx * easeOut * 14;
+          const sy = fx.y + s.vy * easeOut * 14 + t * t * 14;
           const ang = Math.atan2(s.vy, s.vx);
           const sc = 1 - t * 0.48;
           ctx.save();
@@ -333,49 +431,36 @@ export const MechaVfxLayer: React.FC<MechaVfxLayerProps> = () => {
       const isDark = document.documentElement.classList.contains('dark');
       const tier: MechaVfxTier = detail.tier ?? 'routine';
       const baseColor = detail.color ?? (isDark ? '#38BDF8' : '#0F52E8');
-      const shardCount = tier === 'ceremony' ? 12 : 5;
+      const shardCount = tier === 'ceremony' ? 14 : 6;
       const palette = isDark
         ? ['#F4FAFF', '#38BDF8', '#1D6BFF', baseColor]
         : ['#0F52E8', '#0284C7', '#06080D', baseColor];
 
       const shards: CanvasShard[] = Array.from({ length: shardCount }, (_, idx) => {
         const angle = (Math.PI * 2 * idx) / shardCount + (Math.random() - 0.5) * 0.35;
-        const speed = tier === 'ceremony' ? 4.0 + Math.random() * 4.8 : 2.0 + Math.random() * 2.0;
+        const speed = tier === 'ceremony' ? 4.2 + Math.random() * 5.0 : 2.2 + Math.random() * 2.2;
         const isAmberSpark = tier === 'ceremony' && idx === shardCount - 1;
         return {
           x: detail.x,
           y: detail.y,
           vx: Math.cos(angle) * speed,
           vy: Math.sin(angle) * speed,
-          len: tier === 'ceremony' ? 6.5 + Math.random() * 5.5 : 4.0 + Math.random() * 2.5,
-          wid: tier === 'ceremony' ? 1.5 + Math.random() * 1.2 : 1.2,
+          len: tier === 'ceremony' ? 6.8 + Math.random() * 5.5 : 4.2 + Math.random() * 2.5,
+          wid: tier === 'ceremony' ? 1.5 + Math.random() * 1.2 : 1.25,
           color: isAmberSpark ? 'amber' : palette[idx % palette.length],
           kind: idx % 2 === 0 ? 'needle' : 'diamond',
         };
       });
 
       const target = resolveEnergyTarget(detail.x, detail.y);
-      const bolts: BoltSegment[][] = [];
-      if (tier === 'ceremony') {
-        const dist = Math.hypot(target.x - detail.x, target.y - detail.y);
-        const displace = Math.max(22, Math.min(64, dist * 0.22));
-        const primary: BoltSegment[] = [];
-        buildLightningBolt(detail.x, detail.y, target.x, target.y, displace, 4, 1.8, primary);
-        bolts.push(primary);
-        const secondary: BoltSegment[] = [];
-        buildLightningBolt(
-          detail.x + (Math.random() - 0.5) * 12,
-          detail.y + (Math.random() - 0.5) * 12,
-          target.x,
-          target.y,
-          displace * 0.82,
-          3,
-          1.15,
-          secondary,
-        );
-        bolts.push(secondary);
+      const now = performance.now();
+      const bolts: BoltSegment[][] =
+        tier === 'ceremony' ? generateCeremonyBolts(detail.x, detail.y, target.x, target.y) : [];
 
-        window.dispatchEvent(new CustomEvent('vossan:obsidian-pulse', { detail: { clientX: detail.x, clientY: detail.y } }));
+      if (tier === 'ceremony') {
+        window.dispatchEvent(
+          new CustomEvent('vossan:obsidian-pulse', { detail: { clientX: detail.x, clientY: detail.y } }),
+        );
       }
 
       effectsRef.current.push({
@@ -383,8 +468,9 @@ export const MechaVfxLayer: React.FC<MechaVfxLayerProps> = () => {
         x: detail.x,
         y: detail.y,
         color: baseColor,
-        bornAt: performance.now(),
-        duration: tier === 'ceremony' ? 580 : 300,
+        bornAt: now,
+        duration: tier === 'ceremony' ? 620 : 320,
+        lastJitterAt: now,
         shards,
         bolts,
         targetX: target.x,

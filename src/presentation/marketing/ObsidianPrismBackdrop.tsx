@@ -23,10 +23,10 @@ void main() {
 }
 `;
 
-// Genuine 3D perspective ray-cast architectural cut-obsidian stage.
-// Casts perspective rays across 4 monumental angled 3D cut-obsidian monoliths receding into depth,
-// lit by a top-left studio strip key light + pointer-tracked 3D rim light, with sharp cobalt/ice
-// bevel speculars and deep volcanic-black shadows (zero navy wash, zero flat 2D wallpaper).
+// Genuine 3D perspective ray-cast full-depth cut-obsidian architectural canyon.
+// 6 overlapping 3D beveled cut-obsidian blades/monoliths spanning foreground, midground & deep
+// background across the entire viewport with smooth-beveled 3D edge normal perturbation,
+// top-left studio strip key light, pointer-tracked 3D rim light, and sequential depth pulse wave.
 const FRAG_SRC = `
 precision highp float;
 varying vec2 v_uv;
@@ -54,9 +54,8 @@ mat3 rotZ(float a) {
   return mat3(c, -s, 0.0, s, c, 0.0, 0.0, 0.0, 1.0);
 }
 
-// Analytical ray vs oriented 3D box (OBB).
-// Returns hit distance (>0) or -1.0; outputs world normal and edge bevel proximity.
-float hitOBB(
+// Analytical ray vs oriented 3D beveled box (OBB) with smooth-chamfered normal perturbation near edges.
+float hitBeveledOBB(
   vec3 ro,
   vec3 rd,
   vec3 center,
@@ -90,16 +89,23 @@ float hitOBB(
   vec3 localN = -sign(rD) * step(tmin.yzx, tmin.xyz) * step(tmin.zxy, tmin.xyz);
   vec3 localHit = rO + rD * tNear;
   vec3 d = abs(halfSize - abs(localHit));
-  // Distance to nearest 3D box edge (second smallest component of d)
+
+  // Distance to nearest 3D edge (second smallest distance to box boundary)
   float m1 = min(d.x, min(d.y, d.z));
   float m2 = max(min(d.x, d.y), min(max(d.x, d.y), d.z));
   outEdge = max(m1, m2);
 
+  // Smooth-beveled 3D edge normal perturbation: blend face normal toward adjacent face outward dir
+  float bevelW = 0.095;
+  vec3 adjMask = vec3(1.0) - abs(localN);
+  vec3 bevelPush = sign(localHit) * adjMask * smoothstep(bevelW, 0.0, d);
+  vec3 beveledLocalN = normalize(localN + bevelPush * 0.68);
+
   // transpose(invRot) = rot for orthonormal matrix
   outNormal = normalize(vec3(
-    dot(vec3(invRot[0][0], invRot[1][0], invRot[2][0]), localN),
-    dot(vec3(invRot[0][1], invRot[1][1], invRot[2][1]), localN),
-    dot(vec3(invRot[0][2], invRot[1][2], invRot[2][2]), localN)
+    dot(vec3(invRot[0][0], invRot[1][0], invRot[2][0]), beveledLocalN),
+    dot(vec3(invRot[0][1], invRot[1][1], invRot[2][1]), beveledLocalN),
+    dot(vec3(invRot[0][2], invRot[1][2], invRot[2][2]), beveledLocalN)
   ));
   return tNear;
 }
@@ -109,10 +115,10 @@ void main() {
   float aspect = u_res.x / max(u_res.y, 1.0);
   vec2 p = vec2((uv.x - 0.5) * aspect, -(uv.y - 0.5));
 
-  // Pointer-driven subtle 3D camera parallax
+  // Pointer-driven 3D camera parallax
   vec2 ptrN = vec2((u_pointer.x - 0.5) * 2.0, -(u_pointer.y - 0.5) * 2.0);
-  vec3 ro = vec3(ptrN.x * 0.26, ptrN.y * 0.16, 3.6);
-  vec3 rd = normalize(vec3(p.x - ptrN.x * 0.04, p.y - ptrN.y * 0.03, -1.62));
+  vec3 ro = vec3(ptrN.x * 0.28, ptrN.y * 0.18, 3.85);
+  vec3 rd = normalize(vec3(p.x - ptrN.x * 0.045, p.y - ptrN.y * 0.032, -1.62));
 
   float bestT = 1e6;
   vec3 bestN = vec3(0.0, 0.0, 1.0);
@@ -123,51 +129,41 @@ void main() {
   float eTmp;
   float tTmp;
 
-  // Monolith 1: Left-foreground monumental angled obsidian architectural fin
-  mat3 inv1 = rotZ(-0.18) * rotX(0.14) * rotY(-0.56);
-  tTmp = hitOBB(ro, rd, vec3(-1.85, 0.08, -0.85), inv1, vec3(0.92, 2.35, 0.42), nTmp, eTmp);
-  if (tTmp > 0.0 && tTmp < bestT) {
-    bestT = tTmp;
-    bestN = nTmp;
-    bestEdge = eTmp;
-    bestId = 1.0;
-  }
+  // 1. Left-foreground sweeping architectural obsidian fin
+  mat3 inv1 = rotZ(-0.22) * rotX(0.14) * rotY(-0.54);
+  tTmp = hitBeveledOBB(ro, rd, vec3(-1.72, 0.06, -0.78), inv1, vec3(0.76, 2.30, 0.36), nTmp, eTmp);
+  if (tTmp > 0.0 && tTmp < bestT) { bestT = tTmp; bestN = nTmp; bestEdge = eTmp; bestId = 1.0; }
 
-  // Monolith 2: Upper-center canted obsidian structural beam receding into depth
-  mat3 inv2 = rotZ(0.24) * rotX(-0.34) * rotY(0.32);
-  tTmp = hitOBB(ro, rd, vec3(0.12, 1.38, -2.05), inv2, vec3(2.35, 0.62, 0.55), nTmp, eTmp);
-  if (tTmp > 0.0 && tTmp < bestT) {
-    bestT = tTmp;
-    bestN = nTmp;
-    bestEdge = eTmp;
-    bestId = 2.0;
-  }
+  // 2. Center-right hero-framing angled obsidian monolith plane (midground)
+  mat3 inv2 = rotZ(-0.14) * rotX(0.16) * rotY(0.46);
+  tTmp = hitBeveledOBB(ro, rd, vec3(0.68, -0.06, -1.65), inv2, vec3(0.84, 1.95, 0.34), nTmp, eTmp);
+  if (tTmp > 0.0 && tTmp < bestT) { bestT = tTmp; bestN = nTmp; bestEdge = eTmp; bestId = 2.0; }
 
-  // Monolith 3: Right-midground sculpted obsidian tower framing Hero showpiece
-  mat3 inv3 = rotZ(0.12) * rotX(-0.12) * rotY(0.62);
-  tTmp = hitOBB(ro, rd, vec3(2.05, -0.14, -1.35), inv3, vec3(0.88, 2.45, 0.48), nTmp, eTmp);
-  if (tTmp > 0.0 && tTmp < bestT) {
-    bestT = tTmp;
-    bestN = nTmp;
-    bestEdge = eTmp;
-    bestId = 3.0;
-  }
+  // 3. Center-left deep stepped diagonal obsidian blade receding into canyon
+  mat3 inv3 = rotZ(0.28) * rotX(-0.22) * rotY(-0.42);
+  tTmp = hitBeveledOBB(ro, rd, vec3(-0.62, -0.22, -2.35), inv3, vec3(1.18, 1.55, 0.38), nTmp, eTmp);
+  if (tTmp > 0.0 && tTmp < bestT) { bestT = tTmp; bestN = nTmp; bestEdge = eTmp; bestId = 3.0; }
 
-  // Monolith 4: Deep lower-center architectural obsidian plinth
-  mat3 inv4 = rotZ(-0.08) * rotX(0.46) * rotY(-0.22);
-  tTmp = hitOBB(ro, rd, vec3(-0.18, -1.55, -2.55), inv4, vec3(2.45, 0.68, 0.72), nTmp, eTmp);
-  if (tTmp > 0.0 && tTmp < bestT) {
-    bestT = tTmp;
-    bestN = nTmp;
-    bestEdge = eTmp;
-    bestId = 4.0;
-  }
+  // 4. Upper-center cantilevered structural obsidian beam
+  mat3 inv4 = rotZ(0.20) * rotX(-0.36) * rotY(0.28);
+  tTmp = hitBeveledOBB(ro, rd, vec3(0.05, 1.32, -2.02), inv4, vec3(2.40, 0.56, 0.48), nTmp, eTmp);
+  if (tTmp > 0.0 && tTmp < bestT) { bestT = tTmp; bestN = nTmp; bestEdge = eTmp; bestId = 4.0; }
 
-  // Deep architectural backplane at z = -4.8 so every ray resolves in 3D space
-  float tBack = (-4.8 - ro.z) / min(rd.z, -0.001);
+  // 5. Right-midground sculpted obsidian tower
+  mat3 inv5 = rotZ(0.11) * rotX(-0.12) * rotY(0.60);
+  tTmp = hitBeveledOBB(ro, rd, vec3(2.08, -0.10, -1.18), inv5, vec3(0.80, 2.45, 0.44), nTmp, eTmp);
+  if (tTmp > 0.0 && tTmp < bestT) { bestT = tTmp; bestN = nTmp; bestEdge = eTmp; bestId = 5.0; }
+
+  // 6. Deep lower-center architectural obsidian plinth
+  mat3 inv6 = rotZ(-0.10) * rotX(0.44) * rotY(-0.24);
+  tTmp = hitBeveledOBB(ro, rd, vec3(-0.12, -1.48, -2.65), inv6, vec3(2.55, 0.62, 0.68), nTmp, eTmp);
+  if (tTmp > 0.0 && tTmp < bestT) { bestT = tTmp; bestN = nTmp; bestEdge = eTmp; bestId = 6.0; }
+
+  // Deep canyon backplane at z = -5.2 so every ray resolves cleanly in 3D space
+  float tBack = (-5.2 - ro.z) / min(rd.z, -0.001);
   if (tBack > 0.0 && tBack < bestT) {
     bestT = tBack;
-    bestN = normalize(vec3(0.06, -0.08, 0.99));
+    bestN = normalize(vec3(0.05, -0.07, 0.99));
     bestEdge = 1.0;
     bestId = 0.0;
   }
@@ -179,79 +175,80 @@ void main() {
   vec3 Lkey = normalize(vec3(-0.62, 0.74, 0.52));
   vec3 Hkey = normalize(Lkey + V);
   float ndlKey = max(dot(bestN, Lkey), 0.0);
-  float specKey = pow(max(dot(bestN, Hkey), 0.0), 28.0);
+  float specKey = pow(max(dot(bestN, Hkey), 0.0), 32.0);
 
-  vec3 ptrLightPos = vec3(ptrN.x * 2.2, ptrN.y * 1.4, 1.55);
+  vec3 ptrLightPos = vec3(ptrN.x * 2.35, ptrN.y * 1.45, 1.75);
   vec3 LptrVec = ptrLightPos - hitPos;
   float ptrDist = length(LptrVec);
   vec3 Lptr = LptrVec / max(ptrDist, 0.001);
   vec3 Hptr = normalize(Lptr + V);
-  float ptrAtten = 1.0 / (1.0 + ptrDist * ptrDist * 0.22);
+  float ptrAtten = 1.0 / (1.0 + ptrDist * ptrDist * 0.19);
   float ndlPtr = max(dot(bestN, Lptr), 0.0) * ptrAtten;
-  float specPtr = pow(max(dot(bestN, Hptr), 0.0), 34.0) * ptrAtten;
+  float specPtr = pow(max(dot(bestN, Hptr), 0.0), 36.0) * ptrAtten;
 
-  // Fresnel grazing sheen & razor CNC 3D bevel edge reflection
+  // Fresnel grazing sheen & razor smooth-beveled 3D edge reflection
   float fresnel = pow(1.0 - max(dot(bestN, V), 0.0), 3.0);
-  float bevelSharp = bestId > 0.5 ? exp(-bestEdge * 42.0) : 0.0;
-  float bevelGlow = bestId > 0.5 ? exp(-bestEdge * 10.5) : 0.0;
+  float bevelSharp = bestId > 0.5 ? exp(-bestEdge * 44.0) : 0.0;
+  float bevelGlow = bestId > 0.5 ? exp(-bestEdge * 11.5) : 0.0;
 
-  // Subtle architectural depth fog
-  float depthFog = clamp((bestT - 2.6) / 6.2, 0.0, 1.0);
+  // Architectural depth fog
+  float depthFog = clamp((bestT - 2.6) / 6.8, 0.0, 1.0);
 
-  // Expanding 3D cobalt-ice refractive light sweep on vossan:obsidian-pulse
+  // Sequential foreground -> background 3D specular wave on vossan:obsidian-pulse (600ms)
   float pulseWave = 0.0;
+  float pulseBevel = 0.0;
   if (u_pulseProgress > 0.0 && u_pulseProgress < 1.0) {
+    float normDepth = clamp((bestT - 3.2) / 5.4, 0.0, 1.0);
+    float depthBand = exp(-pow((normDepth - u_pulseProgress * 1.15) * 9.5, 2.0));
     vec2 pulseScreen = vec2((u_pulsePos.x - 0.5) * aspect, -(u_pulsePos.y - 0.5));
     float dPulse = length(p - pulseScreen);
-    float radius = u_pulseProgress * 1.55;
-    float band = exp(-pow((dPulse - radius) * 24.0, 2.0));
-    float fade = (1.0 - u_pulseProgress) * smoothstep(0.0, 0.08, u_pulseProgress);
-    pulseWave = band * fade * (0.55 + 0.45 * (1.0 - depthFog));
+    float radialBand = exp(-pow((dPulse - u_pulseProgress * 1.65) * 20.0, 2.0));
+    float fade = (1.0 - u_pulseProgress) * smoothstep(0.0, 0.07, u_pulseProgress);
+    pulseWave = (depthBand * 0.62 + radialBand * 0.55) * fade;
+    pulseBevel = depthBand * fade * (bevelSharp * 1.45 + bevelGlow * 0.55);
   }
 
   vec3 color;
   if (u_dark > 0.5) {
-    // Deep volcanic obsidian (85% near-black, low saturation) + studio strip speculars
-    vec3 voidBlack = vec3(0.012, 0.016, 0.027);     // #030407
+    vec3 voidBlack = vec3(0.012, 0.016, 0.027);      // #030407
     vec3 obsidianShadow = vec3(0.020, 0.026, 0.042); // #05070B
     vec3 obsidianGraze = vec3(0.114, 0.153, 0.231);  // #1D273B
     vec3 cobalt = vec3(0.114, 0.420, 1.000);         // #1D6BFF
     vec3 cryo = vec3(0.220, 0.741, 0.973);           // #38BDF8
     vec3 ice = vec3(0.957, 0.980, 1.000);            // #F4FAFF
 
-    float faceLit = clamp(ndlKey * 0.52 + ndlPtr * 0.44 + fresnel * 0.36, 0.0, 1.0);
+    float faceLit = clamp(ndlKey * 0.50 + ndlPtr * 0.44 + fresnel * 0.34, 0.0, 1.0);
     vec3 surf = mix(obsidianShadow, obsidianGraze, smoothstep(0.08, 0.88, faceLit));
     if (bestId < 0.5) {
-      // Subtle recessed backplane gradient so foreground monoliths pop in silhouette
-      surf = mix(voidBlack, vec3(0.028, 0.036, 0.056), clamp(ndlPtr * 0.65 + (1.0 - length(p) * 0.55) * 0.28, 0.0, 1.0));
+      surf = mix(voidBlack, vec3(0.026, 0.034, 0.052), clamp(ndlPtr * 0.6 + (1.0 - length(p) * 0.55) * 0.25, 0.0, 1.0));
     }
 
-    float edgeLight = 0.35 + 0.65 * clamp(ndlKey + ptrAtten * 0.7, 0.0, 1.0);
-    surf += cobalt * (specKey * 0.28 + specPtr * 0.42 + bevelGlow * 0.16 * edgeLight);
-    surf += cryo * (bevelSharp * 0.36 * edgeLight + specPtr * 0.22);
-    surf += ice * (bevelSharp * 0.34 * edgeLight + pow(specKey, 2.0) * 0.22);
-    surf += mix(cobalt, ice, 0.5) * pulseWave * 0.52;
+    float edgeLight = 0.36 + 0.64 * clamp(ndlKey + ptrAtten * 0.75, 0.0, 1.0);
+    surf += cobalt * (specKey * 0.28 + specPtr * 0.44 + bevelGlow * 0.16 * edgeLight);
+    surf += cryo * (bevelSharp * 0.38 * edgeLight + specPtr * 0.24 + pulseBevel * 0.75);
+    surf += ice * (bevelSharp * 0.36 * edgeLight + pow(specKey, 2.0) * 0.24 + pulseBevel * 0.55);
+    surf += mix(cobalt, ice, 0.45) * pulseWave * 0.42;
 
-    color = mix(surf, voidBlack, depthFog * 0.68);
+    color = mix(surf, voidBlack, depthFog * 0.62);
   } else {
-    // Light Mode: Studio Obsidian-Ceramic (#E9EEF6) 3D monoliths + dark-slate shadows + sapphire bevels
+    // Light Mode: Ceramic-Titanium (#E9EEF6) 3D canyon + sapphire bevel catchlights
     vec3 studioBg = vec3(0.914, 0.933, 0.965);       // #E9EEF6
     vec3 ceramicShadow = vec3(0.768, 0.816, 0.886);  // #C4D0E2
     vec3 ceramicLit = vec3(0.968, 0.978, 0.996);     // #F7FAFE
     vec3 sapphire = vec3(0.059, 0.322, 0.910);       // #0F52E8
 
-    float faceLit = clamp(ndlKey * 0.56 + ndlPtr * 0.34 + fresnel * 0.22, 0.0, 1.0);
+    float faceLit = clamp(ndlKey * 0.54 + ndlPtr * 0.34 + fresnel * 0.22, 0.0, 1.0);
     vec3 surf = mix(ceramicShadow, ceramicLit, smoothstep(0.06, 0.86, faceLit));
     if (bestId < 0.5) {
-      surf = mix(vec3(0.845, 0.878, 0.928), studioBg, clamp(0.45 + ndlPtr * 0.45, 0.0, 1.0));
+      surf = mix(vec3(0.848, 0.880, 0.930), studioBg, clamp(0.45 + ndlPtr * 0.45, 0.0, 1.0));
     }
 
-    float edgeLight = 0.40 + 0.60 * ptrAtten;
-    surf = mix(surf, sapphire, clamp(bevelSharp * 0.34 * edgeLight + bevelGlow * 0.08 * edgeLight, 0.0, 0.52));
+    float edgeLight = 0.42 + 0.58 * ptrAtten;
+    surf = mix(surf, sapphire, clamp(bevelSharp * 0.36 * edgeLight + bevelGlow * 0.09 * edgeLight + pulseBevel * 0.48, 0.0, 0.58));
     surf += vec3(0.04, 0.05, 0.06) * (specKey * 0.35 + specPtr * 0.45);
-    surf = mix(surf, sapphire, pulseWave * 0.22);
+    surf = mix(surf, sapphire, pulseWave * 0.20);
 
-    color = mix(surf, studioBg, depthFog * 0.55);
+    color = mix(surf, studioBg, depthFog * 0.52);
   }
 
   gl_FragColor = vec4(clamp(color, 0.0, 1.0), 1.0);
@@ -288,10 +285,11 @@ function drawCanvas2DFallback(
   const shiftX = (px - 0.5) * w * 0.045;
   const shiftY = (py - 0.5) * h * 0.035;
 
-  // 4 perspective-projected angled obsidian architectural slabs
   const slabs: Array<{ pts: [number, number][]; depth: number; lit: number }> = [
     { pts: [[-0.04, -0.05], [0.24, -0.05], [0.16, 1.05], [-0.04, 1.05]], depth: 1.0, lit: 0.65 },
-    { pts: [[0.22, -0.04], [0.84, -0.04], [0.76, 0.26], [0.28, 0.18]], depth: 0.65, lit: 0.48 },
+    { pts: [[0.54, 0.04], [0.78, -0.02], [0.72, 0.96], [0.48, 0.90]], depth: 0.72, lit: 0.62 },
+    { pts: [[0.20, 0.14], [0.48, 0.24], [0.42, 0.88], [0.14, 0.78]], depth: 0.48, lit: 0.44 },
+    { pts: [[0.22, -0.04], [0.84, -0.04], [0.76, 0.24], [0.28, 0.16]], depth: 0.65, lit: 0.48 },
     { pts: [[0.78, -0.05], [1.05, -0.05], [1.05, 1.05], [0.84, 1.05]], depth: 0.9, lit: 0.72 },
     { pts: [[0.14, 0.80], [0.82, 0.72], [0.88, 1.05], [0.08, 1.05]], depth: 0.55, lit: 0.4 },
   ];
@@ -321,7 +319,7 @@ function drawCanvas2DFallback(
     ctx.fillStyle = grad;
     ctx.fill();
 
-    ctx.strokeStyle = isDark ? 'rgba(244, 250, 255, 0.24)' : 'rgba(15, 82, 232, 0.22)';
+    ctx.strokeStyle = isDark ? 'rgba(244, 250, 255, 0.24)' : 'rgba(15, 82, 232, 0.24)';
     ctx.lineWidth = 1.25;
     ctx.stroke();
   }
@@ -433,7 +431,7 @@ export const ObsidianPrismBackdrop: React.FC = () => {
     let pulseStart = -1;
     let pulseX = 0.5;
     let pulseY = 0.5;
-    const PULSE_DURATION_MS = 560;
+    const PULSE_DURATION_MS = 600;
 
     let rafId = 0;
 
