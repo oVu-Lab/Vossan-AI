@@ -157,7 +157,7 @@ export const WelcomePage: React.FC = () => {
             {/* Clean 4-Column Monochrome Ice/Cobalt Precision Index Outcomes Row */}
             <ul
               data-testid="hero-outcomes-row"
-              className="obs-cnc-slab obs-group-pad grid grid-cols-2 sm:grid-cols-4"
+              className="obs-cnc-slab obs-pointer-reactive obs-group-pad grid grid-cols-2 sm:grid-cols-4"
               aria-label="Core benefits"
             >
               {HERO_OUTCOMES.map((item) => (

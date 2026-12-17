@@ -426,7 +426,7 @@ export const MarketingFooter: React.FC = () => (
 );
 
 /* -------------------------------------------------------------------------- */
-/* Public page layout (header + backdrop + footer)                            */
+/* Public page layout (header + backdrop + footer + rAF pointer Fresnel)      */
 /* -------------------------------------------------------------------------- */
 export const MarketingLayout: React.FC<{
   children: React.ReactNode;
@@ -434,19 +434,74 @@ export const MarketingLayout: React.FC<{
   spotlight?: boolean;
   backdrop?: React.ReactNode;
   mainClassName?: string;
-}> = ({ children, onLaunch, spotlight = true, backdrop, mainClassName = '' }) => (
-  <div className="obs-page relative min-h-screen flex flex-col text-[var(--obs-ink)] overflow-x-clip">
-    <a
-      href="#main-content"
-      className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[70] focus:px-4 focus:py-2 focus:bg-[var(--obs-l2-bg)] focus:text-[var(--obs-ink)]"
-    >
-      Skip to content
-    </a>
-    {backdrop ?? <MarketingBackdrop spotlight={spotlight} />}
-    <MarketingHeader onLaunch={onLaunch} />
-    <main id="main-content" className={`relative z-10 flex-1 w-full ${mainClassName}`}>
-      {children}
-    </main>
-    <MarketingFooter />
-  </div>
-);
+}> = ({ children, onLaunch, spotlight = true, backdrop, mainClassName = '' }) => {
+  const reducedMotion = useReducedMotionSafe();
+
+  useEffect(() => {
+    if (reducedMotion || typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    if (!window.matchMedia('(pointer: fine)').matches) return;
+
+    let rafId = 0;
+    let lastLit: HTMLElement | null = null;
+    let pendingTarget: HTMLElement | null = null;
+    let pendingX = 0;
+    let pendingY = 0;
+
+    const flush = () => {
+      rafId = 0;
+      if (lastLit && lastLit !== pendingTarget) {
+        lastLit.removeAttribute('data-pointer-lit');
+      }
+      if (pendingTarget) {
+        const rect = pendingTarget.getBoundingClientRect();
+        pendingTarget.style.setProperty('--mx', `${(pendingX - rect.left).toFixed(1)}px`);
+        pendingTarget.style.setProperty('--my', `${(pendingY - rect.top).toFixed(1)}px`);
+        pendingTarget.setAttribute('data-pointer-lit', 'true');
+      }
+      lastLit = pendingTarget;
+    };
+
+    const onPointerMove = (e: PointerEvent) => {
+      const target = e.target instanceof Element ? (e.target.closest('.obs-pointer-reactive') as HTMLElement | null) : null;
+      if (!target && !lastLit) return;
+      pendingTarget = target;
+      pendingX = e.clientX;
+      pendingY = e.clientY;
+      if (!rafId) rafId = requestAnimationFrame(flush);
+    };
+
+    const onPointerLeave = () => {
+      pendingTarget = null;
+      if (lastLit) {
+        lastLit.removeAttribute('data-pointer-lit');
+        lastLit = null;
+      }
+    };
+
+    window.addEventListener('pointermove', onPointerMove, { passive: true });
+    document.addEventListener('pointerleave', onPointerLeave);
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      if (lastLit) lastLit.removeAttribute('data-pointer-lit');
+      window.removeEventListener('pointermove', onPointerMove);
+      document.removeEventListener('pointerleave', onPointerLeave);
+    };
+  }, [reducedMotion]);
+
+  return (
+    <div className="obs-page relative min-h-screen flex flex-col text-[var(--obs-ink)] overflow-x-clip">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[70] focus:px-4 focus:py-2 focus:bg-[var(--obs-l2-bg)] focus:text-[var(--obs-ink)]"
+      >
+        Skip to content
+      </a>
+      {backdrop ?? <MarketingBackdrop spotlight={spotlight} />}
+      <MarketingHeader onLaunch={onLaunch} />
+      <main id="main-content" className={`relative z-10 flex-1 w-full ${mainClassName}`}>
+        {children}
+      </main>
+      <MarketingFooter />
+    </div>
+  );
+};
