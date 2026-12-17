@@ -99,37 +99,53 @@ function drawFocusHorizonCanvas(
   ctx.lineTo(padX + span, midY);
   ctx.stroke();
 
-  // Active remaining-charge optical caustic filament
+  // Active remaining-charge dual-layer chromatic-split caustic filaments
   const activeSpan = span * Math.max(0.02, Math.min(1, remainingRatio));
-  const steps = 64;
+  const steps = 72;
 
-  // Soft electric-cobalt aura pass
   ctx.save();
   ctx.globalCompositeOperation = isDark ? 'lighter' : 'source-over';
   const grad = ctx.createLinearGradient(padX, midY, padX + activeSpan, midY);
-  grad.addColorStop(0, '#1D6BFF');
-  grad.addColorStop(0.68, isDark ? '#38BDF8' : '#0F52E8');
-  grad.addColorStop(1, isDark ? '#F4FAFF' : '#0284C7');
+  grad.addColorStop(0, isDark ? '#1D6BFF' : '#0F52E8');
+  grad.addColorStop(0.65, isDark ? '#38BDF8' : '#0284C7');
+  grad.addColorStop(1, isDark ? '#F4FAFF' : '#06080D');
 
+  // Layer A: Subtle offset cyan harmonic wave
+  ctx.beginPath();
+  for (let i = 0; i <= steps; i += 1) {
+    const frac = i / steps;
+    const x = padX + frac * activeSpan;
+    const env = Math.sin(frac * Math.PI);
+    const harm = running
+      ? (Math.cos(frac * 24 + tSec * 9.2) * 3.4 + Math.sin(frac * 43 - tSec * 13.0) * 1.6) * env
+      : Math.cos(frac * 14) * 1.0 * env;
+    const y = midY + 1.8 + harm;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.strokeStyle = isDark ? 'rgba(56, 189, 248, 0.46)' : 'rgba(2, 132, 199, 0.36)';
+  ctx.lineWidth = running ? 1.5 : 1.0;
+  ctx.stroke();
+
+  // Layer B: Primary deep electric-cobalt aura + razor ice-white caustic filament
   ctx.beginPath();
   for (let i = 0; i <= steps; i += 1) {
     const frac = i / steps;
     const x = padX + frac * activeSpan;
     const env = Math.sin(frac * Math.PI);
     const wave = running
-      ? (Math.sin(frac * 18 - tSec * 7.5) * 4.2 + Math.sin(frac * 37 + tSec * 11.2) * 1.8) * env
-      : Math.sin(frac * 10) * 1.1 * env;
+      ? (Math.sin(frac * 18 - tSec * 7.5) * 4.8 + Math.sin(frac * 37 + tSec * 11.2) * 2.0) * env
+      : Math.sin(frac * 10) * 1.2 * env;
     const y = midY + wave;
     if (i === 0) ctx.moveTo(x, y);
     else ctx.lineTo(x, y);
   }
-  ctx.strokeStyle = isDark ? 'rgba(29, 107, 255, 0.45)' : 'rgba(15, 82, 232, 0.28)';
-  ctx.lineWidth = running ? 6 : 3.5;
+  ctx.strokeStyle = isDark ? 'rgba(29, 107, 255, 0.48)' : 'rgba(15, 82, 232, 0.28)';
+  ctx.lineWidth = running ? 6.5 : 3.8;
   ctx.stroke();
 
-  // Razor crisp specular core filament
   ctx.strokeStyle = grad;
-  ctx.lineWidth = running ? 1.8 : 1.3;
+  ctx.lineWidth = running ? 1.9 : 1.35;
   ctx.stroke();
 
   // Precision optical cursor pin at active progress tip
@@ -319,7 +335,7 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const rect = canvas.getBoundingClientRect();
       const cssW = Math.max(220, Math.round(rect.width || 420));
-      const cssH = 40;
+      const cssH = 44;
       const reqW = Math.round(cssW * dpr);
       const reqH = Math.round(cssH * dpr);
       if (canvas.width !== reqW || canvas.height !== reqH) {
@@ -525,8 +541,8 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
       <span aria-hidden="true" className="obs-reg-mark bottom-2 left-2">+</span>
       <span aria-hidden="true" className="obs-reg-mark bottom-2 right-2">+</span>
 
-      {/* Layer 1 & 2: Protruding Overhanging CNC-Beveled Dark-Obsidian Command Bridge */}
-      <div className="obs-deck-bridge obs-group-pad relative z-20 flex flex-wrap items-center justify-between">
+      {/* Layer 1 & 2: Protruding Overhanging CNC-Beveled Obsidian Command Bridge */}
+      <div className="obs-deck-bridge obs-pointer-reactive obs-group-pad relative z-20 flex flex-wrap items-center justify-between">
         <div className="obs-stack-group flex flex-wrap items-center min-w-0">
           <span
             data-testid="demo-level-slab"
@@ -576,7 +592,7 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
             role="tablist"
             aria-label="Interactive console views"
             onKeyDown={onTabKeyDown}
-            className="obs-stack-micro inline-flex items-center bg-black/50 p-1 border border-white/10"
+            className="obs-bridge-tablist obs-stack-micro inline-flex items-center p-1"
           >
             {CONSOLE_TABS.map((t) => {
               const selected = t.id === activeTab;
@@ -594,9 +610,7 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
                   aria-controls={`${baseId}-panel`}
                   tabIndex={selected ? 0 : -1}
                   onClick={() => selectTab(t.id)}
-                  className={`relative min-h-[36px] px-4 font-mono text-xs font-semibold uppercase tracking-[0.12em] cursor-pointer transition-colors ${
-                    selected ? 'text-white' : 'text-slate-400 hover:text-white'
-                  }`}
+                  className="obs-bridge-tab relative min-h-[36px] px-4 font-mono text-xs font-semibold uppercase tracking-[0.12em] cursor-pointer transition-colors" 
                 >
                   {selected && (
                     <motion.span
@@ -617,7 +631,7 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
               type="button"
               data-testid="demo-reset-btn"
               onClick={handleResetDemo}
-              className="obs-stack-micro inline-flex items-center min-h-[36px] px-3 font-mono text-xs uppercase tracking-[0.1em] text-slate-300 hover:text-[var(--obs-cryo)] cursor-pointer transition-colors"
+              className="obs-bridge-reset obs-stack-micro inline-flex items-center min-h-[36px] px-3 font-mono text-xs uppercase tracking-[0.1em] cursor-pointer transition-colors"
             >
               <RotateCcw className="w-4 h-4" aria-hidden="true" />
               <span>Reset demo</span>
@@ -707,7 +721,7 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
                           key={task.id}
                           data-testid={`demo-task-row-${task.id}`}
                           data-done={task.done ? 'true' : 'false'}
-                          className="obs-task-blade flex items-center justify-between gap-3 p-4"
+                          className="obs-task-blade obs-pointer-reactive flex items-center justify-between gap-3 p-4"
                         >
                           <button
                             type="button"
@@ -757,7 +771,7 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
                   {/* Right (5 cols): Floating Elevated Obsidian Telemetry Slate (Pure Live Data) */}
                   <aside
                     aria-label="Daily plan telemetry"
-                    className="obs-cnc-slab obs-panel-pad lg:col-span-5 flex flex-col"
+                    className="obs-cnc-slab obs-pointer-reactive obs-panel-pad lg:col-span-5 flex flex-col"
                   >
                     <div className="obs-stack-tight flex items-center justify-between">
                       <span className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--obs-accent)]">
@@ -820,29 +834,104 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
                   <div
                     data-testid="focus-overdrive-chamber"
                     data-running={focusRunning ? 'true' : 'false'}
-                    className="obs-focus-aperture lg:col-span-7 relative overflow-hidden flex flex-col justify-between p-6"
+                    className="obs-focus-aperture lg:col-span-7 relative  overflow-hidden flex flex-col justify-between p-6"
                   >
-                    {/* Heavy CNC-Beveled Left & Right Armor Shutter Wings (Slide outward +-20px on Start Focus) */}
-                    <div
+                    {/* Precision Multi-Part Parametric SVG CNC Obsidian Shutter Wings (Slide outward +-26px = 52px total) */}
+                    <svg
                       data-testid="focus-clamp-left"
                       aria-hidden="true"
-                      className="obs-shutter-wing obs-shutter-left pointer-events-none absolute inset-y-2 left-5 z-20 w-7"
+                      viewBox="0 0 48 200"
+                      preserveAspectRatio="none"
+                      className="obs-shutter-wing obs-shutter-left pointer-events-none absolute inset-y-2 left-4 z-20 w-11 h-[calc(100%-16px)]"
                     >
-                      <span
-                        className="absolute right-1 top-1/2 -translate-y-1/2 h-8 w-[3px]"
-                        style={{ backgroundColor: focusRunning ? '#FF5A1F' : 'var(--obs-cobalt)' }}
+                      <defs>
+                        <linearGradient id={`${baseId}-wing-l`} x1="0" y1="0" x2="1" y2="1">
+                          <stop offset="0%" stopColor="#1B2436" />
+                          <stop offset="52%" stopColor="#0A0E16" />
+                          <stop offset="100%" stopColor="#030407" />
+                        </linearGradient>
+                        <linearGradient id={`${baseId}-rim-l`} x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor="#F4FAFF" stopOpacity="0.88" />
+                          <stop offset="48%" stopColor="#38BDF8" stopOpacity="0.72" />
+                          <stop offset="100%" stopColor="#1D6BFF" stopOpacity="0.45" />
+                        </linearGradient>
+                      </defs>
+                      {/* Outer stepped 45-deg CNC obsidian armor plate */}
+                      <polygon
+                        points="2,2 34,2 45,18 45,182 34,198 2,198"
+                        fill={`url(#${baseId}-wing-l)`}
+                        stroke={`url(#${baseId}-rim-l)`}
+                        strokeWidth="1.4"
                       />
-                    </div>
-                    <div
+                      {/* Recessed structural panel groove */}
+                      <polyline
+                        points="12,16 32,28 32,172 12,184"
+                        fill="none"
+                        stroke="#38BDF8"
+                        strokeOpacity="0.34"
+                        strokeWidth="1"
+                      />
+                      {/* Micro-vent cutouts */}
+                      <rect x="10" y="42" width="12" height="3" fill="#030407" stroke="#38BDF8" strokeOpacity="0.45" strokeWidth="0.7" />
+                      <rect x="10" y="52" width="12" height="3" fill="#030407" stroke="#38BDF8" strokeOpacity="0.45" strokeWidth="0.7" />
+                      <rect x="10" y="145" width="12" height="3" fill="#030407" stroke="#38BDF8" strokeOpacity="0.45" strokeWidth="0.7" />
+                      <rect x="10" y="155" width="12" height="3" fill="#030407" stroke="#38BDF8" strokeOpacity="0.45" strokeWidth="0.7" />
+                      {/* Inner hydraulic lock rail (Cobalt standby -> Signal Amber overdrive) */}
+                      <rect
+                        x="38"
+                        y="72"
+                        width="4"
+                        height="56"
+                        fill={focusRunning ? '#FF5A1F' : '#1D6BFF'}
+                      />
+                      <line x1="44" y1="22" x2="44" y2="178" stroke="#F4FAFF" strokeOpacity="0.65" strokeWidth="1" />
+                    </svg>
+
+                    <svg
                       data-testid="focus-clamp-right"
                       aria-hidden="true"
-                      className="obs-shutter-wing obs-shutter-right pointer-events-none absolute inset-y-2 right-5 z-20 w-7"
+                      viewBox="0 0 48 200"
+                      preserveAspectRatio="none"
+                      className="obs-shutter-wing obs-shutter-right pointer-events-none absolute inset-y-2 right-4 z-20 w-11 h-[calc(100%-16px)]"
                     >
-                      <span
-                        className="absolute left-1 top-1/2 -translate-y-1/2 h-8 w-[3px]"
-                        style={{ backgroundColor: focusRunning ? '#FF5A1F' : 'var(--obs-cobalt)' }}
+                      <defs>
+                        <linearGradient id={`${baseId}-wing-r`} x1="1" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor="#1B2436" />
+                          <stop offset="52%" stopColor="#0A0E16" />
+                          <stop offset="100%" stopColor="#030407" />
+                        </linearGradient>
+                        <linearGradient id={`${baseId}-rim-r`} x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor="#F4FAFF" stopOpacity="0.88" />
+                          <stop offset="48%" stopColor="#38BDF8" stopOpacity="0.72" />
+                          <stop offset="100%" stopColor="#1D6BFF" stopOpacity="0.45" />
+                        </linearGradient>
+                      </defs>
+                      <polygon
+                        points="46,2 14,2 3,18 3,182 14,198 46,198"
+                        fill={`url(#${baseId}-wing-r)`}
+                        stroke={`url(#${baseId}-rim-r)`}
+                        strokeWidth="1.4"
                       />
-                    </div>
+                      <polyline
+                        points="36,16 16,28 16,172 36,184"
+                        fill="none"
+                        stroke="#38BDF8"
+                        strokeOpacity="0.34"
+                        strokeWidth="1"
+                      />
+                      <rect x="26" y="42" width="12" height="3" fill="#030407" stroke="#38BDF8" strokeOpacity="0.45" strokeWidth="0.7" />
+                      <rect x="26" y="52" width="12" height="3" fill="#030407" stroke="#38BDF8" strokeOpacity="0.45" strokeWidth="0.7" />
+                      <rect x="26" y="145" width="12" height="3" fill="#030407" stroke="#38BDF8" strokeOpacity="0.45" strokeWidth="0.7" />
+                      <rect x="26" y="155" width="12" height="3" fill="#030407" stroke="#38BDF8" strokeOpacity="0.45" strokeWidth="0.7" />
+                      <rect
+                        x="6"
+                        y="72"
+                        width="4"
+                        height="56"
+                        fill={focusRunning ? '#FF5A1F' : '#1D6BFF'}
+                      />
+                      <line x1="4" y1="22" x2="4" y2="178" stroke="#F4FAFF" strokeOpacity="0.65" strokeWidth="1" />
+                    </svg>
 
                     {/* Subtle Open-Margin Calibrated Upper Tick Arc */}
                     <svg
@@ -886,7 +975,7 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
                       ref={focusCanvasRef}
                       aria-hidden="true"
                       data-testid="focus-chamber-canvas"
-                      className="pointer-events-none relative z-10 block w-full h-10"
+                      className="pointer-events-none relative z-10 block w-full h-11"
                     />
                   </div>
 
@@ -989,7 +1078,7 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
                         <li
                           key={h.id}
                           data-done={h.done ? 'true' : 'false'}
-                          className="obs-task-blade"
+                          className="obs-task-blade obs-pointer-reactive"
                         >
                           <button
                             type="button"

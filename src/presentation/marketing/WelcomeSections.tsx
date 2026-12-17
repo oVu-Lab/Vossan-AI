@@ -214,7 +214,7 @@ export const ModulesSection: React.FC = () => {
               <Link
                 to={`/features/${m.slug}`}
                 data-testid={`module-card-${m.slug}`}
-                className="obs-cnc-slab obs-panel-pad group h-full flex flex-col justify-between focus-visible:outline-2 focus-visible:outline-[var(--obs-cryo)]"
+                className="obs-cnc-slab obs-pointer-reactive obs-panel-pad group h-full flex flex-col justify-between focus-visible:outline-2 focus-visible:outline-[var(--obs-cryo)]"
               >
                 <div className="obs-stack-group flex flex-col">
                   <div className="obs-stack-tight flex items-center justify-between">
@@ -283,7 +283,7 @@ export const PrivacySection: React.FC = () => {
         sub="Local-only is the permanent default; end-to-end encrypted sync is opt-in."
       />
       <div className="obs-stack-module mt-8 grid lg:grid-cols-[1.45fr_1fr] items-center">
-        <div className="obs-cnc-slab obs-panel-pad flex flex-col">
+        <div className="obs-cnc-slab obs-pointer-reactive obs-panel-pad flex flex-col">
           <div className="obs-stack-group flex flex-wrap items-center justify-between pb-4 border-b border-[var(--obs-hairline)]">
             <div className="obs-well obs-stack-micro inline-flex p-1" role="group" aria-label="Privacy architecture mode">
               <button
@@ -511,7 +511,7 @@ export const HowItWorksSection: React.FC = () => (
           key={s.n}
           className={idx === 0 ? 'md:col-span-5' : idx === 1 ? 'md:col-span-4' : 'md:col-span-3'}
         >
-          <div className="obs-cnc-slab obs-panel-pad relative h-full flex flex-col justify-between overflow-hidden">
+          <div className="obs-cnc-slab obs-pointer-reactive obs-panel-pad relative h-full flex flex-col justify-between overflow-hidden">
             <span
               aria-hidden="true"
               className="pointer-events-none select-none absolute -bottom-2 right-4 font-hud text-[64px] font-black leading-none text-[var(--obs-ink)] opacity-[0.05]"
@@ -545,7 +545,7 @@ export const TESTIMONIALS: readonly Testimonial[] = [];
 export const SocialProofSection: React.FC = () => (
   <section id="proof" aria-labelledby="proof-title" className={sectionWrap}>
     <SectionTitle code="05" kicker="OPEN SOURCE" id="proof-title" title="Built in the open, verified by automated tests" />
-    <div className="obs-cnc-slab mt-8 grid sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[var(--obs-hairline)]">
+    <div className="obs-cnc-slab obs-pointer-reactive mt-8 grid sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[var(--obs-hairline)]">
       <div className="obs-stack-tight p-6 flex flex-col">
         <p className="font-mono text-xs uppercase tracking-[0.12em] text-[var(--obs-ink-muted)]">Automated Verification</p>
         <p className="font-display text-4xl font-bold tabular-nums text-[var(--obs-ink)]">
@@ -625,7 +625,7 @@ export const PricingTeaserSection: React.FC = () => (
         return (
           <div
             key={p.id}
-            className={`obs-cnc-slab obs-panel-pad h-full flex flex-col justify-between ${
+            className={`obs-cnc-slab obs-pointer-reactive obs-panel-pad h-full flex flex-col justify-between ${
               isFlagship ? 'obs-slab-lead' : ''
             }`}
           >
@@ -796,7 +796,7 @@ const WaitlistForm: React.FC = () => {
 
 export const FinalCtaSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) => (
   <section aria-labelledby="final-cta-title" className={sectionWrap}>
-    <div className="obs-cnc-slab obs-panel-pad sm:p-8">
+    <div className="obs-cnc-slab obs-pointer-reactive obs-panel-pad sm:p-8">
       <div className="obs-stack-pad grid lg:grid-cols-12 items-center">
         <div className="obs-stack-group lg:col-span-7 flex flex-col text-left">
           <span className="obs-invert-slab self-start px-3 py-1 font-mono text-xs font-bold uppercase tracking-[0.14em]">
