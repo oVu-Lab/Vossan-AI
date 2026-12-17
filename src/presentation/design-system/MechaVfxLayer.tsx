@@ -124,7 +124,6 @@ function buildLightningBolt(
   buildLightningBolt(x1, y1, px, py, displace * 0.54, depth - 1, width, out);
   buildLightningBolt(px, py, x2, y2, displace * 0.54, depth - 1, width, out);
 
-  // Subtle branching fork on primary trunk
   if (depth >= 3 && Math.random() > 0.35) {
     const forkAngle = Math.atan2(dy, dx) + (Math.random() > 0.5 ? 0.55 : -0.55);
     const forkLen = len * (0.22 + Math.random() * 0.16);
@@ -163,14 +162,6 @@ export interface MechaVfxLayerProps {
   suppressAmbient?: boolean;
 }
 
-/**
- * Tiered Electric-Blue Cyber VFX Layer (portaled to document.body, strict 0fps idle sleep):
- * - Zero ambient .mecha-holo-mote dots
- * - Routine tier: crisp cryo-blue/emerald octagonal micro-reticle + 5 velocity shards + offset floating XP badge
- * - Ceremony tier: midpoint-displacement branching Electric-Cobalt / Cryo-Ice plasma lightning bolts
- *   arcing into [data-vfx-xp-target="true"] + twin counter-rotating octagonal shockwaves +
- *   horizontal anamorphic optical cut + vossan:obsidian-pulse WebGL shockwave
- */
 export const MechaVfxLayer: React.FC<MechaVfxLayerProps> = () => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const effectsRef = useRef<CanvasEffect[]>([]);
@@ -232,7 +223,6 @@ export const MechaVfxLayer: React.FC<MechaVfxLayerProps> = () => {
         ctx.globalCompositeOperation = blendMode;
 
         if (fx.tier === 'routine') {
-          // Crisp octagonal micro-reticle
           const r = 10 + easeOut * 28;
           ctx.save();
           ctx.globalAlpha = fade * 0.92;
@@ -241,7 +231,6 @@ export const MechaVfxLayer: React.FC<MechaVfxLayerProps> = () => {
           drawOctagon(ctx, fx.x, fx.y, r, t * 0.65);
           ctx.stroke();
 
-          // Inner cryo glint
           ctx.strokeStyle = hotCore;
           ctx.globalAlpha = Math.max(0, (1 - t * 1.6) * 0.85);
           ctx.lineWidth = 1;
@@ -249,8 +238,6 @@ export const MechaVfxLayer: React.FC<MechaVfxLayerProps> = () => {
           ctx.stroke();
           ctx.restore();
         } else {
-          // Ceremony Tier:
-          // 1. Twin counter-rotating octagonal shockwaves
           const rOuter = 16 + easeOut * 110;
           const rInner = 10 + easeOut * 74;
           ctx.save();
@@ -266,7 +253,6 @@ export const MechaVfxLayer: React.FC<MechaVfxLayerProps> = () => {
           ctx.stroke();
           ctx.restore();
 
-          // 2. Horizontal anamorphic optical cut
           if (t < 0.62) {
             const cutAlpha = Math.sin((t / 0.62) * Math.PI);
             const halfSpan = 56 + easeOut * 165;
@@ -283,7 +269,6 @@ export const MechaVfxLayer: React.FC<MechaVfxLayerProps> = () => {
             ctx.restore();
           }
 
-          // 3. Midpoint-displacement branching Electric-Cobalt / Cryo-Ice plasma lightning bolts
           if (t < 0.78) {
             const boltAlpha = Math.pow(1 - t / 0.78, 0.7);
             const flicker = 0.78 + 0.22 * Math.sin(age * 0.14);
@@ -292,7 +277,6 @@ export const MechaVfxLayer: React.FC<MechaVfxLayerProps> = () => {
             ctx.lineJoin = 'round';
 
             for (const bolt of fx.bolts) {
-              // Outer Electric-Cobalt optical aura
               ctx.globalAlpha = boltAlpha * 0.45 * flicker;
               ctx.strokeStyle = cobaltCore;
               for (const seg of bolt) {
@@ -302,7 +286,6 @@ export const MechaVfxLayer: React.FC<MechaVfxLayerProps> = () => {
                 ctx.lineTo(seg.x2, seg.y2);
                 ctx.stroke();
               }
-              // Mid Cryo-Blue glow
               ctx.globalAlpha = boltAlpha * 0.85 * flicker;
               ctx.strokeStyle = cryoAura;
               for (const seg of bolt) {
@@ -312,7 +295,6 @@ export const MechaVfxLayer: React.FC<MechaVfxLayerProps> = () => {
                 ctx.lineTo(seg.x2, seg.y2);
                 ctx.stroke();
               }
-              // Pure ice-white hot plasma core
               ctx.globalAlpha = boltAlpha * 0.98;
               ctx.strokeStyle = hotCore;
               for (const seg of bolt) {
@@ -324,7 +306,6 @@ export const MechaVfxLayer: React.FC<MechaVfxLayerProps> = () => {
               }
             }
 
-            // Impact flash at XP target
             const impR = 8 + easeOut * 20;
             ctx.globalAlpha = boltAlpha * 0.8;
             ctx.strokeStyle = cryoAura;
@@ -335,7 +316,6 @@ export const MechaVfxLayer: React.FC<MechaVfxLayerProps> = () => {
           }
         }
 
-        // Velocity shards (5 for routine, 14 for ceremony including subtle amber sparks)
         for (const s of fx.shards) {
           const sx = fx.x + s.vx * easeOut * 14;
           const sy = fx.y + s.vy * easeOut * 14 + t * t * 18;
@@ -421,7 +401,6 @@ export const MechaVfxLayer: React.FC<MechaVfxLayerProps> = () => {
         );
         bolts.push(secondary);
 
-        // Ripple WebGL Cut-Obsidian backdrop
         window.dispatchEvent(new CustomEvent('vossan:obsidian-pulse', { detail: { clientX: detail.x, clientY: detail.y } }));
       }
 
@@ -448,12 +427,14 @@ export const MechaVfxLayer: React.FC<MechaVfxLayerProps> = () => {
 
       if (detail.xpLabel) {
         const badgeId = `xp-${++counterRef.current}-${Date.now()}`;
+        const clampedX = Math.max(24, Math.min(Math.max(24, window.innerWidth - 132), detail.x + 12));
+        const clampedY = Math.max(24, Math.min(Math.max(24, window.innerHeight - 48), detail.y - 18));
         setBadges((prev) => [
           ...prev.slice(-4),
           {
             id: badgeId,
-            x: detail.x + 12,
-            y: detail.y - 18,
+            x: clampedX,
+            y: clampedY,
             label: detail.xpLabel!,
             color: baseColor,
           },
@@ -497,7 +478,7 @@ export const MechaVfxLayer: React.FC<MechaVfxLayerProps> = () => {
           key={badge.id}
           data-vfx-element="true"
           data-vfx-kind="xp-pop"
-          className="mecha-vfx-xp-pop"
+          className="obs-vfx-badge"
           style={{
             left: badge.x,
             top: badge.y,

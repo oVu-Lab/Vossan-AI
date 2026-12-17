@@ -23,10 +23,10 @@ const ObsidianPrismBackdrop = React.lazy(() => import('../marketing/ObsidianPris
 const MechaVfxLayer = React.lazy(() => import('../design-system/MechaVfxLayer'));
 
 const HERO_OUTCOMES = [
-  { label: 'Private locally', detail: 'Local IndexedDB vault', tone: '#00E599' },
+  { label: 'Private locally', detail: 'Stays on your device', tone: '#00E599' },
   { label: 'Zero lock-in', detail: 'Bring your own AI key', tone: '#2EE6FF' },
-  { label: 'Encrypted sync', detail: 'Optional AES-256-GCM', tone: '#1D6BFF' },
-  { label: 'Free forever', detail: '$0 local · Apache-2.0', tone: '#FF5A1F' },
+  { label: 'Encrypted sync', detail: 'Optional encrypted sync', tone: '#1D6BFF' },
+  { label: 'Free forever', detail: 'Free & open source', tone: '#FF5A1F' },
 ] as const;
 
 export const WelcomePage: React.FC = () => {
@@ -91,18 +91,18 @@ export const WelcomePage: React.FC = () => {
       <section
         ref={heroRef}
         aria-labelledby="hero-title"
-        className="relative max-w-7xl mx-auto px-4 sm:px-6 pt-12 sm:pt-16 pb-16"
+        className="obs-section relative max-w-7xl mx-auto px-4 sm:px-6"
       >
-        <div className="grid lg:grid-cols-12 gap-8 lg:gap-12 items-center">
-          <div className="lg:col-span-7 min-w-0 flex flex-col gap-6">
-            <div className="flex flex-wrap items-center gap-4">
+        <div className="obs-stack-module grid lg:grid-cols-12 items-center">
+          <div className="obs-stack-pad lg:col-span-7 min-w-0 flex flex-col">
+            <div className="obs-stack-group flex flex-wrap items-center">
               <span
                 data-testid="hero-anchor-slab"
                 className="obs-invert-slab px-3 py-1 font-mono text-xs font-bold uppercase tracking-[0.14em]"
               >
                 FREE · NO ACCOUNT
               </span>
-              <span className="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-[0.12em] text-[var(--obs-ink-secondary)]">
+              <span className="obs-stack-tight inline-flex items-center font-mono text-xs uppercase tracking-[0.12em] text-[var(--obs-ink-secondary)]">
                 <span
                   aria-hidden="true"
                   className="h-2 w-2 rounded-full bg-[#00E599] shadow-[0_0_8px_#00E599]"
@@ -132,12 +132,13 @@ export const WelcomePage: React.FC = () => {
               {POSITIONING.sub}
             </p>
 
-            {/* Primary Sealed Asymmetric-Chamfer Ignition Triggers */}
-            <div className="flex flex-col sm:flex-row sm:items-center gap-4 pt-2">
+            {/* Primary Sealed Asymmetric-Chamfer Ignition Triggers (Sole Focal Optical Sweep on Hero CTA) */}
+            <div className="obs-stack-group flex flex-col sm:flex-row sm:items-center pt-2">
               <LaunchCta
                 onLaunch={handleLaunch}
                 label="LAUNCH VOSSAN"
                 size="lg"
+                focalSweep
                 testId="welcome-launch"
                 magneticRef={magneticRef}
               />
@@ -146,7 +147,7 @@ export const WelcomePage: React.FC = () => {
                 data-testid="hero-try-live"
                 className="obs-chamfer-sm group inline-flex cursor-pointer select-none"
               >
-                <span className="obs-chamfer-sm-face inline-flex w-full items-center justify-center gap-2 min-h-[48px] px-6 font-mono text-sm font-semibold uppercase tracking-[0.12em] text-[var(--obs-ink)]">
+                <span className="obs-chamfer-sm-face obs-stack-tight inline-flex w-full items-center justify-center min-h-[48px] px-6 font-mono text-sm font-semibold uppercase tracking-[0.12em] text-[var(--obs-ink)]">
                   <span>TRY IT LIVE</span>
                   <ArrowDown className="w-4 h-4 text-[var(--obs-accent)] transition-transform group-hover:translate-y-0.5" aria-hidden="true" />
                 </span>
@@ -156,12 +157,12 @@ export const WelcomePage: React.FC = () => {
             {/* Clean 4-Column Human Outcomes Row on strict 4px Gestalt Scale */}
             <ul
               data-testid="hero-outcomes-row"
-              className="obs-well grid grid-cols-2 sm:grid-cols-4 gap-4 p-4"
+              className="obs-well obs-group-pad grid grid-cols-2 sm:grid-cols-4"
               aria-label="Core benefits"
             >
               {HERO_OUTCOMES.map((item) => (
-                <li key={item.label} className="flex flex-col gap-1 min-w-0">
-                  <div className="flex items-center gap-2">
+                <li key={item.label} className="obs-stack-micro flex flex-col min-w-0">
+                  <div className="obs-stack-tight flex items-center">
                     <span
                       aria-hidden="true"
                       className="h-2 w-2 shrink-0 rounded-[1px]"

@@ -109,18 +109,15 @@ function project3DPoint(
   cy: number,
   fov: number,
 ): { x: number; y: number; scale: number; z: number } {
-  // Rotate around Z
   const cz = Math.cos(rz);
   const sz = Math.sin(rz);
   const x1 = x * cz - y * sz;
   const y1 = x * sz + y * cz;
   const z1 = z;
-  // Rotate around X
   const cxr = Math.cos(rx);
   const sxr = Math.sin(rx);
   const y2 = y1 * cxr - z1 * sxr;
   const z2 = y1 * sxr + z1 * cxr;
-  // Rotate around Y
   const cyr = Math.cos(ry);
   const syr = Math.sin(ry);
   const x3 = x1 * cyr + z2 * syr;
@@ -148,11 +145,7 @@ function drawGyroCanvasFrame(
   ctx.save();
   ctx.globalCompositeOperation = isDark ? 'lighter' : 'source-over';
 
-  // Keep central readout zone unobstructed (>= 16px clearance outside central badge box)
-  const safeHalfW = Math.min(w * 0.34, 96);
-  const safeHalfH = Math.min(h * 0.28, 60);
-
-  // Perspective-projected tilted rotating sapphire & cryo-blue gyroscopic rings
+  // Full continuous 3D perspective-projected tilted rotating sapphire & cryo-blue gyroscopic rings
   const rings = [
     {
       radius: minDim * 0.43,
@@ -161,7 +154,7 @@ function drawGyroCanvasFrame(
       rz: 0.25,
       color: isDark ? '#1D6BFF' : '#0F52E8',
       width: 2.0,
-      alpha: isDark ? 0.82 : 0.68,
+      alpha: isDark ? 0.84 : 0.68,
     },
     {
       radius: minDim * 0.38,
@@ -179,14 +172,13 @@ function drawGyroCanvasFrame(
       rz: 0.65,
       color: isDark ? '#7CE8FF' : '#0284C7',
       width: 1.2,
-      alpha: isDark ? 0.52 : 0.48,
+      alpha: isDark ? 0.54 : 0.48,
     },
   ];
 
-  const segments = 64;
+  const segments = 72;
   for (const ring of rings) {
     ctx.beginPath();
-    let started = false;
     for (let i = 0; i <= segments; i += 1) {
       const a = (i / segments) * Math.PI * 2;
       const pt = project3DPoint(
@@ -200,18 +192,8 @@ function drawGyroCanvasFrame(
         cy,
         fov,
       );
-      const inSafeBox =
-        Math.abs(pt.x - cx) < safeHalfW && Math.abs(pt.y - cy) < safeHalfH;
-      if (inSafeBox) {
-        started = false;
-        continue;
-      }
-      if (!started) {
-        ctx.moveTo(pt.x, pt.y);
-        started = true;
-      } else {
-        ctx.lineTo(pt.x, pt.y);
-      }
+      if (i === 0) ctx.moveTo(pt.x, pt.y);
+      else ctx.lineTo(pt.x, pt.y);
     }
     ctx.strokeStyle = ring.color;
     ctx.globalAlpha = ring.alpha;
@@ -220,7 +202,7 @@ function drawGyroCanvasFrame(
   }
 
   // Cobalt plasma arcs snapping between outer left & right chamber emitters (strictly peripheral)
-  const emitterYPositions = [h * 0.24, h * 0.76];
+  const emitterYPositions = [h * 0.22, h * 0.78];
   for (let eIdx = 0; eIdx < emitterYPositions.length; eIdx += 1) {
     const ey = emitterYPositions[eIdx];
     const xStart = w * 0.10;
@@ -243,7 +225,6 @@ function drawGyroCanvasFrame(
     ctx.lineWidth = 1.4;
     ctx.stroke();
 
-    // Emitter anchor nodes
     ctx.fillStyle = isDark ? '#EDF9FF' : '#0F52E8';
     ctx.globalAlpha = 0.85;
     ctx.fillRect(xStart - 2.5, ey - 2.5, 5, 5);
@@ -257,7 +238,7 @@ function drawGyroCanvasFrame(
   const barGap = 4;
   const leftBarX = 18;
   const rightBarX = w - 22;
-  const startY = cy - ((barCount * (barW + barGap)) / 2);
+  const startY = cy - (barCount * (barW + barGap)) / 2;
 
   for (let i = 0; i < barCount; i += 1) {
     const by = startY + i * (barW + barGap);
@@ -269,6 +250,19 @@ function drawGyroCanvasFrame(
     ctx.fillRect(rightBarX - 4, by, 8, barW);
   }
 
+  // Soft radial destination-out depth vignette around central readout (zero harsh rectangular ring-chop)
+  ctx.globalCompositeOperation = 'destination-out';
+  ctx.globalAlpha = 1;
+  const maskR = minDim * 0.35;
+  const radialMask = ctx.createRadialGradient(cx, cy, minDim * 0.16, cx, cy, maskR);
+  radialMask.addColorStop(0, 'rgba(0, 0, 0, 0.96)');
+  radialMask.addColorStop(0.62, 'rgba(0, 0, 0, 0.68)');
+  radialMask.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = radialMask;
+  ctx.beginPath();
+  ctx.arc(cx, cy, maskR, 0, Math.PI * 2);
+  ctx.fill();
+
   ctx.restore();
 }
 
@@ -278,8 +272,19 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
   const gyroCanvasRef = useRef<HTMLCanvasElement>(null);
 
   const [isOpen, setIsOpen] = useState(false);
+  const [isDark, setIsDark] = useState(true);
   const [activeId, setActiveId] = useState<VaultChannelId>('habits');
   const activeChannel = CHANNELS.find((c) => c.id === activeId) ?? CHANNELS[0];
+
+  // Track dark/light theme for switch indicator LEDs
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const sync = () => setIsDark(document.documentElement.classList.contains('dark'));
+    sync();
+    const observer = new MutationObserver(sync);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    return () => observer.disconnect();
+  }, []);
 
   // Desktop fine-pointer 2.5D tilt (±4deg) & pointer-tracked rim specular (--mx/--my), zero React setState
   useEffect(() => {
@@ -300,7 +305,6 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
       el.style.setProperty('--mx', `${mx.toFixed(1)}%`);
       el.style.setProperty('--my', `${my.toFixed(1)}%`);
 
-      // Subtle ±4deg 2.5D tilt only on desktop
       if (window.innerWidth >= 1024) {
         const nx = Math.max(-1, Math.min(1, (mx - 50) / 50));
         const ny = Math.max(-1, Math.min(1, (my - 50) / 50));
@@ -350,19 +354,18 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
 
     let rafId = 0;
     const startTime = performance.now();
-    // Run active kinetic spin for 4.2s upon open/channel change, then settle cleanly to 0fps idle!
     const ACTIVE_WINDOW_MS = 4200;
 
     const renderFrame = (now: number) => {
       rafId = 0;
-      const isDark = document.documentElement.classList.contains('dark');
-      const accentHex = isDark ? activeChannel.accent : activeChannel.accentLight;
+      const darkNow = document.documentElement.classList.contains('dark');
+      const accentHex = darkNow ? activeChannel.accent : activeChannel.accentLight;
       const elapsed = now - startTime;
       const tSec = reducedMotion ? 1.15 : elapsed / 1000;
 
       ctx.save();
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      drawGyroCanvasFrame(ctx, cssW, cssH, tSec, isDark, accentHex, activeChannel.pct);
+      drawGyroCanvasFrame(ctx, cssW, cssH, tSec, darkNow, accentHex, activeChannel.pct);
       ctx.restore();
 
       if (!reducedMotion && elapsed < ACTIVE_WINDOW_MS && !document.hidden) {
@@ -393,7 +396,7 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
     const nextOpen = !isOpen;
     setIsOpen(nextOpen);
     playInterfaceSound(nextOpen ? 'burst' : 'toggle');
-    fireVaultVfx(e.currentTarget, nextOpen ? 'ceremony' : 'routine', '#2EE6FF');
+    fireVaultVfx(e.currentTarget, nextOpen ? 'ceremony' : 'routine', isDark ? '#2EE6FF' : '#0F52E8');
   };
 
   const handleSelectChannel = (ch: VaultChannel, e: React.MouseEvent<HTMLButtonElement>) => {
@@ -401,12 +404,12 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
     setActiveId(ch.id);
     setIsOpen(true);
     playInterfaceSound(wasClosed ? 'burst' : 'confirm');
-    fireVaultVfx(e.currentTarget, wasClosed ? 'ceremony' : 'routine', ch.accent);
+    fireVaultVfx(e.currentTarget, wasClosed ? 'ceremony' : 'routine', isDark ? ch.accent : ch.accentLight);
   };
 
   return (
     <div
-      className={`relative mx-auto w-full max-w-[440px] flex flex-col gap-4 ${poweredOn ? 'opacity-100' : 'opacity-0'}`}
+      className={`obs-stack-group relative mx-auto w-full max-w-[440px] flex flex-col ${poweredOn ? 'opacity-100' : 'opacity-0'}`}
       data-testid="welcome-command-core"
       style={{ perspective: 960 }}
     >
@@ -417,24 +420,26 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
         data-vault-open={isOpen ? 'true' : 'false'}
         className="obs-chamfer obs-pointer-reactive obs-vault-tilt relative w-full"
       >
-        <div className="obs-chamfer-face p-6 flex flex-col gap-4">
+        <div className="obs-chamfer-face obs-panel-pad flex flex-col">
           {/* Top Machined Status Header */}
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
+          <div className="obs-stack-tight flex items-center justify-between">
+            <div className="obs-stack-tight flex items-center">
               <span
                 aria-hidden="true"
                 className="h-2 w-2 rounded-full"
                 style={{
-                  backgroundColor: isOpen ? '#2EE6FF' : '#1D6BFF',
-                  boxShadow: isOpen ? '0 0 10px #2EE6FF' : '0 0 8px #1D6BFF',
+                  backgroundColor: isOpen ? (isDark ? '#2EE6FF' : '#0284C7') : isDark ? '#1D6BFF' : '#0F52E8',
+                  boxShadow: isOpen
+                    ? `0 0 10px ${isDark ? '#2EE6FF' : '#0284C7'}`
+                    : `0 0 8px ${isDark ? '#1D6BFF' : '#0F52E8'}`,
                 }}
               />
               <span className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--obs-ink)]">
                 {isOpen ? 'VAULT UNLOCKED' : 'ARMOR VAULT'}
               </span>
             </div>
-            <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--obs-ink-muted)]">
-              {isOpen ? activeChannel.label : 'CLICK TO UNLOCK'}
+            <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--obs-accent)]">
+              {isOpen ? activeChannel.label : 'STANDBY'}
             </span>
           </div>
 
@@ -467,7 +472,7 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
               }}
             />
 
-            {/* Layer 1: Live 3D-Gyro & Plasma Optical Canvas (ABOVE L1 backing, BELOW centered readout) */}
+            {/* Layer 1: Live 3D-Gyro & Plasma Optical Canvas (soft radial depth vignette, zero rectangular chop) */}
             <canvas
               ref={gyroCanvasRef}
               aria-hidden="true"
@@ -477,14 +482,14 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
               }`}
             />
 
-            {/* Layer 2: Unobstructed Centered Telemetry Readout (>= 16px clearance from gyro & bars) */}
+            {/* Layer 2: Unobstructed Borderless Floating Telemetry Readout */}
             <div
               data-testid="armor-vault-readout"
               className={`pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center px-8 text-center transition-all duration-300 ${
                 isOpen ? 'opacity-100 scale-100' : 'opacity-0 scale-95'
               }`}
             >
-              <div className="obs-readout-plate px-4 py-3">
+              <div className="obs-readout-floating px-4 py-3">
                 <span className="block font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--obs-accent)]">
                   {activeChannel.label}
                 </span>
@@ -546,7 +551,6 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
                   stroke="url(#obsCatchlight)"
                   strokeWidth="1.5"
                 />
-                {/* Recessed armor plate seam line */}
                 <polyline
                   points="36,36 146,36 158,48 158,264 36,264"
                   fill="none"
@@ -554,7 +558,6 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
                   strokeOpacity="0.22"
                   strokeWidth="1"
                 />
-                {/* 3 precision 45-degree angled louver vent cutouts */}
                 {[0, 1, 2].map((idx) => {
                   const y0 = 76 + idx * 18;
                   return (
@@ -568,10 +571,8 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
                     />
                   );
                 })}
-                {/* Recessed hexagonal fastener sockets */}
                 <polygon points="34,274 40,270 46,274 46,281 40,285 34,281" fill="var(--obs-l0)" stroke="var(--obs-rim-ice)" strokeOpacity="0.45" strokeWidth="0.8" />
                 <polygon points="136,274 142,270 148,274 148,281 142,285 136,281" fill="var(--obs-l0)" stroke="var(--obs-rim-ice)" strokeOpacity="0.45" strokeWidth="0.8" />
-                {/* Left interlocking center latch bar */}
                 <polygon
                   points="132,146 162,146 162,166 132,166 126,160 126,152"
                   fill="var(--obs-l0)"
@@ -595,7 +596,6 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
                   stroke="url(#obsCatchlight)"
                   strokeWidth="1.5"
                 />
-                {/* Recessed armor plate seam line */}
                 <polyline
                   points="324,36 214,36 202,48 202,264 324,264"
                   fill="none"
@@ -603,7 +603,6 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
                   strokeOpacity="0.22"
                   strokeWidth="1"
                 />
-                {/* 3 precision 45-degree angled louver vent cutouts */}
                 {[0, 1, 2].map((idx) => {
                   const y0 = 186 + idx * 18;
                   return (
@@ -617,10 +616,8 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
                     />
                   );
                 })}
-                {/* Recessed hexagonal fastener sockets */}
                 <polygon points="314,30 320,26 326,30 326,37 320,41 314,37" fill="var(--obs-l0)" stroke="var(--obs-rim-ice)" strokeOpacity="0.45" strokeWidth="0.8" />
                 <polygon points="212,30 218,26 224,30 224,37 218,41 212,37" fill="var(--obs-l0)" stroke="var(--obs-rim-ice)" strokeOpacity="0.45" strokeWidth="0.8" />
-                {/* Right interlocking center latch bar with subtle Signal Amber safety dot */}
                 <polygon
                   points="198,146 228,146 234,152 234,160 228,166 198,166"
                   fill="var(--obs-l0)"
@@ -667,12 +664,40 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
                 ))}
               </g>
             </svg>
+
+            {/* Layer 4: Sleek Recessed Standby Optical Lock Emblem & Live Telemetry Preview (fades smoothly on unlock) */}
+            <div
+              data-testid="armor-vault-standby"
+              aria-hidden={isOpen}
+              className={`pointer-events-none absolute inset-0 z-40 flex items-center justify-center p-4 transition-all duration-200 ${
+                isOpen ? 'opacity-0 scale-95' : 'opacity-100 scale-100'
+              }`}
+            >
+              <div className="obs-chamfer-sm max-w-[248px] w-full">
+                <div className="obs-chamfer-sm-face obs-stack-tight px-4 py-3 flex flex-col items-center text-center">
+                  <span className="obs-stack-tight inline-flex items-center font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--obs-accent)]">
+                    <span
+                      aria-hidden="true"
+                      className="h-2 w-2 rounded-full bg-[var(--obs-cryo)] shadow-[0_0_8px_var(--obs-cryo)]"
+                    />
+                    <span>ARMOR VAULT · STANDBY</span>
+                  </span>
+                  <span className="font-mono text-xs font-bold tabular-nums tracking-[0.06em] text-[var(--obs-ink)]">
+                    87% · 2h 14m · LV 12
+                  </span>
+                  <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--obs-ink-secondary)]">
+                    CLICK TO UNLOCK
+                  </span>
+                </div>
+              </div>
+            </div>
           </button>
 
           {/* 3 Physical Machined Rocker Switches (HABITS / FOCUS / LEVEL) */}
-          <div className="grid grid-cols-3 gap-2">
+          <div className="obs-stack-tight grid grid-cols-3">
             {CHANNELS.map((ch) => {
               const locked = isOpen && activeId === ch.id;
+              const indicatorColor = locked ? '#EDF9FF' : isDark ? ch.accent : ch.accentLight;
               return (
                 <button
                   key={ch.id}
@@ -684,16 +709,17 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
                   onClick={(e) => handleSelectChannel(ch, e)}
                   className="obs-switch p-3 text-left cursor-pointer"
                 >
-                  <div className="flex items-center justify-between gap-1">
+                  <div className="obs-stack-micro flex items-center justify-between">
                     <span className="font-mono text-[10px] font-bold tracking-[0.14em] uppercase">
                       {ch.label}
                     </span>
                     <span
                       aria-hidden="true"
+                      data-testid={`core-switch-led-${ch.id}`}
                       className="h-2 w-2 shrink-0 rounded-[1px]"
                       style={{
-                        backgroundColor: locked ? '#EDF9FF' : ch.accent,
-                        boxShadow: locked ? '0 0 8px #EDF9FF' : `0 0 6px ${ch.accent}`,
+                        backgroundColor: indicatorColor,
+                        boxShadow: locked ? '0 0 8px #EDF9FF' : `0 0 6px ${indicatorColor}`,
                       }}
                     />
                   </div>

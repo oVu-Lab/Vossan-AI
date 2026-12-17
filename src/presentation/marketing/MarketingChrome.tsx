@@ -27,6 +27,7 @@ export const LaunchCta: React.FC<{
   label?: string;
   mobileLabel?: string;
   size?: 'sm' | 'lg';
+  focalSweep?: boolean;
   className?: string;
   testId?: string;
   magneticRef?: React.Ref<HTMLButtonElement>;
@@ -35,34 +36,44 @@ export const LaunchCta: React.FC<{
   label = 'LAUNCH VOSSAN',
   mobileLabel,
   size = 'sm',
+  focalSweep = false,
   className = '',
   testId,
   magneticRef,
 }) => {
-  const outerCls = `obs-cta group relative inline-flex cursor-pointer select-none ${
-    size === 'lg' ? 'obs-cta-lg' : 'obs-cta-compact'
+  const outerCls = `group relative inline-flex cursor-pointer select-none ${
+    focalSweep ? 'obs-cta obs-cta-focal' : size === 'lg' ? 'obs-cta' : 'obs-cta-header'
   } ${className}`;
 
-  const faceCls = `obs-cta-face relative inline-flex w-full items-center justify-center gap-2 font-mono uppercase tracking-[0.12em] font-bold whitespace-nowrap ${
+  const faceCls = `obs-cta-face obs-stack-tight relative z-10 inline-flex w-full items-center justify-center font-mono uppercase tracking-[0.12em] font-bold whitespace-nowrap ${
     size === 'lg' ? 'min-h-[48px] px-8 text-sm' : 'min-h-[40px] px-4 text-xs'
   }`;
 
   const inner = (
-    <span className={faceCls}>
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute left-1 top-2 bottom-2 w-[3px] bg-[#FF5A1F] shadow-[0_0_8px_rgba(255,90,31,0.65)]"
-      />
-      <Rocket className="w-4 h-4 shrink-0 relative z-10 text-[#2EE6FF]" aria-hidden="true" />
-      {mobileLabel ? (
-        <>
-          <span className="sm:hidden relative z-10">{mobileLabel}</span>
-          <span className="hidden sm:inline relative z-10">{label}</span>
-        </>
-      ) : (
-        <span className="relative z-10">{label}</span>
+    <>
+      {focalSweep && (
+        <span
+          aria-hidden="true"
+          data-testid="hero-focal-beam"
+          className="obs-focal-beam pointer-events-none"
+        />
       )}
-    </span>
+      <span className={faceCls}>
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute left-1 top-2 bottom-2 w-[3px] bg-[#FF5A1F] shadow-[0_0_8px_rgba(255,90,31,0.65)]"
+        />
+        <Rocket className="w-4 h-4 shrink-0 relative z-10 text-[#2EE6FF]" aria-hidden="true" />
+        {mobileLabel ? (
+          <>
+            <span className="sm:hidden relative z-10">{mobileLabel}</span>
+            <span className="hidden sm:inline relative z-10">{label}</span>
+          </>
+        ) : (
+          <span className="relative z-10">{label}</span>
+        )}
+      </span>
+    </>
   );
 
   if (onLaunch) {
@@ -161,7 +172,7 @@ export const MarketingHeader: React.FC<{ onLaunch?: () => void }> = ({ onLaunch 
           <span className="font-hud text-sm font-bold tracking-[0.2em] text-[var(--obs-ink)]">
             VOSSAN
           </span>
-          <span className="hidden lg:inline-flex obs-invert-slab px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-[0.14em]">
+          <span className="hidden lg:inline-flex obs-invert-slab px-2 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.14em]">
             LOCAL OS
           </span>
         </Link>
@@ -176,7 +187,7 @@ export const MarketingHeader: React.FC<{ onLaunch?: () => void }> = ({ onLaunch 
               <NavLink key={item.to} to={item.to} className={linkCls}>
                 {({ isActive }) => (
                   <>
-                    {isActive && <span aria-hidden="true" className="h-1.5 w-1.5 bg-[#FF5A1F]" />}
+                    {isActive && <span aria-hidden="true" className="h-2 w-2 bg-[#FF5A1F]" />}
                     <span>{item.label}</span>
                   </>
                 )}
@@ -252,7 +263,7 @@ export const MarketingHeader: React.FC<{ onLaunch?: () => void }> = ({ onLaunch 
       </span>
 
       <Sheet open={menuOpen} onClose={() => setMenuOpen(false)} title="Navigation">
-        <nav aria-label="Mobile primary" className="flex flex-col gap-2">
+        <nav aria-label="Mobile primary" className="obs-stack-tight flex flex-col">
           {[...MARKETING_NAV, { to: '/contact', label: 'Contact' }, { to: '/legal', label: 'Policies' }].map((item) => (
             <Link
               key={item.to}
@@ -344,8 +355,8 @@ export const SectionTitle: React.FC<{ code: string; title: string; id?: string; 
   sub,
   kicker,
 }) => (
-  <div className="flex flex-col gap-4 max-w-3xl">
-    <div className="flex items-center gap-4">
+  <div className="obs-stack-group flex flex-col max-w-3xl">
+    <div className="obs-stack-group flex items-center">
       <span className="obs-invert-slab px-3 py-1 font-mono text-[11px] font-bold uppercase tracking-[0.14em]">
         {kicker ? `${code} · ${kicker}` : code}
       </span>
@@ -377,13 +388,13 @@ export const MarketingFooter: React.FC = () => (
           'linear-gradient(90deg, transparent 0%, rgba(29, 107, 255, 0.55) 28%, rgba(46, 230, 255, 0.78) 56%, transparent 100%)',
       }}
     />
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 flex flex-col gap-4">
-      <div className="grid gap-4 sm:grid-cols-[1fr_auto] items-start">
+    <div className="obs-stack-group max-w-7xl mx-auto px-4 sm:px-6 py-8 flex flex-col">
+      <div className="obs-stack-group grid sm:grid-cols-[1fr_auto] items-start">
         <nav aria-label="Feature pages">
           <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--obs-ink-muted)] mb-2">
             Modules
           </p>
-          <ul className="flex flex-wrap gap-1">
+          <ul className="obs-stack-micro flex flex-wrap">
             {FEATURE_MODULES.map((m) => (
               <li key={m.slug}>
                 <Link
@@ -400,7 +411,7 @@ export const MarketingFooter: React.FC = () => (
           href={GITHUB_URL}
           target="_blank"
           rel="noopener noreferrer"
-          className="obs-switch inline-flex items-center gap-2 min-h-[44px] sm:min-h-[36px] px-4 font-mono text-xs uppercase tracking-[0.1em]"
+          className="obs-switch obs-stack-tight inline-flex items-center min-h-[44px] sm:min-h-[36px] px-4 font-mono text-xs uppercase tracking-[0.1em]"
         >
           <Github className="w-4 h-4 text-[var(--obs-accent)]" aria-hidden="true" />
           <span>GitHub · Open source · {LICENSE_NAME}</span>

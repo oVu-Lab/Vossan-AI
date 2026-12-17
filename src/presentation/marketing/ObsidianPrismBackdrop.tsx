@@ -23,9 +23,10 @@ void main() {
 }
 `;
 
-// 6 sweeping macro diagonal obsidian crystal planes with distinct 3D normals N_facet,
-// 3D pointer specular point light, cool top-left directional rim light, razor ice-blue/cobalt
-// refraction ridges along cut seams, and expanding 560ms refractive shockwave.
+// Exact 2-level BSP partition carving 6 sweeping macro diagonal obsidian crystal facets.
+// Every cut line is evaluated ONLY within its parent half-space so glowing ice-blue / cobalt
+// refraction ridges appear EXCLUSIVELY along real facet boundaries where two distinct 3D normals meet
+// (zero ghost seam lines slicing across flat planes).
 const FRAG_SRC = `
 precision highp float;
 varying vec2 v_uv;
@@ -46,39 +47,54 @@ void main() {
   float aspect = u_res.x / max(u_res.y, 1.0);
   vec2 p = vec2((uv.x - 0.5) * aspect, uv.y - 0.5);
 
-  // 5 architectural diagonal cut planes carving 6 sweeping macro obsidian crystal facets
-  float d1 = signedLineDist(p, vec2(-0.95, -0.45), vec2(0.45, 0.72));
-  float d2 = signedLineDist(p, vec2(-0.32, -0.68), vec2(0.92, 0.34));
-  float d3 = signedLineDist(p, vec2(0.18, -0.62), vec2(-0.62, 0.66));
-  float d4 = signedLineDist(p, vec2(0.68, -0.58), vec2(-0.14, 0.72));
-  float d5 = signedLineDist(p, vec2(-0.82, 0.14), vec2(0.88, -0.18));
+  // Level 0 root diagonal split dividing the viewport into two macro crystal half-spaces
+  float dRoot = signedLineDist(p, vec2(-0.78, -0.54), vec2(0.76, 0.56));
 
-  // Assign each region a distinct tilted 3D obsidian facet normal & base reflectance
-  vec3 N = normalize(vec3(-0.18, -0.14, 0.97));
-  float facetId = 0.0;
+  vec3 N;
+  float facetShift;
+  float seamDist = abs(dRoot);
 
-  if (d1 < 0.0 && d3 > 0.0) {
-    N = normalize(vec3(-0.34, -0.24, 0.91));
-    facetId = 1.0;
-  } else if (d2 > 0.0 && d4 > 0.0) {
-    N = normalize(vec3(0.32, -0.22, 0.92));
-    facetId = 2.0;
-  } else if (d3 <= 0.0 && d5 > 0.0) {
-    N = normalize(vec3(-0.26, 0.28, 0.92));
-    facetId = 3.0;
-  } else if (d4 <= 0.0 && d5 <= 0.0) {
-    N = normalize(vec3(0.38, 0.22, 0.90));
-    facetId = 4.0;
-  } else if (d2 <= 0.0 && d1 >= 0.0) {
-    N = normalize(vec3(0.12, -0.34, 0.93));
-    facetId = 5.0;
+  if (dRoot < 0.0) {
+    // Upper-right half-space -> Level 1 split
+    float dA = signedLineDist(p, vec2(-0.14, -0.66), vec2(0.42, 0.64));
+    seamDist = min(seamDist, abs(dA));
+    if (dA < 0.0) {
+      // Level 2 split inside upper-center crystal wing
+      float dA2 = signedLineDist(p, vec2(-0.85, -0.06), vec2(0.55, -0.28));
+      seamDist = min(seamDist, abs(dA2));
+      if (dA2 < 0.0) {
+        N = normalize(vec3(-0.34, -0.24, 0.91));
+        facetShift = 0.14;
+      } else {
+        N = normalize(vec3(0.14, -0.34, 0.93));
+        facetShift = 0.27;
+      }
+    } else {
+      N = normalize(vec3(0.34, -0.20, 0.92));
+      facetShift = 0.22;
+    }
   } else {
-    N = normalize(vec3(-0.12, 0.16, 0.98));
-    facetId = 6.0;
+    // Lower-left half-space -> Level 1 split
+    float dB = signedLineDist(p, vec2(0.24, -0.64), vec2(-0.44, 0.66));
+    seamDist = min(seamDist, abs(dB));
+    if (dB < 0.0) {
+      N = normalize(vec3(-0.28, 0.28, 0.92));
+      facetShift = 0.06;
+    } else {
+      // Level 2 split inside lower-right crystal wing
+      float dB2 = signedLineDist(p, vec2(-0.42, 0.24), vec2(0.96, -0.06));
+      seamDist = min(seamDist, abs(dB2));
+      if (dB2 < 0.0) {
+        N = normalize(vec3(-0.10, 0.16, 0.98));
+        facetShift = 0.11;
+      } else {
+        N = normalize(vec3(0.36, 0.22, 0.91));
+        facetShift = 0.20;
+      }
+    }
   }
 
-  // Distance to nearest crystal seam for razor ice-blue / cobalt refraction ridge
-  float seamDist = min(abs(d1), min(abs(d2), min(abs(d3), min(abs(d4), abs(d5)))));
+  // Razor ice-blue / cobalt refraction ridge strictly along exact BSP facet boundaries
   float ridgeSharp = exp(-seamDist * 260.0);
   float ridgeGlow = exp(-seamDist * 38.0);
 
@@ -110,13 +126,6 @@ void main() {
     shockRing = band * fade;
   }
 
-  // Facet-dependent contrast bias so adjacent obsidian crystal planes flip cleanly across seams
-  float facetShift = (facetId == 1.0) ? 0.14 :
-                     (facetId == 2.0) ? 0.24 :
-                     (facetId == 3.0) ? 0.05 :
-                     (facetId == 4.0) ? 0.19 :
-                     (facetId == 5.0) ? 0.28 : 0.09;
-
   vec3 color;
   if (u_dark > 0.5) {
     // Dark Mode: Cut-Obsidian (#040814 -> #0D1C36 -> #172E54) + Electric Cobalt (#1D6BFF) + Ice-Blue (#7CE8FF)
@@ -130,14 +139,12 @@ void main() {
     vec3 base = mix(obsidianDeep, obsidianMid, smoothstep(0.06, 0.64, shade));
     base = mix(base, obsidianLit, smoothstep(0.58, 1.0, shade));
 
-    // Specular sheen & cobalt refraction ridges
     float ridgeMod = 0.36 + 0.64 * atten;
     color = base
       + cobalt * (specDir * 0.16 + specPtr * 0.26 + ridgeGlow * 0.12 * ridgeMod)
       + iceBlue * (ridgeSharp * 0.48 * ridgeMod + specPtr * 0.13)
       + mix(cobalt, iceBlue, 0.55) * shockRing * 0.48;
 
-    // Subtle edge vignette to preserve crisp obsidian void framing
     float vig = smoothstep(1.35, 0.32, length(p));
     color *= mix(0.68, 1.0, vig);
   } else {
@@ -188,18 +195,17 @@ function drawCanvas2DFallback(
 ) {
   ctx.clearRect(0, 0, w, h);
 
-  // Base void / ceramic fill
   ctx.fillStyle = isDark ? '#040814' : '#E8EFF8';
   ctx.fillRect(0, 0, w, h);
 
-  // 6 macro diagonal obsidian crystal planes
+  // 6 exact non-overlapping crystal facets matching the 2-level BSP topology
   const planes: Array<{ pts: [number, number][]; shift: number }> = [
-    { pts: [[0, 0], [0.52, 0], [0.22, 0.58], [0, 0.44]], shift: 0.16 },
-    { pts: [[0.52, 0], [1, 0], [1, 0.42], [0.46, 0.66], [0.22, 0.58]], shift: 0.28 },
-    { pts: [[0, 0.44], [0.22, 0.58], [0.38, 1], [0, 1]], shift: 0.07 },
+    { pts: [[0, 0], [0.52, 0], [0.22, 0.58], [0, 0.44]], shift: 0.14 },
+    { pts: [[0.52, 0], [1, 0], [1, 0.42], [0.46, 0.66], [0.22, 0.58]], shift: 0.27 },
+    { pts: [[0, 0.44], [0.22, 0.58], [0.38, 1], [0, 1]], shift: 0.06 },
     { pts: [[0.22, 0.58], [0.46, 0.66], [0.76, 1], [0.38, 1]], shift: 0.22 },
-    { pts: [[0.46, 0.66], [1, 0.42], [1, 0.82], [0.76, 1]], shift: 0.12 },
-    { pts: [[0.76, 1], [1, 0.82], [1, 1]], shift: 0.24 },
+    { pts: [[0.46, 0.66], [1, 0.42], [1, 0.82], [0.76, 1]], shift: 0.11 },
+    { pts: [[0.76, 1], [1, 0.82], [1, 1]], shift: 0.20 },
   ];
 
   const lx = px * w;
@@ -243,7 +249,6 @@ function drawCanvas2DFallback(
     ctx.fillStyle = grad;
     ctx.fill();
 
-    // Razor ice-blue / sapphire refraction ridge along facet seams
     ctx.strokeStyle = isDark
       ? `rgba(124, 232, 255, ${(0.18 + atten * 0.34).toFixed(3)})`
       : `rgba(15, 82, 232, ${(0.14 + atten * 0.22).toFixed(3)})`;
@@ -251,7 +256,6 @@ function drawCanvas2DFallback(
     ctx.stroke();
   }
 
-  // Pointer-tracked 3D specular reflection bloom
   const rad = Math.max(w, h) * 0.42;
   const specGrad = ctx.createRadialGradient(lx, ly, 0, lx, ly, rad);
   if (isDark) {
@@ -266,7 +270,6 @@ function drawCanvas2DFallback(
   ctx.fillStyle = specGrad;
   ctx.fillRect(0, 0, w, h);
 
-  // Expanding refractive shockwave on vossan:obsidian-pulse
   if (pulseProgress > 0 && pulseProgress < 1) {
     const r = pulseProgress * Math.hypot(w, h) * 0.72;
     const alpha = (1 - pulseProgress) * 0.55;
