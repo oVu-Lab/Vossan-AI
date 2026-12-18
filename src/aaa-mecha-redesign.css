@@ -226,8 +226,22 @@
 }
 
 .dark .hud-plate-fill,
+.dark .vossan-cockpit-stage {
+  background-color: rgba(7, 10, 17, 0.80);
+  background-image:
+    radial-gradient(940px ellipse at 16% 12%, rgba(0, 240, 255, 0.105) 0%, rgba(0, 160, 220, 0.035) 40%, transparent 66%),
+    radial-gradient(760px ellipse at 88% 84%, rgba(255, 90, 31, 0.085) 0%, transparent 56%),
+    linear-gradient(158deg, rgba(20, 27, 42, 0.62) 0%, rgba(7, 10, 17, 0.78) 54%, rgba(5, 6, 10, 0.84) 100%);
+}
 
 :root:not(.dark) .hud-plate-fill,
+:root:not(.dark) .vossan-cockpit-stage {
+  background-color: rgba(246, 249, 253, 0.84);
+  background-image:
+    radial-gradient(920px ellipse at 18% 12%, rgba(20, 86, 198, 0.075) 0%, transparent 60%),
+    radial-gradient(720px ellipse at 86% 84%, rgba(234, 88, 12, 0.055) 0%, transparent 56%),
+    linear-gradient(160deg, rgba(248, 250, 254, 0.86) 0%, rgba(242, 246, 252, 0.80) 100%);
+}
 
 .vossan-mecha-visor-underlay {
   opacity: 0.85;
@@ -241,8 +255,34 @@
 /* 2. Kinetic Anime-Mecha Index Ribbons & Micro-Plates (ZERO White Slabs)     */
 /* -------------------------------------------------------------------------- */
 .endfield-invert-plate,
+.vossan-index-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 2.5px 11px 2.5px 8px;
+  background: var(--mecha-plate-invert-bg);
+  color: var(--mecha-plate-invert-ink);
+  border: 1px solid #0A101D;
+  border-left: 3px solid var(--endfield-signal);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  line-height: 1.35;
+  clip-path: polygon(0 0, 100% 0, calc(100% - var(--vossan-cut-chip)) 100%, 0 100%);
+  box-shadow: none;
+}
 
 .dark .endfield-invert-plate,
+.dark .vossan-index-tag {
+  background: var(--mecha-plate-invert-bg);
+  color: var(--mecha-plate-invert-ink);
+  font-weight: 800;
+  border: 1px solid #E8F5FF;
+  border-left: 3px solid var(--endfield-signal);
+  box-shadow: inset 0 1px 0 #FFFFFF;
+}
 
 /* Kinetic Slanted Mecha Ribbon (skewX(-10deg) with crisp counter-skewed inner text) */
 .vossan-mecha-ribbon {
@@ -2974,7 +3014,7 @@ html[data-hud-intensity='minimal'] .vossan-wave-echo {
 
 
 /* ========================================================================== */
-/* Cut-Obsidian x Electric-Cobalt AAA Mecha OS Design System                  */
+/* Cleaved Obsidian x Optical Cobalt — Unified 3-Primitive Design System      */
 /* ========================================================================== */
 :root {
   --sp-micro: 4px;
@@ -2984,32 +3024,30 @@ html[data-hud-intensity='minimal'] .vossan-wave-echo {
   --sp-module: 32px;
   --sp-section: 64px;
 
-  /* Light Mode: Honed Studio Ceramic & Pitch-Black Cut-Obsidian Hardware */
+  /* Light Mode: Honed Studio Ceramic + Jet-Obsidian Hardware Accents */
   --obs-l0: #EEF1F5;
-  --obs-l1: #E2E8F0;
+  --obs-l1: #E3E9F2;
   --obs-slab-top: #FFFFFF;
-  --obs-l2-bg: linear-gradient(160deg, #FFFFFF 0%, #F7F9FC 100%);
-  --obs-l2-sub: linear-gradient(160deg, #F8FAFC 0%, #EFF3F8 100%);
-  --obs-stage-bg: linear-gradient(156deg, rgba(255, 255, 255, 0.86) 0%, rgba(244, 248, 254, 0.90) 54%, rgba(235, 241, 250, 0.94) 100%);
-  --obs-bevel-key: linear-gradient(135deg, #0F52E8 0%, rgba(56, 189, 248, 0.72) 20%, rgba(15, 82, 232, 0.24) 46%, rgba(6, 8, 13, 0.12) 76%, rgba(6, 8, 13, 0.22) 100%);
-  --obs-plate-shadow: drop-shadow(0 18px 28px rgba(6, 8, 13, 0.15));
-  --obs-blade-shadow: drop-shadow(0 10px 18px rgba(6, 8, 13, 0.13));
+  --obs-l2-bg: linear-gradient(158deg, #FFFFFF 0%, #F4F7FC 100%);
+  --obs-stage-bg: linear-gradient(156deg, rgba(255, 255, 255, 0.88) 0%, rgba(244, 248, 254, 0.92) 56%, rgba(235, 241, 250, 0.95) 100%);
+  /* Single Key-Light Optical Rule: top-left knife-edge catchlight fading to subtle shadow bottom-right */
+  --obs-bevel-key: linear-gradient(135deg, #0F52E8 0%, rgba(56, 189, 248, 0.65) 18%, rgba(15, 82, 232, 0.16) 44%, rgba(6, 8, 13, 0.08) 78%, rgba(6, 8, 13, 0.16) 100%);
+  --obs-plate-shadow: drop-shadow(0 18px 30px rgba(6, 8, 13, 0.13));
+  --obs-blade-shadow: drop-shadow(0 10px 18px rgba(6, 8, 13, 0.12));
   --obs-cobalt: #0F52E8;
   --obs-cryo: #0B43C2;
   --obs-ice: #FFFFFF;
   --obs-emerald: #047857;
   --obs-accent: #0F52E8;
-  --obs-ink: #06080D;
+  --obs-ink: #07090E;
   --obs-ink-secondary: #243044;
   --obs-ink-muted: #475569;
-  --obs-hairline: rgba(15, 23, 42, 0.18);
-  --obs-rim-muted: rgba(15, 82, 232, 0.34);
-  --obs-rim-grad: linear-gradient(135deg, #0F52E8 0%, #38BDF8 34%, rgba(15, 82, 232, 0.24) 72%, rgba(6, 8, 13, 0.18) 100%);
-  --obs-heat-0: rgba(6, 8, 13, 0.09);
-  --obs-bevel-in: inset 0 1px 0 #FFFFFF, inset 1px 0 0 rgba(15, 82, 232, 0.16);
-  --obs-c22: polygon(22px 0, 100% 0, 100% calc(100% - 22px), calc(100% - 22px) 100%, 0 100%, 0 22px);
-  --obs-c20: polygon(20.5px 0, 100% 0, 100% calc(100% - 20.5px), calc(100% - 20.5px) 100%, 0 100%, 0 20.5px);
-  --obs-c12: polygon(12.5px 0, 100% 0, 100% calc(100% - 12.5px), calc(100% - 12.5px) 100%, 0 100%, 0 12.5px);
+  --obs-hairline: rgba(15, 23, 42, 0.15);
+  --obs-rim-muted: rgba(15, 82, 232, 0.28);
+  --obs-rim-grad: linear-gradient(135deg, #0F52E8 0%, #38BDF8 30%, rgba(15, 82, 232, 0.18) 68%, rgba(6, 8, 13, 0.14) 100%);
+  --obs-bevel-in: inset 0 1px 0 #FFFFFF, inset 1px 0 0 rgba(15, 82, 232, 0.14);
+  --obs-c18: polygon(18px 0, 100% 0, 100% calc(100% - 18px), calc(100% - 18px) 100%, 0 100%, 0 18px);
+  --obs-c16: polygon(16.5px 0, 100% 0, 100% calc(100% - 16.5px), calc(100% - 16.5px) 100%, 0 100%, 0 16.5px);
   --obs-c10: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
   --obs-c9: polygon(8.5px 0, 100% 0, 100% calc(100% - 8.5px), calc(100% - 8.5px) 100%, 0 100%, 0 8.5px);
   --obs-c8: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
@@ -3018,29 +3056,27 @@ html[data-hud-intensity='minimal'] .vossan-wave-echo {
 }
 
 .dark {
-  /* Dark Mode: Honed Volcanic Cut-Obsidian Glass x Electric-Cobalt Mecha OS */
+  /* Dark Mode: Hand-Cleaved Volcanic Black Glass x Optical Cobalt */
   --obs-l0: #030407;
-  --obs-l1: #05070C;
-  --obs-slab-top: #0C111C;
-  --obs-l2-bg: linear-gradient(158deg, #0D121D 0%, #070A11 48%, #030407 100%);
-  --obs-l2-sub: linear-gradient(158deg, #080B12 0%, #04060A 100%);
-  --obs-stage-bg: linear-gradient(156deg, rgba(10, 14, 22, 0.78) 0%, rgba(5, 8, 14, 0.84) 52%, rgba(3, 5, 9, 0.88) 100%);
-  --obs-bevel-key: linear-gradient(135deg, rgba(244, 250, 255, 0.82) 0%, rgba(56, 189, 248, 0.52) 18%, rgba(29, 107, 255, 0.22) 42%, rgba(244, 250, 255, 0.05) 70%, rgba(0, 0, 0, 0.72) 100%);
-  --obs-plate-shadow: drop-shadow(0 26px 40px rgba(0, 0, 0, 0.90));
+  --obs-l1: #060910;
+  --obs-slab-top: #0B0F18;
+  --obs-l2-bg: linear-gradient(156deg, #0B0F18 0%, #060910 52%, #04060A 100%);
+  --obs-stage-bg: linear-gradient(156deg, rgba(11, 15, 24, 0.80) 0%, rgba(6, 9, 16, 0.86) 54%, rgba(4, 6, 10, 0.90) 100%);
+  --obs-bevel-key: linear-gradient(135deg, rgba(237, 247, 255, 0.80) 0%, rgba(56, 189, 248, 0.48) 16%, rgba(29, 107, 255, 0.18) 38%, rgba(244, 250, 255, 0.04) 66%, rgba(0, 0, 0, 0.78) 100%);
+  --obs-plate-shadow: drop-shadow(0 28px 44px rgba(0, 0, 0, 0.92));
   --obs-blade-shadow: drop-shadow(0 14px 24px rgba(0, 0, 0, 0.84));
   --obs-cobalt: #1D6BFF;
   --obs-cryo: #38BDF8;
-  --obs-ice: #F4FAFF;
+  --obs-ice: #EDF7FF;
   --obs-emerald: #00E599;
   --obs-accent: #38BDF8;
   --obs-ink: #F4FAFF;
-  --obs-ink-secondary: #A9B7CC;
-  --obs-ink-muted: #7B8BA3;
-  --obs-hairline: rgba(244, 250, 255, 0.11);
-  --obs-rim-muted: rgba(148, 179, 219, 0.30);
-  --obs-rim-grad: linear-gradient(135deg, #F4FAFF 0%, #38BDF8 20%, #1D6BFF 48%, rgba(29, 39, 59, 0.48) 78%, #030407 100%);
-  --obs-heat-0: rgba(244, 250, 255, 0.06);
-  --obs-bevel-in: inset 0 1px 0 rgba(244, 250, 255, 0.20), inset 1px 0 0 rgba(56, 189, 248, 0.16);
+  --obs-ink-secondary: #BDC9DC;
+  --obs-ink-muted: #94A3B8;
+  --obs-hairline: rgba(237, 247, 255, 0.10);
+  --obs-rim-muted: rgba(148, 179, 219, 0.26);
+  --obs-rim-grad: linear-gradient(135deg, #EDF7FF 0%, #38BDF8 18%, #1D6BFF 44%, rgba(29, 39, 59, 0.42) 76%, #030407 100%);
+  --obs-bevel-in: inset 0 1px 0 rgba(237, 247, 255, 0.18), inset 1px 0 0 rgba(56, 189, 248, 0.14);
 }
 
 @keyframes obs-beam-spin {
@@ -3067,69 +3103,34 @@ html[data-hud-intensity='minimal'] .vossan-wave-echo {
   .obs-stack-module { gap: var(--sp-module); }
 
   .obs-page { background: var(--obs-l0); }
+  .obs-page p, .obs-page li, .obs-page dd, .obs-page dt { letter-spacing: 0.005em; }
   .obs-monolith-stage { aspect-ratio: 460 / 420; }
-  .obs-focus-bar { background: linear-gradient(90deg, #1D6BFF, #F4FAFF); }
   .obs-route-backdrop {
-    background: radial-gradient(ellipse 68% 54% at 16% 12%, rgba(29, 107, 255, 0.13), transparent 60%), var(--obs-l0);
+    background: radial-gradient(ellipse 68% 54% at 16% 12%, rgba(29, 107, 255, 0.12), transparent 60%), var(--obs-l0);
   }
-
   .obs-header, .obs-footer { background: rgba(3, 4, 7, 0.90); }
-  :root:not(.dark) .obs-header, :root:not(.dark) .obs-footer { background: rgba(234, 238, 245, 0.93); }
+  :root:not(.dark) .obs-header, :root:not(.dark) .obs-footer { background: rgba(238, 241, 245, 0.93); }
 
-  /* ======================================================================== */
-  /* 1.1 Machined Dark-Obsidian Index Hardware (ZERO White Stickers!)         */
-  /* ======================================================================== */
+  /* Primitive B: Machined Obsidian Index Blade & Receding Optical Datum Rule */
   .obs-index-blade {
     position: relative;
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding: 4px 14px 4px 11px;
+    padding: 4px 13px 4px 10px;
     background: linear-gradient(135deg, #111622 0%, #07090E 100%);
     color: #EDF7FF;
-    border-left: 3px solid #0F52E8;
+    border-left: 2.5px solid #1D6BFF;
     clip-path: var(--obs-slash);
-    box-shadow:
-      inset 0 1px 0 rgba(244, 250, 255, 0.28),
-      inset 0 -1px 0 rgba(0, 0, 0, 0.65),
-      0 6px 16px -6px rgba(6, 8, 13, 0.45);
+    box-shadow: inset 0 1px 0 rgba(237, 247, 255, 0.28), 0 6px 16px -6px rgba(6, 8, 13, 0.42);
   }
-  .dark .obs-index-blade {
-    background: linear-gradient(135deg, #121722 0%, #07090F 100%);
-    color: #EDF7FF;
-    border-left-color: #1D6BFF;
-    box-shadow:
-      inset 0 1px 0 rgba(244, 250, 255, 0.36),
-      inset 1px 0 10px rgba(29, 107, 255, 0.24),
-      0 8px 18px -6px rgba(0, 0, 0, 0.85);
-  }
-  .obs-index-code {
-    color: #38BDF8;
-    font-weight: 800;
-  }
+  :root:not(.dark) .obs-index-blade { border-left-color: #0F52E8; }
+  .obs-index-code { color: #38BDF8; font-weight: 800; }
 
-  /* Mecha Telemetry Section Header Rule (Millimeter Ticks + 45° Bracket) */
-  .obs-section-rule {
-    position: relative;
-    height: 10px;
-    width: 140px;
-    background-image:
-      linear-gradient(90deg, #1D6BFF 0%, #38BDF8 58%, transparent 100%),
-      repeating-linear-gradient(90deg, var(--obs-rim-muted) 0 1px, transparent 1px 8px);
-    background-size: 100% 1.5px, 76% 5px;
-    background-position: left bottom, left top;
-    background-repeat: no-repeat;
-  }
-  .obs-section-rule::after {
-    content: '';
-    position: absolute;
-    right: 26px;
-    bottom: 0;
-    width: 10px;
-    height: 10px;
-    border-right: 1.5px solid var(--obs-cryo);
-    border-bottom: 1.5px solid var(--obs-cryo);
-    transform: skewX(-45deg);
+  .obs-datum-rule {
+    height: 1px;
+    width: 96px;
+    background: linear-gradient(90deg, var(--obs-cobalt) 0%, var(--obs-cryo) 38%, transparent 100%);
     opacity: 0.72;
   }
 
@@ -3138,95 +3139,40 @@ html[data-hud-intensity='minimal'] .vossan-wave-echo {
     box-shadow: inset 0 4px 12px rgba(6, 8, 13, 0.12);
   }
   .dark .obs-well {
-    box-shadow: inset 0 6px 18px rgba(0, 0, 0, 0.92), inset 0 -1px 0 rgba(244, 250, 255, 0.08);
+    box-shadow: inset 0 6px 18px rgba(0, 0, 0, 0.92), inset 0 -1px 0 rgba(237, 247, 255, 0.06);
   }
 
-  /* ======================================================================== */
-  /* 1.3 Bold 22px Cut-Obsidian Armored Chassis & Stepped Mechanical Fins     */
-  /* ======================================================================== */
-  .obs-chassis-wrap {
+  /* Primitive A: Cleaved Obsidian Architectural Plane (18px 2-corner chamfer, single key-light) */
+  .obs-monolith {
     display: block;
     position: relative;
     filter: var(--obs-plate-shadow);
-    transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
   }
-  a.obs-chassis-wrap:hover {
-    transform: translateY(-2px);
-  }
-
-  .obs-chassis-bevel {
+  .obs-monolith-bevel {
     position: relative;
     width: 100%;
     height: 100%;
-    padding: 1.5px;
-    clip-path: var(--obs-c22);
+    padding: 1px;
+    clip-path: var(--obs-c18);
     background-image: var(--obs-bevel-key);
   }
-  .obs-plate-lead > .obs-chassis-bevel {
-    background-image: linear-gradient(135deg, #F4FAFF 0%, #38BDF8 24%, #1D6BFF 52%, rgba(244, 250, 255, 0.10) 82%, rgba(0, 0, 0, 0.72) 100%);
+  .obs-monolith-lead > .obs-monolith-bevel {
+    background-image: linear-gradient(135deg, #EDF7FF 0%, #38BDF8 20%, #1D6BFF 44%, rgba(237, 247, 255, 0.06) 76%, rgba(0, 0, 0, 0.76) 100%);
   }
-  :root:not(.dark) :root:not(.dark) .obs-plate-lead > .obs-chassis-bevel {
-    background-image: linear-gradient(135deg, #0F52E8 0%, #38BDF8 28%, rgba(15, 82, 232, 0.44) 60%, rgba(6, 8, 13, 0.22) 100%);
+  :root:not(.dark) .obs-monolith-lead > .obs-monolith-bevel {
+    background-image: linear-gradient(135deg, #0F52E8 0%, #38BDF8 24%, rgba(15, 82, 232, 0.28) 54%, rgba(6, 8, 13, 0.16) 100%);
   }
-
-  .obs-chassis-face {
+  .obs-monolith-face {
     position: relative;
     width: 100%;
     height: 100%;
-    clip-path: var(--obs-c20);
+    clip-path: var(--obs-c16);
     background: var(--obs-l2-bg);
     color: var(--obs-ink);
     box-shadow: var(--obs-bevel-in);
   }
-  .obs-chassis-sub .obs-chassis-face {
-    background: var(--obs-l2-sub);
-  }
 
-
-  .obs-fin-offset { margin-left: 24px; }
-  /* Z = -1 Recessed Sub-Chassis Instrument Well */
-  .obs-recessed-well {
-    background: #E2E8F0;
-    border: 1px solid rgba(15, 23, 42, 0.16);
-    box-shadow: inset 0 4px 12px rgba(15, 23, 42, 0.10), inset 0 1px 0 rgba(15, 23, 42, 0.08);
-  }
-  .dark .obs-recessed-well {
-    background: #04060A;
-    border-color: rgba(56, 189, 248, 0.16);
-    box-shadow: inset 0 6px 20px rgba(0, 0, 0, 0.94), inset 0 -1px 0 rgba(244, 250, 255, 0.06);
-  }
-
-  /* Protruding Stepped Mechanical Shoulder Fin (Top-Left Armored Tab) */
-  .obs-shoulder-fin {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 5px 22px 5px 14px;
-    margin-bottom: -1px;
-    z-index: 4;
-    background: linear-gradient(135deg, #0E1422 0%, #060910 100%);
-    color: #EDF7FF;
-    border-top: 1.5px solid rgba(56, 189, 248, 0.65);
-    border-left: 3px solid #1D6BFF;
-    clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 100%, 0 100%);
-    font: 700 10px/1.2 var(--font-mono);
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
-  }
-  :root:not(.dark) .obs-shoulder-fin {
-    background: linear-gradient(135deg, #0C1220 0%, #06080D 100%);
-    color: #F4FAFF;
-    border-top-color: #38BDF8;
-    border-left-color: #0F52E8;
-  }
-
-  .obs-bracket-tl { top: 6px; left: 6px; border-top: 1.5px solid; border-left: 1.5px solid; }
-  .obs-bracket-tr { top: 6px; right: 6px; border-top: 1.5px solid; border-right: 1.5px solid; }
-  .obs-bracket-bl { bottom: 6px; left: 6px; border-bottom: 1.5px solid; border-left: 1.5px solid; }
-  .obs-bracket-br { bottom: 6px; right: 6px; border-bottom: 1.5px solid; border-right: 1.5px solid; }
-
-  /* 3-Piece Blade Switchgear (CommandCore lower-left blades) */
+  /* CommandCore Blade Switchgear (kept intact for Hero Monolith) */
   .obs-blade-wrap {
     display: block;
     position: relative;
@@ -3244,7 +3190,7 @@ html[data-hud-intensity='minimal'] .vossan-wave-echo {
     background-image: var(--obs-bevel-key);
   }
   .obs-blade-wrap[data-locked='true'] > .obs-blade-bevel {
-    background-image: linear-gradient(135deg, #F4FAFF 0%, #38BDF8 36%, #1D6BFF 76%, #081A45 100%);
+    background-image: linear-gradient(135deg, #EDF7FF 0%, #38BDF8 36%, #1D6BFF 76%, #081A45 100%);
   }
   :root:not(.dark) .obs-blade-wrap[data-locked='true'] > .obs-blade-bevel {
     background-image: linear-gradient(135deg, #38BDF8 0%, #0F52E8 50%, #06216B 100%);
@@ -3261,7 +3207,7 @@ html[data-hud-intensity='minimal'] .vossan-wave-echo {
   .obs-blade-wrap[data-locked='true'] .obs-blade-face {
     background: linear-gradient(155deg, #132A5C 0%, #091530 58%, #050914 100%);
     color: #F4FAFF;
-    box-shadow: inset 0 1px 0 rgba(244, 250, 255, 0.45);
+    box-shadow: inset 0 1px 0 rgba(237, 247, 255, 0.45);
   }
   :root:not(.dark) .obs-blade-wrap[data-locked='true'] .obs-blade-face {
     background: linear-gradient(155deg, #0F52E8 0%, #0A37A8 100%);
@@ -3269,20 +3215,17 @@ html[data-hud-intensity='minimal'] .vossan-wave-echo {
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
   }
 
-  /* Pure-Rim Pointer Fresnel on Bevels (ZERO interior face fog) */
+  /* Live Pointer-Tracked Rim Fresnel (Dark + Light, 0fps idle) */
   @media (hover: hover) and (pointer: fine) {
-    .obs-chassis-bevel.obs-pointer-reactive,
-    .obs-blade-bevel.obs-pointer-reactive {
-      --mx: -999px;
-      --my: -999px;
-    }
-    .obs-chassis-bevel.obs-pointer-reactive[data-pointer-lit='true'],
+    .obs-monolith-bevel.obs-pointer-reactive,
+    .obs-blade-bevel.obs-pointer-reactive { --mx: -999px; --my: -999px; }
+    .obs-monolith-bevel.obs-pointer-reactive[data-pointer-lit='true'],
     .obs-blade-bevel.obs-pointer-reactive[data-pointer-lit='true'] {
       background-image:
-        radial-gradient(240px circle at var(--mx) var(--my), #F4FAFF 0%, #38BDF8 24%, #1D6BFF 50%, transparent 74%),
+        radial-gradient(240px circle at var(--mx) var(--my), #EDF7FF 0%, #38BDF8 24%, #1D6BFF 50%, transparent 74%),
         var(--obs-bevel-key);
     }
-    :root:not(.dark) :root:not(.dark) .obs-chassis-bevel.obs-pointer-reactive[data-pointer-lit='true'],
+    :root:not(.dark) .obs-monolith-bevel.obs-pointer-reactive[data-pointer-lit='true'],
     :root:not(.dark) .obs-blade-bevel.obs-pointer-reactive[data-pointer-lit='true'] {
       background-image:
         radial-gradient(240px circle at var(--mx) var(--my), #0F52E8 0%, #38BDF8 28%, rgba(15, 82, 232, 0.24) 54%, transparent 74%),
@@ -3290,79 +3233,56 @@ html[data-hud-intensity='minimal'] .vossan-wave-echo {
     }
   }
 
-  /* Compact Secondary Hardware Switch */
   .obs-switch {
-    --obs-b-edge: var(--obs-hairline);
     position: relative;
     overflow: hidden;
     background: var(--obs-l2-bg);
     color: var(--obs-ink);
-    border: 1px solid var(--obs-b-edge);
+    border: 1px solid var(--obs-hairline);
     clip-path: var(--obs-c8);
     box-shadow: var(--obs-bevel-in);
     transition: border-color 150ms ease, transform 150ms cubic-bezier(0.16, 1, 0.3, 1);
   }
-  .obs-switch:hover {
-    --obs-b-edge: var(--obs-cryo);
-    border-color: var(--obs-cryo);
-  }
+  .obs-switch:hover { border-color: var(--obs-cryo); }
 
-  /* ======================================================================== */
-  /* Pillar 2: Armored Smoked-Obsidian #demo Deck & Overhanging Z-2 Pods      */
-  /* (ZERO filter on self/ancestors -> unblocked backdrop-filter!)            */
-  /* ======================================================================== */
+  /* Focal 2: Smoked-Obsidian #demo Deck (ZERO filter on self/ancestors -> unblocked backdrop-filter!) */
   .obs-demo-deck {
     position: relative;
     isolation: isolate;
     background: var(--obs-stage-bg);
     -webkit-backdrop-filter: blur(20px) saturate(135%);
     backdrop-filter: blur(20px) saturate(135%);
-    border: 1px solid rgba(15, 82, 232, 0.28);
-    box-shadow:
-      0 24px 48px -14px rgba(6, 8, 13, 0.18),
-      0 4px 14px -4px rgba(6, 8, 13, 0.10),
-      inset 0 1px 0 #FFFFFF,
-      inset 1px 0 0 rgba(15, 82, 232, 0.20);
+    border: 1px solid rgba(15, 23, 42, 0.14);
+    border-top-color: rgba(15, 82, 232, 0.36);
+    border-left-color: rgba(15, 82, 232, 0.28);
+    box-shadow: 0 24px 48px -14px rgba(6, 8, 13, 0.16), inset 0 1px 0 #FFFFFF, inset 1px 0 0 rgba(15, 82, 232, 0.16);
     color: var(--obs-ink);
   }
   .dark .obs-demo-deck {
-    border-color: rgba(148, 179, 219, 0.24);
-    box-shadow:
-      0 34px 68px -16px rgba(0, 0, 0, 0.90),
-      0 8px 24px -6px rgba(0, 0, 0, 0.76),
-      inset 0 1px 0 rgba(244, 250, 255, 0.38),
-      inset 1px 0 0 rgba(56, 189, 248, 0.26);
+    border-color: rgba(237, 247, 255, 0.08);
+    border-top-color: rgba(237, 247, 255, 0.28);
+    border-left-color: rgba(56, 189, 248, 0.24);
+    box-shadow: 0 34px 68px -16px rgba(0, 0, 0, 0.90), inset 0 1px 0 rgba(237, 247, 255, 0.32), inset 1px 0 0 rgba(56, 189, 248, 0.20);
   }
 
-
-  /* Z-2 Overhanging Sculptural 3D Instrument Pod (Unclipped overhang) */
   .obs-demo-pod {
     position: relative;
     z-index: 10;
-    background: linear-gradient(160deg, rgba(255, 255, 255, 0.96) 0%, rgba(236, 242, 251, 0.98) 100%);
-    border: 1px solid rgba(15, 82, 232, 0.30);
-    border-left: 3px solid #0F52E8;
-    box-shadow:
-      -14px 20px 36px -10px rgba(6, 8, 13, 0.24),
-      inset 0 1px 0 #FFFFFF;
+    background: linear-gradient(160deg, rgba(255, 255, 255, 0.97) 0%, rgba(238, 243, 251, 0.98) 100%);
+    border: 1px solid rgba(15, 23, 42, 0.14);
+    border-left: 2.5px solid #0F52E8;
+    box-shadow: -14px 20px 36px -10px rgba(6, 8, 13, 0.20), inset 0 1px 0 #FFFFFF;
   }
   .dark .obs-demo-pod {
-    background: linear-gradient(160deg, rgba(14, 19, 30, 0.97) 0%, rgba(5, 8, 13, 0.99) 56%, rgba(3, 4, 7, 1) 100%);
-    border-color: rgba(56, 189, 248, 0.30);
-    border-left: 3px solid #1D6BFF;
-    box-shadow:
-      -18px 26px 48px -10px rgba(0, 0, 0, 0.95),
-      inset 0 1px 0 rgba(244, 250, 255, 0.42),
-      inset 3px 0 18px -6px rgba(29, 107, 255, 0.42);
+    background: linear-gradient(160deg, rgba(13, 18, 28, 0.97) 0%, rgba(5, 8, 13, 0.99) 58%, rgba(3, 4, 7, 1) 100%);
+    border-color: rgba(237, 247, 255, 0.10);
+    border-left: 2.5px solid #1D6BFF;
+    box-shadow: -18px 26px 48px -10px rgba(0, 0, 0, 0.94), inset 0 1px 0 rgba(237, 247, 255, 0.32);
   }
 
-  /* Pure-Rim Perimeter Pointer Fresnel for .obs-demo-deck & .obs-demo-pod */
   @media (hover: hover) and (pointer: fine) {
     .obs-demo-deck.obs-pointer-reactive,
-    .obs-demo-pod.obs-pointer-reactive {
-      --mx: -999px;
-      --my: -999px;
-    }
+    .obs-demo-pod.obs-pointer-reactive { --mx: -999px; --my: -999px; }
     .obs-demo-deck.obs-pointer-reactive::before,
     .obs-demo-pod.obs-pointer-reactive::before {
       content: '';
@@ -3373,7 +3293,7 @@ html[data-hud-intensity='minimal'] .vossan-wave-echo {
       z-index: 25;
       opacity: 0;
       transition: opacity 160ms ease;
-      background: radial-gradient(240px circle at var(--mx) var(--my), #F4FAFF 0%, #38BDF8 26%, #1D6BFF 54%, transparent 76%);
+      background: radial-gradient(240px circle at var(--mx) var(--my), #EDF7FF 0%, #38BDF8 26%, #1D6BFF 54%, transparent 76%);
       -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
       mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
       -webkit-mask-composite: xor;
@@ -3384,61 +3304,51 @@ html[data-hud-intensity='minimal'] .vossan-wave-echo {
       background: radial-gradient(240px circle at var(--mx) var(--my), #0F52E8 0%, #38BDF8 30%, rgba(15, 82, 232, 0.22) 56%, transparent 76%);
     }
     .obs-demo-deck.obs-pointer-reactive[data-pointer-lit='true']::before,
-    .obs-demo-pod.obs-pointer-reactive[data-pointer-lit='true']::before {
-      opacity: 1;
-    }
-  }
-
-  .obs-reg-mark {
-    position: absolute;
-    z-index: 5;
-    pointer-events: none;
-    font: 10px/1 var(--font-mono);
-    color: var(--obs-rim-muted);
+    .obs-demo-pod.obs-pointer-reactive[data-pointer-lit='true']::before { opacity: 1; }
   }
 
   .obs-flush-tab { color: var(--obs-ink-muted); }
   .obs-flush-tab:hover, .obs-flush-tab[aria-selected='true'] { color: var(--obs-ink); }
 
-  /* 10px Recessed Optical XP Conduit with Vertical 10% Calibration Ticks */
+  /* 10px Optical XP Conduit */
   .obs-xp-conduit {
     background: rgba(6, 8, 13, 0.12);
     border: 1px solid rgba(6, 8, 13, 0.18);
-    box-shadow: inset 0 2px 5px rgba(6, 8, 13, 0.18);
+    box-shadow: inset 0 2px 5px rgba(6, 8, 13, 0.16);
   }
   .dark .obs-xp-conduit {
     background: rgba(2, 4, 8, 0.92);
-    border-color: rgba(148, 179, 219, 0.24);
-    box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.94), inset 0 -1px 0 rgba(244, 250, 255, 0.08);
+    border-color: rgba(148, 179, 219, 0.22);
+    box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.94);
   }
   .obs-xp-ticks {
-    background-image: repeating-linear-gradient(90deg, transparent 0, transparent calc(10% - 1px), rgba(6, 8, 13, 0.24) calc(10% - 1px), rgba(6, 8, 13, 0.24) 10%);
+    background-image: repeating-linear-gradient(90deg, transparent 0, transparent calc(10% - 1px), rgba(6, 8, 13, 0.22) calc(10% - 1px), rgba(6, 8, 13, 0.22) 10%);
   }
   .dark .obs-xp-ticks {
     background-image: repeating-linear-gradient(90deg, transparent 0, transparent calc(10% - 1px), rgba(3, 5, 9, 0.56) calc(10% - 1px), rgba(3, 5, 9, 0.56) 10%);
   }
   .obs-xp-trail { background: linear-gradient(90deg, #EA580C, #F97316); }
   .dark .obs-xp-trail {
-    background: linear-gradient(90deg, #FF5A1F, #F4FAFF);
+    background: linear-gradient(90deg, #FF5A1F, #EDF7FF);
     box-shadow: 0 0 10px rgba(255, 90, 31, 0.55);
   }
 
-  /* Machined Recessed Beveled Obsidian Latch */
+  /* Machined Square Lock Latch */
   .obs-latch {
-    background: rgba(6, 8, 13, 0.08);
+    background: rgba(6, 8, 13, 0.06);
     border: 1px solid rgba(15, 82, 232, 0.34);
-    box-shadow: inset 0 2px 4px rgba(6, 8, 13, 0.16);
-    transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+    box-shadow: inset 0 2px 4px rgba(6, 8, 13, 0.14);
+    transition: background-color 140ms ease, border-color 140ms ease;
   }
   .dark .obs-latch {
     background: #030407;
-    border-color: rgba(148, 179, 219, 0.30);
-    box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.92), inset 0 -1px 0 rgba(244, 250, 255, 0.10);
+    border-color: rgba(148, 179, 219, 0.28);
+    box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.92);
   }
   .obs-latch[data-checked='true'] {
     background: linear-gradient(145deg, #2563EB 0%, #1D6BFF 100%);
     border-color: #38BDF8;
-    box-shadow: 0 0 10px rgba(29, 107, 255, 0.45), inset 0 1px 0 rgba(244, 250, 255, 0.55);
+    box-shadow: 0 0 10px rgba(29, 107, 255, 0.42), inset 0 1px 0 rgba(237, 247, 255, 0.50);
   }
 
   /* Aerospace Chrono Runway */
@@ -3458,11 +3368,7 @@ html[data-hud-intensity='minimal'] .vossan-wave-echo {
     background-repeat: no-repeat;
     pointer-events: none;
   }
-  .obs-runway-row {
-    position: relative;
-    border-bottom: 1px solid var(--obs-hairline);
-    transition: background-color 140ms ease;
-  }
+  .obs-runway-row { position: relative; border-bottom: 1px solid var(--obs-hairline); transition: background-color 140ms ease; }
   .obs-runway-row:last-child { border-bottom-color: transparent; }
   .obs-runway-row::before {
     content: '';
@@ -3478,7 +3384,7 @@ html[data-hud-intensity='minimal'] .vossan-wave-echo {
   }
   .obs-runway-row[data-done='true']::before { background: var(--obs-emerald); }
   .obs-runway-inner { transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1); }
-  .obs-runway-focus { opacity: 0.72; transition: opacity 140ms ease, color 140ms ease, background-color 140ms ease; }
+  .obs-runway-focus { opacity: 0.72; transition: opacity 140ms ease, color 140ms ease; }
   @media (hover: hover) {
     .obs-runway-row:hover { background: rgba(29, 107, 255, 0.06); }
     .obs-runway-row:hover::before { opacity: 1; transform: scaleY(1); }
@@ -3490,36 +3396,22 @@ html[data-hud-intensity='minimal'] .vossan-wave-echo {
   .obs-focus-dim { transition: opacity 240ms ease; }
   [data-focus-engaged='true'] .obs-focus-dim { opacity: 0.56; }
 
-  /* ======================================================================== */
-  /* Pillar 3: Bespoke Hardware Primitives for All 7 Lower Sections           */
-  /* ======================================================================== */
-
-  .obs-module-slot, .obs-faq-blade {
-    position: relative;
-    background: var(--obs-l2-bg);
-    border: 1px solid var(--obs-hairline);
-    box-shadow: var(--obs-bevel-in);
-  }
-  .obs-module-slot {
+  /* Open Hairline Module Selector & Mode Controls */
+  .obs-module-row {
     display: flex;
-    flex-direction: column;
+    align-items: center;
     justify-content: space-between;
-    padding: 11px 14px;
-    border-left: 3px solid var(--obs-rim-muted);
-    clip-path: var(--obs-c12);
-    transition: border-color 140ms ease, transform 140ms cubic-bezier(0.16, 1, 0.3, 1);
+    padding: 12px 14px;
+    border-left: 2px solid transparent;
+    border-bottom: 1px solid var(--obs-hairline);
+    color: var(--obs-ink-secondary);
+    transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
   }
-  .obs-module-slot:hover, .obs-module-slot[data-active='true'] {
-    border-color: var(--obs-cryo);
+  .obs-module-row:hover { color: var(--obs-ink); background: rgba(29, 107, 255, 0.05); }
+  .obs-module-row[data-active='true'] {
     border-left-color: var(--obs-cobalt);
-    transform: translateY(-2px);
-  }
-  .dark .obs-module-slot[data-active='true'] {
-    background: linear-gradient(150deg, #101D38, #070C17 64%, #04060B);
-    box-shadow: inset 0 1px 0 rgba(244, 250, 255, 0.34), inset 3px 0 16px -4px rgba(29, 107, 255, 0.45);
-  }
-  :root:not(.dark) .obs-module-slot[data-active='true'] {
-    background: linear-gradient(150deg, #FFFFFF, #E8F0FE);
+    background: rgba(29, 107, 255, 0.10);
+    color: var(--obs-ink);
   }
 
   .obs-mode-btn {
@@ -3539,52 +3431,40 @@ html[data-hud-intensity='minimal'] .vossan-wave-echo {
     color: #F4FAFF;
     border-color: var(--obs-cryo);
   }
-  .obs-mode-btn[data-tone='emerald'][aria-pressed='true'] {
-    border-color: #00E599;
-    color: #00E599;
-  }
+  .obs-mode-btn[data-tone='emerald'][aria-pressed='true'] { border-color: #00E599; color: #00E599; }
 
-  .obs-bus-line { height: 2px; background: linear-gradient(90deg, #1D6BFF, #38BDF8 55%, #F4FAFF); box-shadow: 0 0 10px rgba(56, 189, 248, 0.45); }
-
-
-  .obs-faq-blade { border-left: 3px solid var(--obs-cobalt); clip-path: var(--obs-c12); transition: border-color 160ms ease; }
-  .obs-faq-blade[data-open='true'] { border-color: rgba(56, 189, 248, 0.45); border-left-color: var(--obs-cryo); }
-  .obs-faq-answer { background: var(--obs-l1); border-top: 1px solid var(--obs-hairline); }
-  .dark .obs-faq-answer { background: rgba(3, 5, 9, 0.82); }
   .obs-actuator {
     width: 28px;
     height: 28px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    border: 1px solid var(--obs-rim-muted);
-    background: var(--obs-l1);
+    border: 1px solid var(--obs-hairline);
     clip-path: var(--obs-c6);
     transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), border-color 160ms ease;
   }
-  .obs-faq-blade[data-open='true'] .obs-actuator { transform: rotate(45deg); border-color: var(--obs-cryo); color: var(--obs-cryo); }
+  [data-open='true'] > h3 .obs-actuator { transform: rotate(45deg); border-color: var(--obs-cryo); color: var(--obs-cryo); }
 
-
-  /* Sealed Asymmetric-Chamfer Ignition Triggers */
+  /* Sealed Asymmetric-Chamfer Ignition Triggers (10px chamfer) */
   .obs-chamfer-sm, .obs-cta-header, .obs-cta { position: relative; transition: transform 120ms ease, filter 160ms ease; clip-path: var(--obs-c10); }
-  .obs-chamfer-sm { padding: 1.5px; background: var(--obs-rim-grad); }
+  .obs-chamfer-sm { padding: 1px; background: var(--obs-rim-grad); }
   .obs-chamfer-sm-face { background: var(--obs-l2-bg); clip-path: var(--obs-c9); }
-  .obs-cta { padding: 1.5px; background: linear-gradient(135deg, #F4FAFF, #38BDF8 34%, #1D6BFF 74%, #081A45); filter: drop-shadow(0 12px 24px rgba(29, 107, 255, 0.34)); }
-  .obs-cta-focal { overflow: hidden; padding: 2px; filter: drop-shadow(0 14px 28px rgba(56, 189, 248, 0.42)); }
+  .obs-cta { padding: 1.5px; background: linear-gradient(135deg, #EDF7FF, #38BDF8 34%, #1D6BFF 74%, #081A45); filter: drop-shadow(0 12px 24px rgba(29, 107, 255, 0.32)); }
+  .obs-cta-focal { overflow: hidden; padding: 2px; filter: drop-shadow(0 14px 28px rgba(56, 189, 248, 0.40)); }
   .obs-focal-beam {
     position: absolute; left: 50%; top: 50%; width: max(150%, 280px); aspect-ratio: 1; z-index: 0;
-    background: conic-gradient(transparent, rgba(29, 107, 255, 0.55) 45deg, #38BDF8 82deg, #F4FAFF 98deg, #38BDF8 114deg, transparent 165deg);
+    background: conic-gradient(transparent, rgba(29, 107, 255, 0.55) 45deg, #38BDF8 82deg, #EDF7FF 98deg, #38BDF8 114deg, transparent 165deg);
     animation: obs-beam-spin 3.2s linear infinite;
   }
-  .obs-cta-header { padding: 1px; background: linear-gradient(135deg, rgba(244, 250, 255, 0.65), rgba(29, 107, 255, 0.55) 60%, rgba(6, 8, 13, 0.35)); }
+  .obs-cta-header { padding: 1px; background: linear-gradient(135deg, rgba(237, 247, 255, 0.60), rgba(29, 107, 255, 0.52) 60%, rgba(6, 8, 13, 0.35)); }
   .obs-cta-header:hover, .obs-cta-sm:hover { filter: brightness(1.08); }
-  .obs-cta:hover { filter: drop-shadow(0 16px 30px rgba(56, 189, 248, 0.48)); }
+  .obs-cta:hover { filter: drop-shadow(0 16px 30px rgba(56, 189, 248, 0.46)); }
   .obs-chamfer-sm:active, .obs-cta-header:active, .obs-cta:active, .obs-cta-sm:active, .obs-switch:active { transform: translateY(2px); }
   .obs-cta-face { background: linear-gradient(155deg, #132A5C, #091530 52%, #050914); color: #F4FAFF; clip-path: var(--obs-c9); }
   .obs-cta-header > .obs-cta-face { background: linear-gradient(155deg, #0E1F45, #070C18); }
   .obs-cta-sm {
     background: linear-gradient(155deg, #1D6BFF, #1042B5); color: #F4FAFF; clip-path: var(--obs-c10);
-    box-shadow: inset 0 1px 0 rgba(244, 250, 255, 0.58), 0 8px 18px -6px rgba(29, 107, 255, 0.48);
+    box-shadow: inset 0 1px 0 rgba(237, 247, 255, 0.55), 0 8px 18px -6px rgba(29, 107, 255, 0.44);
     transition: transform 120ms ease, filter 150ms ease;
   }
 
@@ -3597,7 +3477,7 @@ html[data-hud-intensity='minimal'] .vossan-wave-echo {
 
   @media (prefers-reduced-motion: reduce) {
     .obs-runway-inner, .obs-runway-row::before, .obs-focus-dim, .obs-latch, .obs-actuator { transition: none !important; }
-    .obs-chassis-wrap, .obs-blade-wrap, .obs-switch, .obs-cta, .obs-cta-header, .obs-chamfer-sm, .obs-module-slot { transition: none !important; transform: none !important; }
+    .obs-blade-wrap, .obs-switch, .obs-cta, .obs-cta-header, .obs-chamfer-sm, .obs-module-row { transition: none !important; transform: none !important; }
     .obs-focal-beam { animation: none !important; transform: translate(-50%, -50%) rotate(42deg); }
     .obs-vfx-badge { animation: none !important; }
   }
