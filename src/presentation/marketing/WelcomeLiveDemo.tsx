@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { ArrowRight, ArrowUpRight, Check, Flame, Pause, Play, Plus, RotateCcw } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Check, Pause, Play, Plus, RotateCcw } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useReducedMotionSafe } from '../design-system/motion';
 import { emitMechaVfx } from '../design-system/MechaVfxLayer';
@@ -283,11 +283,11 @@ function drawPlannerPrismScene(
   // Negative rx looks cleanly DOWN from above onto the beveled top caps & plinth
   const rx = -0.38;
   const ry = -0.48;
-  const focal = Math.min(w, h) * 2.35;
-  const camZ = 420;
-  const cx = w * 0.48;
-  const cy = h * 0.62;
-  const baseY = 48;
+  const focal = Math.min(w, h) * 1.92;
+  const camZ = 465;
+  const cx = w * 0.49;
+  const cy = h * 0.57;
+  const baseY = 42;
 
   // Engraved perspective floor plinth grid
   ctx.save();
@@ -760,11 +760,11 @@ function drawHabitsCrystalMatrix(
   // Negative rx looks cleanly DOWN from above onto the 35 extruded obsidian crystal towers
   const rx = -0.52;
   const ry = -0.56;
-  const focal = Math.min(w, h) * 2.75;
-  const camZ = 395;
+  const focal = Math.min(w, h) * 2.22;
+  const camZ = 445;
   const cx = w * 0.50;
-  const cy = h * 0.52;
-  const baseY = 26;
+  const cy = h * 0.48;
+  const baseY = 20;
   const stepX = 24;
   const stepZ = 24;
   const halfW = 8.4;
@@ -1372,7 +1372,7 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
       x: rect.left + rect.width * 0.5,
       y: rect.top + rect.height * 0.5,
       color: starting ? '#38BDF8' : '#1D6BFF',
-      tier: starting ? 'ceremony' : 'routine',
+      tier: 'routine',
     });
   };
 
@@ -1434,23 +1434,11 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
   const focusSs = String(focusRemainingSec % 60).padStart(2, '0');
 
   return (
-    <div className="relative mt-8 w-full">
-      {/* Protruding Chamfered CNC Armored Header Fin (outside glass deck so backdrop-filter stays unblocked) */}
-      <div className="flex items-end justify-between">
-        <span aria-hidden="true" className="obs-shoulder-fin">
-          <span className="obs-index-code">SYS.01</span>
-          <span>LIVE COMMAND CONSOLE</span>
-        </span>
-        <span aria-hidden="true" className="hidden sm:inline-block font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--obs-ink-muted)] pb-1.5">
-          LOCAL ENGINE · 0 BYTES SENT
-        </span>
-      </div>
-
-      <div
-        data-testid="live-demo-deck"
-        data-focus-engaged={focusRunning ? 'true' : 'false'}
-        className="obs-demo-deck obs-pointer-reactive relative w-full flex flex-col"
-      >
+    <div
+      data-testid="live-demo-deck"
+      data-focus-engaged={focusRunning ? 'true' : 'false'}
+      className="obs-demo-deck obs-pointer-reactive relative mt-8 w-full flex flex-col"
+    >
 
         {/* Integrated Flush Top Command Strip */}
         <div className="obs-group-pad sm:px-8 sm:py-5 border-b border-[var(--obs-hairline)] flex flex-wrap items-center justify-between">
@@ -1723,10 +1711,6 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
                     aria-label="Daily plan 3D prism telemetry"
                     className="obs-demo-pod obs-pointer-reactive relative lg:col-span-5 lg:-my-3 lg:-mr-3 p-5 flex flex-col justify-between gap-3"
                   >
-                    <span aria-hidden="true" className="obs-reg-mark top-2 left-2.5">+</span>
-                    <span aria-hidden="true" className="obs-reg-mark top-2 right-2.5">+</span>
-                    <span aria-hidden="true" className="obs-reg-mark bottom-2 left-2.5">+</span>
-                    <span aria-hidden="true" className="obs-reg-mark bottom-2 right-2.5">+</span>
 
                     <div className="flex items-baseline justify-between gap-2">
                       <span className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--obs-accent)]">
@@ -1800,7 +1784,7 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
                   </div>
 
                   {/* Right (5 cols): Recessed Hardware Control Bay */}
-                  <div className="obs-recessed-well obs-stack-group lg:col-span-5 p-5 flex flex-col justify-between">
+                  <div className="obs-stack-group lg:col-span-5 lg:border-l lg:border-[var(--obs-hairline)] lg:pl-8 py-2 flex flex-col justify-between">
                     <div className="obs-stack-micro flex flex-col">
                       <span className="font-mono text-xs font-semibold uppercase tracking-[0.12em] text-[var(--obs-accent)]">
                         Active Focus Block
@@ -1975,10 +1959,6 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
 
                   {/* Right (5 cols): Overhanging Z-2 Sculptural Pod with 35-Pillar 3D Crystal Matrix */}
                   <div className="obs-demo-pod obs-pointer-reactive relative lg:col-span-5 lg:-my-3 lg:-mr-3 p-5 flex flex-col justify-between gap-3">
-                    <span aria-hidden="true" className="obs-reg-mark top-2 left-2.5">+</span>
-                    <span aria-hidden="true" className="obs-reg-mark top-2 right-2.5">+</span>
-                    <span aria-hidden="true" className="obs-reg-mark bottom-2 left-2.5">+</span>
-                    <span aria-hidden="true" className="obs-reg-mark bottom-2 right-2.5">+</span>
 
                     <div className="obs-stack-tight flex items-center justify-between">
                       <span className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--obs-accent)]">
@@ -2032,7 +2012,6 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
           </button>
         </div>
       </div>
-    </div>
     </div>
   );
 };

@@ -957,7 +957,7 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
         {/* Z-Plane 2A: Floating Upper-Right Optical Telemetry Callout */}
         <div
           data-testid="armor-vault-readout"
-          className="pointer-events-none absolute top-4 right-4 z-20 flex flex-col items-end text-right"
+          className="pointer-events-none absolute top-4 right-7 sm:right-8 z-20 flex flex-col items-end text-right"
         >
           <span className="obs-stack-tight inline-flex items-center font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--obs-accent)]">
             <span
@@ -983,8 +983,10 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
           )}
         </div>
 
-        {/* Z-Plane 2B: Overlapping Sealed-Chamfer Obsidian Blade Switchgear */}
-        <div className="obs-stack-tight relative sm:absolute sm:bottom-2 sm:-left-4 z-30 mt-4 sm:mt-0 grid grid-cols-3 w-full sm:w-80">
+      </div>
+
+      {/* Dedicated Horizontal Telemetry Blade Dock Beneath Monolith (Zero Overlap!) */}
+      <div className="obs-stack-tight relative z-30 mt-4 grid grid-cols-3 w-full">
           {CHANNELS.map((ch) => {
             const locked = isOpen && activeId === ch.id;
             const indicatorColor = locked ? '#F4FAFF' : isDark ? ch.accent : ch.accentLight;
@@ -1023,7 +1025,6 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
               </button>
             );
           })}
-        </div>
       </div>
     </div>
   );
