@@ -175,10 +175,6 @@ export const MarketingHeader: React.FC<{ onLaunch?: () => void }> = ({ onLaunch 
           <span className="font-hud text-sm font-bold tracking-[0.2em] text-[var(--obs-ink)]">
             VOSSAN
           </span>
-          <span className="hidden lg:inline-flex obs-index-blade font-mono text-[10px] font-bold uppercase tracking-[0.14em]">
-            <span className="obs-index-code">OS</span>
-            <span>LOCAL CORE</span>
-          </span>
         </Link>
 
         <nav aria-label="Primary" className="hidden md:flex items-center gap-2">
@@ -370,7 +366,7 @@ export const SectionTitle: React.FC<{ code: string; title: string; id?: string; 
           </>
         )}
       </span>
-      <span aria-hidden="true" className="obs-section-rule shrink-0" />
+      <span aria-hidden="true" className="obs-datum-rule shrink-0" />
     </div>
     <h2 id={id} className="hud-h2 tracking-tight text-[var(--obs-ink)]">
       {title}

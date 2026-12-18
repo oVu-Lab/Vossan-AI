@@ -23,11 +23,12 @@ void main() {
 }
 `;
 
-// Deep Z-Space Architectural Wing Obsidian Stage (Pass 3 Rewrite)
-// - Monolithic framing wings pushed strictly into outer architectural gutters (zero edges slicing center copy!)
-// - Analytical fwidth() 1.5px razor edge antialiasing (zero Gaussian bloom, zero stair-stepping)
-// - Dark Mode: deep #030407 core corridor + honed outer obsidian wings (p95 - p5 in 24..42)
-// - Light Mode: Endfield clinical matte ceramic (#EEF1F5 center corridor + crisp directional ceramic wings, zero muddy grey fog)
+// Architectural Cleaved-Obsidian Light-Field
+// - 3 monumental overlapping diagonal volcanic-glass planes spanning the full viewport in Z-depth
+// - Analytical fwidth() 1.5px razor cleavage ridges (zero blurry fog, zero boxy wireframe clutter)
+// - Broad top-left studio strip light + subtle pointer-reactive caustic sweep
+// - Calm center text corridor (>= 7:1 legibility); Dark p95-p5 in 22..48, Light in 14..38
+// - 580ms diagonal cobalt-ice pulse sweep on vossan:obsidian-pulse, 0fps idle
 const FRAG_SRC = `
 #ifdef GL_OES_standard_derivatives
 #extension GL_OES_standard_derivatives : enable
@@ -40,220 +41,142 @@ uniform float u_dark;
 uniform vec2 u_pulsePos;
 uniform float u_pulseProgress;
 
-mat3 rotY(float a) {
-  float c = cos(a);
-  float s = sin(a);
-  return mat3(c, 0.0, s, 0.0, 1.0, 0.0, -s, 0.0, c);
-}
-
-mat3 rotX(float a) {
-  float c = cos(a);
-  float s = sin(a);
-  return mat3(1.0, 0.0, 0.0, 0.0, c, -s, 0.0, s, c);
-}
-
-mat3 rotZ(float a) {
-  float c = cos(a);
-  float s = sin(a);
-  return mat3(c, -s, 0.0, s, c, 0.0, 0.0, 0.0, 1.0);
-}
-
-float hitBeveledOBB(
-  vec3 ro,
-  vec3 rd,
-  vec3 center,
-  mat3 invRot,
-  vec3 halfSize,
-  out vec3 outNormal,
-  out float outEdge
-) {
-  vec3 rO = invRot * (ro - center);
-  vec3 rD = invRot * rd;
-
-  vec3 invD = 1.0 / (rD + vec3(
-    abs(rD.x) < 1e-5 ? 1e-5 : 0.0,
-    abs(rD.y) < 1e-5 ? 1e-5 : 0.0,
-    abs(rD.z) < 1e-5 ? 1e-5 : 0.0
-  ));
-  vec3 t0 = (-halfSize - rO) * invD;
-  vec3 t1 = (halfSize - rO) * invD;
-  vec3 tmin = min(t0, t1);
-  vec3 tmax = max(t0, t1);
-
-  float tNear = max(max(tmin.x, tmin.y), tmin.z);
-  float tFar = min(min(tmax.x, tmax.y), tmax.z);
-
-  if (tFar < max(tNear, 0.001)) {
-    outNormal = vec3(0.0, 0.0, 1.0);
-    outEdge = 1.0;
-    return -1.0;
-  }
-
-  vec3 localN = -sign(rD) * step(tmin.yzx, tmin.xyz) * step(tmin.zxy, tmin.xyz);
-  vec3 localHit = rO + rD * tNear;
-  vec3 d = abs(halfSize - abs(localHit));
-
-  float m1 = min(d.x, min(d.y, d.z));
-  float m2 = max(min(d.x, d.y), min(max(d.x, d.y), d.z));
-  outEdge = max(m1, m2);
-
-  float bevelW = 0.014;
-  vec3 adjMask = vec3(1.0) - abs(localN);
-  vec3 bevelPush = sign(localHit) * adjMask * smoothstep(bevelW, 0.0, d);
-  vec3 beveledLocalN = normalize(localN + bevelPush * 0.78);
-
-  outNormal = normalize(vec3(
-    dot(vec3(invRot[0][0], invRot[1][0], invRot[2][0]), beveledLocalN),
-    dot(vec3(invRot[0][1], invRot[1][1], invRot[2][1]), beveledLocalN),
-    dot(vec3(invRot[0][2], invRot[1][2], invRot[2][2]), beveledLocalN)
-  ));
-  return tNear;
+float aaRidge(float d) {
+  #ifdef GL_OES_standard_derivatives
+    float fw = max(fwidth(d), 0.0014);
+    return 1.0 - smoothstep(fw * 0.35, fw * 1.65, abs(d));
+  #else
+    float px = 2.4 / max(u_res.y, 1.0);
+    return 1.0 - smoothstep(px * 0.4, px * 1.9, abs(d));
+  #endif
 }
 
 void main() {
   vec2 uv = vec2(v_uv.x, 1.0 - v_uv.y);
   float aspect = u_res.x / max(u_res.y, 1.0);
   vec2 p = vec2((uv.x - 0.5) * aspect, -(uv.y - 0.5));
+  vec2 ptr = vec2((u_pointer.x - 0.5) * aspect, -(u_pointer.y - 0.5));
 
-  vec2 ptrN = vec2((u_pointer.x - 0.5) * 2.0, -(u_pointer.y - 0.5) * 2.0);
-  vec3 ro = vec3(ptrN.x * 0.16, ptrN.y * 0.10, 4.10);
-  vec3 rd = normalize(vec3(p.x - ptrN.x * 0.028, p.y - ptrN.y * 0.020, -1.68));
+  // Subtle parallax shifts per Z-depth plane (0fps at rest)
+  vec2 pFront = p - ptr * 0.022;
+  vec2 pMid   = p - ptr * 0.013;
+  vec2 pDeep  = p - ptr * 0.006;
 
-  float bestT = 1e6;
-  vec3 bestN = vec3(0.0, 0.0, 1.0);
-  float bestEdge = 1.0;
-  float bestId = 0.0;
+  // 3 monumental diagonal cleavage planes spanning the entire viewport
+  // Plane 1 (Foreground Left-Top Cleave): steep architectural diagonal entering from top-left
+  float d1 = pFront.x * 0.84 - pFront.y * 0.54 + 0.54;
+  // Plane 2 (Midground Grand Sweep): broad diagonal architectural facet across viewport
+  float d2 = pMid.x * 0.62 + pMid.y * 0.78 - 0.14;
+  // Plane 3 (Deep Right-Lower Cleave): counter-angled volcanic glass slab receding on lower-right
+  float d3 = pDeep.x * 0.80 - pDeep.y * 0.60 - 0.58;
 
-  vec3 nTmp;
-  float eTmp;
-  float tTmp;
+  // Determine topmost plane & smooth grazing normal for studio lighting
+  float planeId = 0.0;
+  vec3 N = normalize(vec3(0.06, -0.08, 0.99));
+  float ridge = 0.0;
+  float depth = 0.85;
 
-  // Framing monoliths locked strictly to outer architectural wings (center content corridor stays pure!)
-  // 1. Far-left primary architectural obsidian wing
-  mat3 inv1 = rotZ(-0.18) * rotX(0.12) * rotY(-0.56);
-  tTmp = hitBeveledOBB(ro, rd, vec3(-2.35, 0.05, -0.75), inv1, vec3(0.86, 2.65, 0.42), nTmp, eTmp);
-  if (tTmp > 0.0 && tTmp < bestT) { bestT = tTmp; bestN = nTmp; bestEdge = eTmp; bestId = 1.0; }
+  // Base deep canyon plane (Plane 0)
+  float r2 = aaRidge(d2);
+  float r3 = aaRidge(d3);
+  float r1 = aaRidge(d1);
 
-  // 2. Far-right primary architectural obsidian wing
-  mat3 inv2 = rotZ(0.16) * rotX(-0.10) * rotY(0.58);
-  tTmp = hitBeveledOBB(ro, rd, vec3(2.42, -0.06, -0.92), inv2, vec3(0.88, 2.65, 0.46), nTmp, eTmp);
-  if (tTmp > 0.0 && tTmp < bestT) { bestT = tTmp; bestN = nTmp; bestEdge = eTmp; bestId = 2.0; }
-
-  // 3. Deep left secondary stepped flank
-  mat3 inv3 = rotZ(0.20) * rotX(-0.16) * rotY(-0.48);
-  tTmp = hitBeveledOBB(ro, rd, vec3(-1.82, -0.18, -2.35), inv3, vec3(0.82, 2.15, 0.38), nTmp, eTmp);
-  if (tTmp > 0.0 && tTmp < bestT) { bestT = tTmp; bestN = nTmp; bestEdge = eTmp; bestId = 3.0; }
-
-  // 4. Deep right secondary stepped flank
-  mat3 inv4 = rotZ(-0.18) * rotX(0.14) * rotY(0.50);
-  tTmp = hitBeveledOBB(ro, rd, vec3(1.88, 0.14, -2.28), inv4, vec3(0.84, 2.15, 0.38), nTmp, eTmp);
-  if (tTmp > 0.0 && tTmp < bestT) { bestT = tTmp; bestN = nTmp; bestEdge = eTmp; bestId = 4.0; }
-
-  // 5. High upper cantilevered lintel (above fold)
-  mat3 inv5 = rotZ(0.08) * rotX(-0.36) * rotY(0.18);
-  tTmp = hitBeveledOBB(ro, rd, vec3(0.0, 1.82, -2.05), inv5, vec3(3.10, 0.46, 0.48), nTmp, eTmp);
-  if (tTmp > 0.0 && tTmp < bestT) { bestT = tTmp; bestN = nTmp; bestEdge = eTmp; bestId = 5.0; }
-
-  // 6. Deep lower architectural plinth
-  mat3 inv6 = rotZ(-0.08) * rotX(0.42) * rotY(-0.16);
-  tTmp = hitBeveledOBB(ro, rd, vec3(0.0, -1.86, -2.45), inv6, vec3(3.20, 0.50, 0.64), nTmp, eTmp);
-  if (tTmp > 0.0 && tTmp < bestT) { bestT = tTmp; bestN = nTmp; bestEdge = eTmp; bestId = 6.0; }
-
-  // Deep matte canyon backplane at z = -5.8
-  float tBack = (-5.8 - ro.z) / min(rd.z, -0.001);
-  if (tBack > 0.0 && tBack < bestT) {
-    bestT = tBack;
-    bestN = normalize(vec3(0.02, -0.04, 0.99));
-    bestEdge = 1.0;
-    bestId = 0.0;
+  if (d2 > 0.0) {
+    planeId = 2.0;
+    N = normalize(vec3(-0.16, 0.22, 0.96));
+    depth = 0.52;
+  }
+  if (d3 > 0.0) {
+    planeId = 3.0;
+    N = normalize(vec3(0.24, -0.14, 0.96));
+    depth = 0.34;
+  }
+  if (d1 < 0.0) {
+    planeId = 1.0;
+    N = normalize(vec3(-0.28, 0.18, 0.94));
+    depth = 0.16;
   }
 
-  vec3 hitPos = ro + rd * bestT;
-  vec3 V = -rd;
+  // Only show visible (unoccluded) cleavage ridges
+  float visR1 = r1;
+  float visR3 = (d1 > 0.0) ? r3 : 0.0;
+  float visR2 = (d1 > 0.0 && d3 < 0.0) ? r2 : 0.0;
+  ridge = max(visR1, max(visR3 * 0.92, visR2 * 0.52));
 
-  vec3 Lkey = normalize(vec3(-0.62, 0.72, 0.52));
-  vec3 Hkey = normalize(Lkey + V);
-  float ndlKey = max(dot(bestN, Lkey), 0.0);
-  float specKey = pow(max(dot(bestN, Hkey), 0.0), 72.0);
+  // Soft center-corridor attenuation on bright ridge catchlights so foreground typography stays >= 7:1 calm
+  float centerCalm = smoothstep(0.18, 0.78, abs(uv.x - 0.5) * 2.0);
+  float ridgeWeight = mix(0.26, 1.0, centerCalm);
 
-  vec3 ptrLightPos = vec3(ptrN.x * 2.35, ptrN.y * 1.45, 1.75);
-  vec3 LptrVec = ptrLightPos - hitPos;
-  float ptrDist = length(LptrVec);
-  vec3 Lptr = LptrVec / max(ptrDist, 0.001);
+  // Broad studio strip light from top-left + subtle grazing pointer caustic
+  vec3 V = vec3(0.0, 0.0, 1.0);
+  vec3 Lkey = normalize(vec3(-0.56, 0.68, 0.48));
+  float stripField = smoothstep(1.35, -0.55, p.x * 0.75 - p.y * 0.65);
+  float ndl = max(dot(N, Lkey), 0.0);
+
+  vec3 ptrVec = vec3(ptr.x - p.x, ptr.y - p.y, 0.72);
+  float ptrDist = length(ptrVec);
+  vec3 Lptr = ptrVec / max(ptrDist, 0.001);
   vec3 Hptr = normalize(Lptr + V);
-  float ptrAtten = 1.0 / (1.0 + ptrDist * ptrDist * 0.28);
-  float ndlPtr = max(dot(bestN, Lptr), 0.0) * ptrAtten;
-  float specPtr = pow(max(dot(bestN, Hptr), 0.0), 80.0) * ptrAtten;
+  float ptrAtten = 1.0 / (1.0 + ptrDist * ptrDist * 1.45);
+  float caustic = pow(max(dot(N, Hptr), 0.0), 26.0) * ptrAtten;
 
-  #ifdef GL_OES_standard_derivatives
-    float fw = max(fwidth(bestEdge), 0.0025);
-    float bevelSharp = bestId > 0.5 ? (1.0 - smoothstep(fw * 0.4, fw * 2.0, bestEdge)) : 0.0;
-  #else
-    float pxScale = 3.0 / max(u_res.y, 1.0);
-    float bevelSharp = bestId > 0.5 ? (1.0 - smoothstep(pxScale * 0.4, pxScale * 2.2, bestEdge)) : 0.0;
-  #endif
-
-  float fresnel = pow(1.0 - max(dot(bestN, V), 0.0), 3.4);
-  float depthFog = clamp((bestT - 2.6) / 6.2, 0.0, 1.0);
-
-  // Strict center-column focal gate: zero bright wireframe lines cutting through foreground text!
-  float edgeDistX = abs(uv.x - 0.5) * 2.0;
-  float gutterGate = smoothstep(0.42, 0.88, edgeDistX);
-
-  float pulseWave = 0.0;
-  float pulseBevel = 0.0;
+  // Diagonal cobalt-ice refractive sheen on vossan:obsidian-pulse (580ms)
+  float pulseSheen = 0.0;
+  float pulseRidge = 0.0;
   if (u_pulseProgress > 0.0 && u_pulseProgress < 1.0) {
-    float normDepth = clamp((bestT - 3.2) / 5.4, 0.0, 1.0);
-    float depthBand = exp(-pow((normDepth - u_pulseProgress * 1.15) * 11.0, 2.0));
-    vec2 pulseScreen = vec2((u_pulsePos.x - 0.5) * aspect, -(u_pulsePos.y - 0.5));
-    float dPulse = length(p - pulseScreen);
-    float radialBand = exp(-pow((dPulse - u_pulseProgress * 1.65) * 24.0, 2.0));
-    float fade = (1.0 - u_pulseProgress) * smoothstep(0.0, 0.07, u_pulseProgress);
-    pulseWave = (depthBand * 0.46 + radialBand * 0.40) * fade;
-    pulseBevel = depthBand * fade * bevelSharp * 1.35;
+    float sweepCoord = (p.x * 0.72 - p.y * 0.68) * 0.48 + 0.5;
+    float waveDist = abs(sweepCoord - u_pulseProgress * 1.25 + 0.12);
+    float band = exp(-pow(waveDist * 10.5, 2.0));
+    float fade = (1.0 - u_pulseProgress) * smoothstep(0.0, 0.08, u_pulseProgress);
+    pulseSheen = band * fade;
+    pulseRidge = band * fade * ridge * 1.4;
   }
+
+  // Facet-specific tonal stepping so the 3 planes have unmistakable architectural Z-depth
+  float facetTone = planeId == 1.0 ? 0.92 : (planeId == 3.0 ? 0.64 : (planeId == 2.0 ? 0.38 : 0.14));
 
   vec3 color;
   if (u_dark > 0.5) {
-    // Deep matte volcanic corridor + richly lit outer honed obsidian wings (Dark p95 - p5 ~ 26..36)
-    vec3 voidBlack = vec3(0.012, 0.015, 0.024);      // #030406
-    vec3 obsidianShadow = vec3(0.020, 0.026, 0.042); // #05070B
-    vec3 obsidianGraze = vec3(0.135, 0.182, 0.275);  // #1E293E (crisp architectural facet tone in outer wings)
-    vec3 cobalt = vec3(0.114, 0.420, 1.000);         // #1D6BFF
-    vec3 cryo = vec3(0.220, 0.741, 0.973);           // #38BDF8
+    // Hand-cleaved volcanic black glass (#030407 -> #141E30) with razor optical cobalt-ice ridges
+    vec3 voidBlack  = vec3(0.012, 0.016, 0.027); // #030407
+    vec3 glassMid   = vec3(0.048, 0.068, 0.112); // #0C111C
+    vec3 glassLit   = vec3(0.098, 0.142, 0.228); // #19243A
+    vec3 cobalt     = vec3(0.114, 0.420, 1.000); // #1D6BFF
+    vec3 cryo       = vec3(0.220, 0.741, 0.973); // #38BDF8
+    vec3 ice        = vec3(0.929, 0.969, 1.000); // #EDF7FF
 
-    float faceLit = clamp(ndlKey * 0.56 + ndlPtr * 0.34 + fresnel * 0.38, 0.0, 1.0);
-    vec3 surf = mix(obsidianShadow, obsidianGraze, smoothstep(0.12, 0.86, faceLit));
-    if (bestId < 0.5) {
-      surf = mix(voidBlack, vec3(0.019, 0.025, 0.040), clamp(ndlPtr * 0.32, 0.0, 1.0));
-    }
+    float lit = clamp(facetTone * 0.55 + stripField * 0.36 + ndl * 0.22 - depth * 0.18, 0.0, 1.0);
+    vec3 surf = mix(voidBlack, glassMid, smoothstep(0.05, 0.62, lit));
+    surf = mix(surf, glassLit, smoothstep(0.55, 1.0, lit) * 0.72);
 
-    float edgeLight = (0.35 + 0.65 * clamp(ndlKey + ptrAtten * 0.65, 0.0, 1.0)) * gutterGate;
-    surf += cobalt * (specKey * 0.26 + specPtr * 0.38);
-    surf += cryo * (bevelSharp * 0.36 * edgeLight + pulseBevel * 0.68);
-    surf += mix(cobalt, cryo, 0.5) * pulseWave * 0.32;
+    // Soft top-left cobalt studio grazing wash + pointer caustic
+    surf += cobalt * (stripField * facetTone * 0.075 + caustic * 0.14);
+    surf += cryo * (caustic * 0.08);
 
-    color = mix(surf, voidBlack, depthFog * 0.46);
+    // Razor-sharp cleaved ridge catchlight (calm in center, crisp in wings)
+    vec3 ridgeCol = mix(cobalt, mix(cryo, ice, 0.35), stripField * 0.65 + 0.25);
+    surf += ridgeCol * (ridge * 0.42 * ridgeWeight + pulseRidge * 0.65);
+    surf += mix(cobalt, cryo, 0.55) * pulseSheen * 0.16;
+
+    color = surf;
   } else {
-    // Endfield Clinical Matte Ceramic (#EEF1F5 pure ground + crisp directional ceramic outer wings)
-    vec3 ceramicBase = vec3(0.933, 0.945, 0.961);    // #EEF1F5
-    vec3 ceramicShadow = vec3(0.765, 0.804, 0.859);  // #C3CDDB
-    vec3 ceramicLit = vec3(0.878, 0.902, 0.937);     // #E0E6EF (matte architectural slate, never #FFF)
-    vec3 gunmetal = vec3(0.094, 0.129, 0.196);       // #182132
-    vec3 sapphire = vec3(0.059, 0.322, 0.910);       // #0F52E8
+    // Honed Studio Ceramic (#EEF1F5 -> #CFD8E6) with crisp graphite-sapphire cleavage lines
+    vec3 ceramicBase   = vec3(0.933, 0.945, 0.961); // #EEF1F5
+    vec3 ceramicMid    = vec3(0.878, 0.902, 0.937); // #E0E6EF
+    vec3 ceramicShadow = vec3(0.812, 0.847, 0.898); // #CFD8E5
+    vec3 sapphire      = vec3(0.059, 0.322, 0.910); // #0F52E8
+    vec3 slateInk      = vec3(0.110, 0.155, 0.240); // #1C273D
 
-    float faceLit = clamp(ndlKey * 0.62 + ndlPtr * 0.24 + fresnel * 0.14, 0.0, 1.0);
-    vec3 surf = mix(ceramicShadow, ceramicLit, smoothstep(0.10, 0.86, faceLit));
-    if (bestId < 0.5) {
-      surf = ceramicBase;
-    }
+    float lit = clamp(facetTone * 0.58 + stripField * 0.32 + ndl * 0.18, 0.0, 1.0);
+    vec3 surf = mix(ceramicShadow, ceramicMid, smoothstep(0.08, 0.58, lit));
+    surf = mix(surf, ceramicBase, smoothstep(0.52, 0.96, lit));
 
-    float edgeLight = (0.40 + 0.60 * ptrAtten) * gutterGate;
-    vec3 seamCol = mix(gunmetal, sapphire, 0.38);
-    surf = mix(surf, seamCol, clamp(bevelSharp * 0.34 * edgeLight + pulseBevel * 0.42, 0.0, 0.48));
-    surf = mix(surf, sapphire, pulseWave * 0.16);
+    surf = mix(surf, sapphire, caustic * 0.055);
+    vec3 ridgeCol = mix(slateInk, sapphire, 0.48);
+    surf = mix(surf, ridgeCol, clamp(ridge * 0.36 * ridgeWeight + pulseRidge * 0.42, 0.0, 0.52));
+    surf = mix(surf, sapphire, pulseSheen * 0.10);
 
-    color = mix(surf, ceramicBase, depthFog * 0.42);
+    color = surf;
   }
 
   gl_FragColor = vec4(clamp(color, 0.0, 1.0), 1.0);
@@ -279,36 +202,34 @@ function drawCanvas2DFallback(
   isDark: boolean,
   px: number,
   py: number,
-  pulseX: number,
-  pulseY: number,
   pulseProgress: number,
 ) {
   ctx.clearRect(0, 0, w, h);
-  ctx.fillStyle = isDark ? '#030406' : '#EEF1F5';
+  ctx.fillStyle = isDark ? '#030407' : '#EEF1F5';
   ctx.fillRect(0, 0, w, h);
 
-  const shiftX = (px - 0.5) * w * 0.03;
-  const shiftY = (py - 0.5) * h * 0.02;
+  const ox = (px - 0.5) * w * 0.025;
+  const oy = (py - 0.5) * h * 0.018;
 
-  const slabs: Array<{ pts: [number, number][]; depth: number; lit: number }> = [
-    { pts: [[-0.04, -0.05], [0.14, -0.05], [0.06, 1.05], [-0.04, 1.05]], depth: 1.0, lit: 0.65 },
-    { pts: [[0.86, -0.05], [1.05, -0.05], [1.05, 1.05], [0.92, 1.05]], depth: 0.9, lit: 0.72 },
+  const planes: Array<{ pts: [number, number][]; c0: string; c1: string }> = [
+    {
+      pts: [[-0.08, -0.08], [0.36, -0.08], [0.16, 1.08], [-0.08, 1.08]],
+      c0: isDark ? '#141E32' : '#E2E8F2',
+      c1: isDark ? '#050810' : '#CFD8E6',
+    },
+    {
+      pts: [[0.72, -0.08], [1.08, -0.08], [1.08, 1.08], [0.56, 1.08]],
+      c0: isDark ? '#0E1524' : '#E6ECF5',
+      c1: isDark ? '#04060B' : '#D5DEEB',
+    },
   ];
 
-  for (const slab of slabs) {
-    const ox = shiftX * slab.depth;
-    const oy = shiftY * slab.depth;
+  for (const pl of planes) {
     const grad = ctx.createLinearGradient(0, 0, w, h);
-    if (isDark) {
-      grad.addColorStop(0, slab.lit > 0.6 ? '#1A2438' : '#0E1422');
-      grad.addColorStop(1, '#030406');
-    } else {
-      grad.addColorStop(0, '#FBFDFE');
-      grad.addColorStop(1, '#D0D8E3');
-    }
-
+    grad.addColorStop(0, pl.c0);
+    grad.addColorStop(1, pl.c1);
     ctx.beginPath();
-    slab.pts.forEach(([x, y], i) => {
+    pl.pts.forEach(([x, y], i) => {
       const sx = x * w + ox;
       const sy = y * h + oy;
       if (i === 0) ctx.moveTo(sx, sy);
@@ -317,21 +238,20 @@ function drawCanvas2DFallback(
     ctx.closePath();
     ctx.fillStyle = grad;
     ctx.fill();
-    ctx.strokeStyle = isDark ? 'rgba(56, 189, 248, 0.24)' : 'rgba(24, 33, 50, 0.22)';
+    ctx.strokeStyle = isDark ? 'rgba(56, 189, 248, 0.28)' : 'rgba(15, 82, 232, 0.22)';
     ctx.lineWidth = 1;
     ctx.stroke();
   }
 
   if (pulseProgress > 0 && pulseProgress < 1) {
-    const r = pulseProgress * Math.hypot(w, h) * 0.72;
-    const alpha = (1 - pulseProgress) * 0.45;
-    ctx.beginPath();
-    ctx.arc(pulseX * w, pulseY * h, r, 0, Math.PI * 2);
-    ctx.strokeStyle = isDark
-      ? `rgba(235, 246, 255, ${alpha.toFixed(3)})`
-      : `rgba(15, 82, 232, ${(alpha * 0.65).toFixed(3)})`;
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
+    const x = pulseProgress * w * 1.2;
+    const alpha = (1 - pulseProgress) * 0.28;
+    const g = ctx.createLinearGradient(x - 140, 0, x + 140, h);
+    g.addColorStop(0, 'rgba(56, 189, 248, 0)');
+    g.addColorStop(0.5, isDark ? `rgba(56, 189, 248, ${alpha.toFixed(3)})` : `rgba(15, 82, 232, ${(alpha * 0.7).toFixed(3)})`);
+    g.addColorStop(1, 'rgba(56, 189, 248, 0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
   }
 }
 
@@ -408,140 +328,137 @@ export const ObsidianPrismBackdrop: React.FC = () => {
       ctx2d = canvas.getContext('2d');
     }
 
-    let width = 0;
-    let height = 0;
-    let curX = 0.30;
-    let curY = 0.24;
-    let tgtX = 0.30;
-    let tgtY = 0.24;
-    let pulseStart = -1;
+    let width = window.innerWidth;
+    let height = window.innerHeight;
+    let dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    let targetPx = 0.5;
+    let targetPy = 0.42;
+    let currPx = 0.5;
+    let currPy = 0.42;
     let pulseX = 0.5;
     let pulseY = 0.5;
-    const PULSE_DURATION_MS = 600;
+    let pulseStart = -1;
+    const PULSE_DURATION_MS = 580;
     let rafId = 0;
+    let disposed = false;
 
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-      const rect = canvas.getBoundingClientRect();
-      const cssW = Math.max(1, Math.round(rect.width || window.innerWidth));
-      const cssH = Math.max(1, Math.round(rect.height || window.innerHeight));
-      width = Math.round(cssW * dpr);
-      height = Math.round(cssH * dpr);
-      if (canvas.width !== width || canvas.height !== height) {
-        canvas.width = width;
-        canvas.height = height;
+      width = window.innerWidth;
+      height = window.innerHeight;
+      dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      canvas.width = Math.max(1, Math.round(width * dpr));
+      canvas.height = Math.max(1, Math.round(height * dpr));
+      if (gl) {
+        gl.viewport(0, 0, canvas.width, canvas.height);
       }
     };
 
-    const renderFrame = (now: number) => {
+    const draw = (now: number) => {
       rafId = 0;
-      const isDark = document.documentElement.classList.contains('dark');
+      if (disposed || document.hidden) return;
 
-      let needsMore = false;
-      if (!reducedMotion) {
-        const dx = tgtX - curX;
-        const dy = tgtY - curY;
-        if (Math.abs(dx) + Math.abs(dy) > 0.0008) {
-          curX += dx * 0.22;
-          curY += dy * 0.22;
-          needsMore = true;
-        } else {
-          curX = tgtX;
-          curY = tgtY;
-        }
+      const dx = targetPx - currPx;
+      const dy = targetPy - currPy;
+      const pointerMoving = Math.abs(dx) > 0.0012 || Math.abs(dy) > 0.0012;
+      if (pointerMoving && !reducedMotion) {
+        currPx += dx * 0.14;
+        currPy += dy * 0.14;
+      } else {
+        currPx = targetPx;
+        currPy = targetPy;
       }
 
       let pulseProgress = 0;
-      if (!reducedMotion && pulseStart >= 0) {
+      let pulseActive = false;
+      if (pulseStart >= 0 && !reducedMotion) {
         const elapsed = now - pulseStart;
         if (elapsed < PULSE_DURATION_MS) {
           pulseProgress = Math.max(0.001, elapsed / PULSE_DURATION_MS);
-          needsMore = true;
+          pulseActive = true;
         } else {
           pulseStart = -1;
-          pulseProgress = 0;
         }
       }
 
+      const isDark = document.documentElement.classList.contains('dark');
       if (gl && program) {
-        gl.viewport(0, 0, width, height);
         gl.useProgram(program);
-        gl.uniform2f(uRes, width, height);
-        gl.uniform2f(uPointer, curX, curY);
+        gl.uniform2f(uRes, canvas.width, canvas.height);
+        gl.uniform2f(uPointer, currPx, currPy);
         gl.uniform1f(uDark, isDark ? 1.0 : 0.0);
         gl.uniform2f(uPulsePos, pulseX, pulseY);
         gl.uniform1f(uPulseProgress, pulseProgress);
         gl.drawArrays(gl.TRIANGLES, 0, 6);
       } else if (ctx2d) {
-        drawCanvas2DFallback(ctx2d, width, height, isDark, curX, curY, pulseX, pulseY, pulseProgress);
+        ctx2d.save();
+        ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+        drawCanvas2DFallback(ctx2d, width, height, isDark, currPx, currPy, pulseProgress);
+        ctx2d.restore();
       }
 
-      if (needsMore && !document.hidden) {
-        rafId = requestAnimationFrame(renderFrame);
+      if ((pointerMoving || pulseActive) && !reducedMotion) {
+        rafId = requestAnimationFrame(draw);
       }
     };
 
-    const scheduleRender = () => {
-      if (!rafId && !document.hidden) {
-        rafId = requestAnimationFrame(renderFrame);
-      }
+    const scheduleDraw = () => {
+      if (disposed || document.hidden || rafId) return;
+      rafId = requestAnimationFrame(draw);
     };
 
     const onPointerMove = (e: PointerEvent) => {
       if (reducedMotion) return;
-      tgtX = Math.max(0, Math.min(1, e.clientX / Math.max(1, window.innerWidth)));
-      tgtY = Math.max(0, Math.min(1, e.clientY / Math.max(1, window.innerHeight)));
-      scheduleRender();
+      targetPx = Math.max(0, Math.min(1, e.clientX / Math.max(1, width)));
+      targetPy = Math.max(0, Math.min(1, e.clientY / Math.max(1, height)));
+      scheduleDraw();
     };
 
-    const onPulse = (e: Event) => {
-      if (reducedMotion) return;
-      const detail = (e as CustomEvent<ObsidianPulseDetail>).detail;
-      if (detail?.clientX != null && detail?.clientY != null) {
-        pulseX = Math.max(0, Math.min(1, detail.clientX / Math.max(1, window.innerWidth)));
-        pulseY = Math.max(0, Math.min(1, detail.clientY / Math.max(1, window.innerHeight)));
-      } else if (detail?.x != null && detail?.y != null) {
-        pulseX = detail.x > 1 ? detail.x / Math.max(1, window.innerWidth) : detail.x;
-        pulseY = detail.y > 1 ? detail.y / Math.max(1, window.innerHeight) : detail.y;
-      } else {
-        pulseX = 0.5;
-        pulseY = 0.45;
-      }
+    const onPulse = (ev: Event) => {
+      const detail = (ev as CustomEvent<ObsidianPulseDetail>).detail;
+      const cx = detail?.x ?? detail?.clientX;
+      const cy = detail?.y ?? detail?.clientY;
+      pulseX = typeof cx === 'number' ? Math.max(0, Math.min(1, cx / Math.max(1, width))) : 0.5;
+      pulseY = typeof cy === 'number' ? Math.max(0, Math.min(1, cy / Math.max(1, height))) : 0.5;
       pulseStart = performance.now();
-      scheduleRender();
+      scheduleDraw();
     };
 
     const onResize = () => {
       resize();
-      renderFrame(performance.now());
+      scheduleDraw();
     };
 
-    const observer = new MutationObserver(() => {
-      renderFrame(performance.now());
-    });
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    const onVisibility = () => {
+      if (!document.hidden) scheduleDraw();
+    };
+
+    const themeObserver = new MutationObserver(() => scheduleDraw());
+    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
 
     resize();
-    renderFrame(performance.now());
+    draw(performance.now());
 
     window.addEventListener('pointermove', onPointerMove, { passive: true });
-    window.addEventListener(OBSIDIAN_PULSE_EVENT, onPulse);
+    window.addEventListener(OBSIDIAN_PULSE_EVENT, onPulse as EventListener);
     window.addEventListener('resize', onResize, { passive: true });
+    document.addEventListener('visibilitychange', onVisibility);
 
     return () => {
+      disposed = true;
       if (rafId) cancelAnimationFrame(rafId);
-      observer.disconnect();
+      themeObserver.disconnect();
       window.removeEventListener('pointermove', onPointerMove);
-      window.removeEventListener(OBSIDIAN_PULSE_EVENT, onPulse);
+      window.removeEventListener(OBSIDIAN_PULSE_EVENT, onPulse as EventListener);
       window.removeEventListener('resize', onResize);
+      document.removeEventListener('visibilitychange', onVisibility);
     };
   }, []);
 
   return (
     <canvas
       ref={canvasRef}
-      aria-hidden="true"
       data-testid="obsidian-prism-backdrop"
+      aria-hidden="true"
       className="pointer-events-none fixed inset-0 z-0 h-full w-full"
     />
   );

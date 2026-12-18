@@ -1,360 +1,449 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
+import { useReducedMotionSafe } from '../design-system/motion';
 import type { FeatureIconKey } from './featuresData';
 
 /* -------------------------------------------------------------------------- */
-/* Pass 2 Lazy-Loaded High-Density Tactical Hardware Viewports                */
-/* Replaces sparse wireframes with multi-layer Z=-1 recessed instrument HUDs  */
-/* and a physical armored firewall bulkhead schematic for #privacy.           */
+/* Focal 3: Parametric Optical Prism & Wave-Interference Viewport (<canvas>)  */
+/* Smoothly morphs over 380ms (easeOutExpo) across all 8 modules, 0fps idle.  */
 /* -------------------------------------------------------------------------- */
 
-const SchematicFrame: React.FC<{
-  code: string;
-  subtitle: string;
-  metrics: ReadonlyArray<{ k: string; v: string }>;
-  children: React.ReactNode;
-}> = ({ code, subtitle, metrics, children }) => (
-  <div className="obs-recessed-well relative w-full h-full min-h-60 p-4 flex flex-col justify-between overflow-hidden">
-    <div className="relative z-10 flex items-center justify-between gap-2 pb-2.5 border-b border-[var(--obs-hairline)]">
-      <div className="flex items-center gap-2">
-        <span aria-hidden="true" className="h-2 w-2 bg-[var(--obs-accent)]" />
-        <span className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--obs-accent)]">
-          {code} // LIVE HARDWARE TELEMETRY
-        </span>
-      </div>
-      <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--obs-ink-muted)]">
-        {subtitle}
-      </span>
-    </div>
+interface OpticalPreset {
+  arcSpread: number;
+  ringScale: number;
+  waveFreq: number;
+  waveAmp: number;
+  axisTilt: number;
+  nodeCount: number;
+  prismAngle: number;
+  metrics: readonly [{ k: string; v: string }, { k: string; v: string }, { k: string; v: string }];
+}
 
-    <div className="relative z-10 flex-1 flex items-center justify-center py-3">
-      {children}
-    </div>
+const OPTICAL_PRESETS: Record<FeatureIconKey, OpticalPreset> = {
+  coach: {
+    arcSpread: 1.85,
+    ringScale: 0.88,
+    waveFreq: 3.4,
+    waveAmp: 22,
+    axisTilt: -0.28,
+    nodeCount: 5,
+    prismAngle: 0.42,
+    metrics: [
+      { k: 'Routing', v: 'Browser-direct' },
+      { k: 'Context', v: 'Opt-in slices' },
+      { k: 'Writes', v: 'Explicit approval' },
+    ],
+  },
+  habits: {
+    arcSpread: 2.35,
+    ringScale: 0.96,
+    waveFreq: 5.2,
+    waveAmp: 15,
+    axisTilt: 0.14,
+    nodeCount: 7,
+    prismAngle: 0.78,
+    metrics: [
+      { k: 'Horizon', v: '91-day heatmap' },
+      { k: 'Cadence', v: 'Daily & weekly' },
+      { k: 'Storage', v: 'Local IndexedDB' },
+    ],
+  },
+  goals: {
+    arcSpread: 1.45,
+    ringScale: 0.82,
+    waveFreq: 2.2,
+    waveAmp: 26,
+    axisTilt: -0.44,
+    nodeCount: 4,
+    prismAngle: 1.05,
+    metrics: [
+      { k: 'Structure', v: 'Milestones' },
+      { k: 'Linking', v: 'Habits & tasks' },
+      { k: 'Progress', v: 'Auto-calculated' },
+    ],
+  },
+  planner: {
+    arcSpread: 2.05,
+    ringScale: 0.92,
+    waveFreq: 4.1,
+    waveAmp: 18,
+    axisTilt: 0.0,
+    nodeCount: 6,
+    prismAngle: 0.22,
+    metrics: [
+      { k: 'Scheduling', v: 'Time blocks' },
+      { k: 'Offline', v: '100% local' },
+      { k: 'Priority', v: 'Next-action sort' },
+    ],
+  },
+  focus: {
+    arcSpread: 2.75,
+    ringScale: 1.0,
+    waveFreq: 2.8,
+    waveAmp: 14,
+    axisTilt: 0.34,
+    nodeCount: 3,
+    prismAngle: 1.32,
+    metrics: [
+      { k: 'Blocks', v: '25m / 50m / custom' },
+      { k: 'Audio', v: 'Ambient sound' },
+      { k: 'XP reward', v: 'On completion' },
+    ],
+  },
+  workouts: {
+    arcSpread: 1.65,
+    ringScale: 0.86,
+    waveFreq: 4.8,
+    waveAmp: 24,
+    axisTilt: -0.18,
+    nodeCount: 6,
+    prismAngle: 0.64,
+    metrics: [
+      { k: 'Tracking', v: 'Sets & volume' },
+      { k: 'History', v: 'Personal records' },
+      { k: 'Hardware', v: 'No wearable needed' },
+    ],
+  },
+  nutrition: {
+    arcSpread: 2.20,
+    ringScale: 0.90,
+    waveFreq: 3.8,
+    waveAmp: 19,
+    axisTilt: 0.26,
+    nodeCount: 5,
+    prismAngle: 0.92,
+    metrics: [
+      { k: 'Macros', v: 'Protein · Carbs · Fat' },
+      { k: 'Entry', v: 'Photo or manual' },
+      { k: 'Control', v: 'Review before save' },
+    ],
+  },
+  breathing: {
+    arcSpread: 2.90,
+    ringScale: 0.98,
+    waveFreq: 1.8,
+    waveAmp: 28,
+    axisTilt: 0.06,
+    nodeCount: 4,
+    prismAngle: 1.57,
+    metrics: [
+      { k: 'Patterns', v: 'Box & 4-7-8' },
+      { k: 'Reset', v: '90-second cycle' },
+      { k: 'Privacy', v: 'Device only' },
+    ],
+  },
+};
 
-    <div className="relative z-10 pt-2.5 border-t border-[var(--obs-hairline)] grid grid-cols-3 gap-2">
-      {metrics.map((m) => (
-        <div key={m.k} className="flex flex-col">
-          <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-[var(--obs-ink-muted)]">
-            {m.k}
-          </span>
-          <span className="font-mono text-xs font-bold tabular-nums text-[var(--obs-ink)]">
-            {m.v}
-          </span>
-        </div>
-      ))}
-    </div>
-  </div>
-);
+function lerp(a: number, b: number, t: number): number {
+  return a + (b - a) * t;
+}
 
-export const ModuleArmamentSchematic: React.FC<{ icon: FeatureIconKey; code: string }> = ({ icon, code }) => {
-  if (icon === 'coach') {
-    const bars = [26, 48, 72, 92, 64, 84, 52, 96, 78, 60, 88, 42, 70, 56];
-    return (
-      <SchematicFrame
-        code={code}
-        subtitle="NEURAL CONTEXT GATE · BYOK"
-        metrics={[
-          { k: 'ROUTING', v: 'BROWSER-DIRECT' },
-          { k: 'SCOPE', v: 'OPT-IN SLICES' },
-          { k: 'APPROVAL', v: 'EXPLICIT GATE' },
-        ]}
-      >
-        <svg viewBox="0 0 460 156" className="w-full h-auto max-h-40" aria-hidden="true">
-          {/* Left: Context Gate Bus */}
-          <rect x="12" y="14" width="128" height="128" fill="var(--obs-slab-top)" stroke="var(--obs-rim-muted)" strokeWidth="1" />
-          <text x="22" y="32" fontFamily="var(--font-mono)" fontSize="8.5" fontWeight="700" fill="var(--obs-accent)">CONTEXT GATES</text>
-          {[
-            { y: 46, lbl: 'HABITS · 91D', on: true },
-            { y: 70, lbl: 'GOALS · 3 ACT', on: true },
-            { y: 94, lbl: 'FOCUS · 2H14M', on: true },
-            { y: 118, lbl: 'JOURNAL · OFF', on: false },
-          ].map((g) => (
-            <g key={g.lbl}>
-              <rect x="20" y={g.y} width="112" height="18" fill="var(--obs-l1)" stroke={g.on ? '#1D6BFF' : 'var(--obs-hairline)'} strokeWidth="1" />
-              <rect x="24" y={g.y + 5} width="4" height="8" fill={g.on ? '#38BDF8' : 'var(--obs-ink-muted)'} />
-              <text x="34" y={g.y + 12.5} fontFamily="var(--font-mono)" fontSize="8.5" fill={g.on ? 'var(--obs-ink)' : 'var(--obs-ink-muted)'}>
-                {g.lbl}
-              </text>
-            </g>
-          ))}
-          {/* Center bus traces */}
-          <path d="M140 55 L176 55 L192 78 L212 78" fill="none" stroke="#38BDF8" strokeWidth="1.6" />
-          <path d="M140 79 L212 79" fill="none" stroke="#1D6BFF" strokeWidth="2" />
-          <path d="M140 103 L176 103 L192 80 L212 80" fill="none" stroke="#38BDF8" strokeWidth="1.6" />
-          {/* Right: Spectral Synthesis Bay */}
-          <rect x="212" y="14" width="236" height="128" fill="var(--obs-slab-top)" stroke="#1D6BFF" strokeWidth="1.2" />
-          <text x="224" y="32" fontFamily="var(--font-mono)" fontSize="8.5" fontWeight="700" fill="var(--obs-accent)">ACTION PROPOSAL SPECTRUM</text>
-          {bars.map((h, i) => {
-            const x = 224 + i * 15.2;
-            const bh = h * 0.78;
-            return (
-              <g key={i}>
-                <rect x={x} y={124 - bh} width="10" height={bh} fill={i === 7 || i === 3 ? '#38BDF8' : '#1D6BFF'} fillOpacity={0.35 + h / 145} />
-                <rect x={x} y={124 - bh} width="10" height="2" fill="#93C5FD" />
-              </g>
-            );
-          })}
-          <line x1="224" y1="124" x2="436" y2="124" stroke="var(--obs-rim-muted)" strokeWidth="1" />
-        </svg>
-      </SchematicFrame>
-    );
+function easeOutExpo(t: number): number {
+  if (t <= 0) return 0;
+  if (t >= 1) return 1;
+  return 1 - Math.pow(1 - t, 3.4);
+}
+
+function drawOpticalScene(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  s: {
+    arcSpread: number;
+    ringScale: number;
+    waveFreq: number;
+    waveAmp: number;
+    axisTilt: number;
+    nodeCount: number;
+    prismAngle: number;
+  },
+  isDark: boolean,
+) {
+  ctx.clearRect(0, 0, w, h);
+
+  const cx = w * 0.5;
+  const cy = h * 0.5;
+  const baseR = Math.min(w * 0.28, h * 0.40) * s.ringScale;
+
+  // 1. Subtle studio optical wash behind focal prism
+  const wash = ctx.createRadialGradient(cx, cy, 4, cx, cy, baseR * 1.9);
+  if (isDark) {
+    wash.addColorStop(0, 'rgba(29, 107, 255, 0.22)');
+    wash.addColorStop(0.55, 'rgba(56, 189, 248, 0.06)');
+    wash.addColorStop(1, 'rgba(4, 6, 10, 0)');
+  } else {
+    wash.addColorStop(0, 'rgba(15, 82, 232, 0.12)');
+    wash.addColorStop(0.55, 'rgba(56, 189, 248, 0.04)');
+    wash.addColorStop(1, 'rgba(244, 247, 252, 0)');
+  }
+  ctx.fillStyle = wash;
+  ctx.fillRect(0, 0, w, h);
+
+  // 2. Calibrated horizontal & tilted optical datum axes
+  ctx.save();
+  ctx.strokeStyle = isDark ? 'rgba(237, 247, 255, 0.10)' : 'rgba(15, 23, 42, 0.12)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(18, cy);
+  ctx.lineTo(w - 18, cy);
+  ctx.stroke();
+
+  ctx.translate(cx, cy);
+  ctx.rotate(s.axisTilt);
+  ctx.strokeStyle = isDark ? 'rgba(56, 189, 248, 0.20)' : 'rgba(15, 82, 232, 0.20)';
+  ctx.beginPath();
+  ctx.moveTo(-w * 0.42, 0);
+  ctx.lineTo(w * 0.42, 0);
+  ctx.stroke();
+  ctx.restore();
+
+  // 3. Caustic cobalt-to-ice interference filaments spanning full width
+  const spanX = w - 40;
+  const x0 = 20;
+  const steps = 96;
+  const waveGrad = ctx.createLinearGradient(x0, cy, x0 + spanX, cy);
+  if (isDark) {
+    waveGrad.addColorStop(0, 'rgba(29, 107, 255, 0.05)');
+    waveGrad.addColorStop(0.28, 'rgba(29, 107, 255, 0.72)');
+    waveGrad.addColorStop(0.50, 'rgba(237, 247, 255, 0.92)');
+    waveGrad.addColorStop(0.72, 'rgba(56, 189, 248, 0.76)');
+    waveGrad.addColorStop(1, 'rgba(56, 189, 248, 0.05)');
+  } else {
+    waveGrad.addColorStop(0, 'rgba(15, 82, 232, 0.05)');
+    waveGrad.addColorStop(0.28, 'rgba(15, 82, 232, 0.65)');
+    waveGrad.addColorStop(0.50, 'rgba(7, 9, 14, 0.86)');
+    waveGrad.addColorStop(0.72, 'rgba(15, 82, 232, 0.65)');
+    waveGrad.addColorStop(1, 'rgba(15, 82, 232, 0.05)');
   }
 
-  if (icon === 'habits') {
-    const grid = [
-      [1, 3, 4, 2, 4, 3, 4, 4, 2, 3, 4, 4],
-      [2, 4, 3, 4, 4, 2, 3, 4, 4, 4, 3, 4],
-      [1, 2, 4, 3, 2, 4, 4, 3, 4, 2, 4, 4],
-      [3, 4, 4, 3, 4, 4, 2, 4, 3, 4, 4, 4],
-    ];
-    return (
-      <SchematicFrame
-        code={code}
-        subtitle="91-DAY CONSISTENCY MATRIX"
-        metrics={[
-          { k: 'ACTIVE STREAK', v: '14 DAYS' },
-          { k: 'COMPLETION', v: '87.4%' },
-          { k: 'VAULT', v: 'INDEXEDDB' },
-        ]}
-      >
-        <svg viewBox="0 0 460 156" className="w-full h-auto max-h-40" aria-hidden="true">
-          <rect x="12" y="12" width="436" height="132" fill="var(--obs-slab-top)" stroke="var(--obs-rim-muted)" strokeWidth="1" />
-          {grid.map((row, r) =>
-            row.map((val, c) => {
-              const x = 28 + c * 34;
-              const y = 26 + r * 26;
-              const isToday = r === 3 && c === 11;
-              return (
-                <g key={`${r}-${c}`}>
-                  <rect
-                    x={x}
-                    y={y}
-                    width="26"
-                    height="18"
-                    fill={val >= 4 ? '#1D6BFF' : val === 3 ? '#2563EB' : 'var(--obs-l1)'}
-                    fillOpacity={val >= 4 ? 0.92 : val === 3 ? 0.55 : val === 2 ? 0.85 : 0.45}
-                    stroke={isToday ? '#38BDF8' : 'var(--obs-hairline)'}
-                    strokeWidth={isToday ? 1.8 : 0.8}
-                  />
-                  {val >= 4 && <rect x={x} y={y} width="26" height="2" fill="#7DD3FC" />}
-                </g>
-              );
-            }),
-          )}
-          <text x="28" y="136" fontFamily="var(--font-mono)" fontSize="8.5" fill="var(--obs-ink-muted)">W-12 BASELINE</text>
-          <text x="432" y="136" textAnchor="end" fontFamily="var(--font-mono)" fontSize="8.5" fontWeight="700" fill="var(--obs-accent)">TODAY · 4/4 LOCKED</text>
-        </svg>
-      </SchematicFrame>
-    );
+  for (let layer = 0; layer < 3; layer += 1) {
+    const freqMul = 1 + layer * 0.45;
+    const ampMul = layer === 0 ? 1 : layer === 1 ? 0.62 : 0.34;
+    const phase = s.prismAngle * (layer + 1);
+    ctx.beginPath();
+    for (let i = 0; i <= steps; i += 1) {
+      const f = i / steps;
+      const x = x0 + f * spanX;
+      const env = Math.sin(f * Math.PI);
+      const y = cy + Math.sin(f * Math.PI * 2 * s.waveFreq * freqMul + phase) * s.waveAmp * ampMul * env;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.strokeStyle = layer === 0 ? waveGrad : isDark ? 'rgba(56, 189, 248, 0.30)' : 'rgba(15, 82, 232, 0.24)';
+    ctx.lineWidth = layer === 0 ? 1.8 : 1.0;
+    ctx.stroke();
   }
 
-  if (icon === 'goals') {
-    return (
-      <SchematicFrame
-        code={code}
-        subtitle="MISSION WAYPOINT VECTOR"
-        metrics={[
-          { k: 'ACTIVE MISSIONS', v: '03' },
-          { k: 'MILESTONES', v: '11 / 14' },
-          { k: 'LINKED HABITS', v: 'AUTO-SYNC' },
-        ]}
-      >
-        <svg viewBox="0 0 460 156" className="w-full h-auto max-h-40" aria-hidden="true">
-          <rect x="12" y="12" width="436" height="132" fill="var(--obs-slab-top)" stroke="var(--obs-rim-muted)" strokeWidth="1" />
-          {[42, 78, 114].map((y) => (
-            <line key={y} x1="24" y1={y} x2="436" y2={y} stroke="var(--obs-hairline)" strokeDasharray="3 6" />
-          ))}
-          <path d="M40 114 L148 114 L196 78 L312 78 L358 42 L420 42" fill="none" stroke="var(--obs-rim-muted)" strokeWidth="2" />
-          <path d="M40 114 L148 114 L196 78 L312 78" fill="none" stroke="#1D6BFF" strokeWidth="3" />
-          {[
-            { x: 40, y: 114, lbl: 'INIT', done: true },
-            { x: 148, y: 114, lbl: 'M-01', done: true },
-            { x: 196, y: 78, lbl: 'M-02', done: true },
-            { x: 312, y: 78, lbl: 'ACTIVE 78%', done: true, focus: true },
-            { x: 420, y: 42, lbl: 'TARGET', done: false },
-          ].map((pt) => (
-            <g key={pt.lbl}>
-              <polygon
-                points={`${pt.x},${pt.y - 9} ${pt.x + 9},${pt.y} ${pt.x},${pt.y + 9} ${pt.x - 9},${pt.y}`}
-                fill={pt.focus ? '#38BDF8' : pt.done ? '#1D6BFF' : 'var(--obs-l1)'}
-                stroke={pt.done ? '#93C5FD' : 'var(--obs-rim-muted)'}
-                strokeWidth="1.5"
-              />
-              <text x={pt.x} y={pt.y + 22} textAnchor="middle" fontFamily="var(--font-mono)" fontSize="8.5" fontWeight={pt.focus ? '700' : '500'} fill={pt.focus ? 'var(--obs-accent)' : 'var(--obs-ink-muted)'}>
-                {pt.lbl}
-              </text>
-            </g>
-          ))}
-        </svg>
-      </SchematicFrame>
-    );
+  // 4. Precision Vernier Tick Ring
+  const outerR = baseR * 1.18;
+  const ticks = 48;
+  for (let i = 0; i < ticks; i += 1) {
+    const ang = (i / ticks) * Math.PI * 2 + s.prismAngle * 0.25;
+    const major = i % 6 === 0;
+    const r0 = outerR;
+    const r1 = outerR + (major ? 7 : 3.5);
+    ctx.strokeStyle = major
+      ? isDark
+        ? 'rgba(56, 189, 248, 0.68)'
+        : 'rgba(15, 82, 232, 0.64)'
+      : isDark
+        ? 'rgba(237, 247, 255, 0.16)'
+        : 'rgba(15, 23, 42, 0.16)';
+    ctx.lineWidth = major ? 1.2 : 0.8;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(ang) * r0, cy + Math.sin(ang) * r0);
+    ctx.lineTo(cx + Math.cos(ang) * r1, cy + Math.sin(ang) * r1);
+    ctx.stroke();
   }
 
-  if (icon === 'planner') {
-    const blocks = [
-      { x: 34, w: 120, y: 26, lbl: '09:00 · DEEP SPEC', dur: '90M', done: true },
-      { x: 164, w: 132, y: 64, lbl: '11:30 · ARCH REVIEW', dur: '45M', done: true },
-      { x: 306, w: 122, y: 102, lbl: '17:00 · SHIP BUILD', dur: '60M', done: false },
-    ];
-    return (
-      <SchematicFrame
-        code={code}
-        subtitle="CHRONO FLIGHT SCHEDULE"
-        metrics={[
-          { k: 'TIME BLOCKS', v: '03 ARMED' },
-          { k: 'OFFLINE', v: '100% LOCAL' },
-          { k: 'NEXT ACTION', v: 'AUTO-SORT' },
-        ]}
-      >
-        <svg viewBox="0 0 460 156" className="w-full h-auto max-h-40" aria-hidden="true">
-          <rect x="12" y="12" width="436" height="132" fill="var(--obs-slab-top)" stroke="var(--obs-rim-muted)" strokeWidth="1" />
-          {[34, 134, 234, 334, 428].map((x) => (
-            <line key={x} x1={x} y1="16" x2={x} y2="140" stroke="var(--obs-hairline)" strokeDasharray="2 5" />
-          ))}
-          {blocks.map((b) => (
-            <g key={b.lbl}>
-              <rect x={b.x} y={b.y} width={b.w} height="28" fill="var(--obs-l1)" stroke={b.done ? '#38BDF8' : 'var(--obs-rim-muted)'} strokeWidth="1.2" />
-              <rect x={b.x} y={b.y} width="4" height="28" fill={b.done ? '#1D6BFF' : 'var(--obs-ink-muted)'} />
-              <text x={b.x + 10} y={b.y + 17} fontFamily="var(--font-mono)" fontSize="8.8" fontWeight="700" fill="var(--obs-ink)">
-                {b.lbl}
-              </text>
-            </g>
-          ))}
-        </svg>
-      </SchematicFrame>
-    );
-  }
+  // 5. Calibrated Refraction Arcs
+  ctx.save();
+  ctx.lineWidth = 2.0;
+  ctx.strokeStyle = isDark ? '#38BDF8' : '#0F52E8';
+  ctx.beginPath();
+  ctx.arc(cx, cy, baseR, s.prismAngle - s.arcSpread * 0.5, s.prismAngle + s.arcSpread * 0.5);
+  ctx.stroke();
 
-  if (icon === 'focus') {
-    return (
-      <SchematicFrame
-        code={code}
-        subtitle="ARMORED CHRONO APERTURE"
-        metrics={[
-          { k: 'SESSION', v: '25:00 DEEP' },
-          { k: 'TODAY', v: '2H 14M' },
-          { k: 'REWARD', v: '+35 XP' },
-        ]}
-      >
-        <svg viewBox="0 0 460 156" className="w-full h-auto max-h-40" aria-hidden="true">
-          <rect x="12" y="12" width="436" height="132" fill="var(--obs-slab-top)" stroke="var(--obs-rim-muted)" strokeWidth="1" />
-          {/* Left & Right Armored Shutter Jaws */}
-          <polygon points="24,26 144,26 124,78 144,130 24,130" fill="var(--obs-l1)" stroke="#1D6BFF" strokeWidth="1.4" />
-          <polygon points="436,26 316,26 336,78 316,130 436,130" fill="var(--obs-l1)" stroke="#1D6BFF" strokeWidth="1.4" />
-          {/* Center Calibrated Aperture */}
-          <circle cx="230" cy="78" r="50" fill="none" stroke="var(--obs-hairline)" strokeWidth="1.5" strokeDasharray="3 5" />
-          <circle cx="230" cy="78" r="42" fill="none" stroke="#1D6BFF" strokeWidth="4" strokeDasharray="198 264" transform="rotate(-90 230 78)" />
-          <circle cx="230" cy="78" r="34" fill="none" stroke="#38BDF8" strokeWidth="1.2" />
-          <text x="230" y="83" textAnchor="middle" fontFamily="var(--font-mono)" fontSize="18" fontWeight="800" fill="var(--obs-ink)">
-            25:00
-          </text>
-        </svg>
-      </SchematicFrame>
-    );
-  }
+  ctx.lineWidth = 1.4;
+  ctx.strokeStyle = isDark ? 'rgba(237, 247, 255, 0.72)' : 'rgba(7, 9, 14, 0.68)';
+  ctx.beginPath();
+  ctx.arc(
+    cx,
+    cy,
+    baseR * 0.74,
+    s.prismAngle + Math.PI - s.arcSpread * 0.42,
+    s.prismAngle + Math.PI + s.arcSpread * 0.42,
+  );
+  ctx.stroke();
 
-  if (icon === 'workouts') {
-    const loads = [44, 62, 54, 78, 70, 88, 96];
-    return (
-      <SchematicFrame
-        code={code}
-        subtitle="TRAINING LOAD TELEMETRY"
-        metrics={[
-          { k: '7D VOLUME', v: '18,420 KG' },
-          { k: 'SESSIONS', v: '4 / 5 WK' },
-          { k: 'WEARABLE', v: 'NOT REQUIRED' },
-        ]}
-      >
-        <svg viewBox="0 0 460 156" className="w-full h-auto max-h-40" aria-hidden="true">
-          <rect x="12" y="12" width="436" height="132" fill="var(--obs-slab-top)" stroke="var(--obs-rim-muted)" strokeWidth="1" />
-          <polyline
-            points={loads.map((v, i) => `${56 + i * 58},${124 - v * 0.9}`).join(' ')}
-            fill="none"
-            stroke="#38BDF8"
-            strokeWidth="2.2"
-          />
-          {loads.map((v, i) => {
-            const x = 56 + i * 58;
-            const y = 124 - v * 0.9;
-            return (
-              <g key={i}>
-                <rect x={x - 10} y={y} width="20" height={124 - y} fill="#1D6BFF" fillOpacity="0.28" stroke="#1D6BFF" strokeWidth="1" />
-                <rect x={x - 4} y={y - 4} width="8" height="8" fill={i === 6 ? '#38BDF8' : '#1D6BFF'} />
-              </g>
-            );
-          })}
-        </svg>
-      </SchematicFrame>
-    );
-  }
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = isDark ? 'rgba(29, 107, 255, 0.46)' : 'rgba(15, 82, 232, 0.34)';
+  ctx.beginPath();
+  ctx.arc(cx, cy, baseR * 0.46, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
 
-  if (icon === 'nutrition') {
-    return (
-      <SchematicFrame
-        code={code}
-        subtitle="OPTICAL MACRO SCANNER"
-        metrics={[
-          { k: 'PROTEIN', v: '154 G' },
-          { k: 'CARBS', v: '210 G' },
-          { k: 'REVIEW', v: 'MANUAL LOCK' },
-        ]}
-      >
-        <svg viewBox="0 0 460 156" className="w-full h-auto max-h-40" aria-hidden="true">
-          <rect x="12" y="12" width="436" height="132" fill="var(--obs-slab-top)" stroke="var(--obs-rim-muted)" strokeWidth="1" />
-          <rect x="30" y="28" width="124" height="100" fill="var(--obs-l1)" stroke="#38BDF8" strokeWidth="1.2" strokeDasharray="6 4" />
-          <line x1="30" y1="78" x2="154" y2="78" stroke="#38BDF8" strokeWidth="2" />
-          {[
-            { y: 38, w: 196, lbl: 'PROTEIN · 42%', col: '#1D6BFF' },
-            { y: 70, w: 158, lbl: 'CARBS · 34%', col: '#38BDF8' },
-            { y: 102, w: 112, lbl: 'FATS · 24%', col: '#00E599' },
-          ].map((m) => (
-            <g key={m.lbl}>
-              <rect x="182" y={m.y} width="244" height="14" fill="var(--obs-l1)" stroke="var(--obs-hairline)" />
-              <rect x="182" y={m.y} width={m.w} height="14" fill={m.col} />
-              <text x="182" y={m.y - 4} fontFamily="var(--font-mono)" fontSize="8.8" fontWeight="700" fill="var(--obs-ink-secondary)">
-                {m.lbl}
-              </text>
-            </g>
-          ))}
-        </svg>
-      </SchematicFrame>
-    );
+  // 6. Cleaved Diamond Optical Core
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(s.prismAngle * 0.4);
+  const coreR = baseR * 0.28;
+  ctx.beginPath();
+  ctx.moveTo(0, -coreR);
+  ctx.lineTo(coreR * 0.78, 0);
+  ctx.lineTo(0, coreR);
+  ctx.lineTo(-coreR * 0.78, 0);
+  ctx.closePath();
+  const coreGrad = ctx.createLinearGradient(-coreR, -coreR, coreR, coreR);
+  if (isDark) {
+    coreGrad.addColorStop(0, 'rgba(237, 247, 255, 0.24)');
+    coreGrad.addColorStop(0.5, 'rgba(29, 107, 255, 0.34)');
+    coreGrad.addColorStop(1, 'rgba(4, 6, 10, 0.88)');
+  } else {
+    coreGrad.addColorStop(0, 'rgba(255, 255, 255, 0.92)');
+    coreGrad.addColorStop(0.5, 'rgba(15, 82, 232, 0.20)');
+    coreGrad.addColorStop(1, 'rgba(7, 9, 14, 0.14)');
   }
+  ctx.fillStyle = coreGrad;
+  ctx.fill();
+  ctx.strokeStyle = isDark ? '#EDF7FF' : '#0F52E8';
+  ctx.lineWidth = 1.25;
+  ctx.stroke();
+  ctx.restore();
 
-  // breathing
+  // 7. Harmonic Load Vectors & Lock-On Focal Nodes
+  const nNodes = Math.max(3, Math.round(s.nodeCount));
+  for (let i = 0; i < nNodes; i += 1) {
+    const f = (i + 0.5) / nNodes;
+    const ang = s.prismAngle + f * Math.PI * 2;
+    const rad = i % 2 === 0 ? baseR : baseR * 0.74;
+    const nx = cx + Math.cos(ang) * rad;
+    const ny = cy + Math.sin(ang) * rad;
+
+    ctx.strokeStyle = isDark ? 'rgba(56, 189, 248, 0.34)' : 'rgba(15, 82, 232, 0.28)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(ang) * (coreR * 1.15), cy + Math.sin(ang) * (coreR * 1.15));
+    ctx.lineTo(nx, ny);
+    ctx.stroke();
+
+    ctx.save();
+    ctx.translate(nx, ny);
+    ctx.rotate(Math.PI / 4);
+    ctx.fillStyle = i === 0 ? (isDark ? '#EDF7FF' : '#07090E') : isDark ? '#38BDF8' : '#0F52E8';
+    ctx.fillRect(-3, -3, 6, 6);
+    ctx.restore();
+  }
+}
+
+export const ModuleArmamentSchematic: React.FC<{ icon: FeatureIconKey; code: string }> = ({ icon }) => {
+  const reducedMotion = useReducedMotionSafe();
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const preset = OPTICAL_PRESETS[icon] ?? OPTICAL_PRESETS.coach;
+
+  const stateRef = useRef({
+    arcSpread: preset.arcSpread,
+    ringScale: preset.ringScale,
+    waveFreq: preset.waveFreq,
+    waveAmp: preset.waveAmp,
+    axisTilt: preset.axisTilt,
+    nodeCount: preset.nodeCount,
+    prismAngle: preset.prismAngle,
+  });
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const start = { ...stateRef.current };
+    const target = OPTICAL_PRESETS[icon] ?? OPTICAL_PRESETS.coach;
+    const dur = reducedMotion ? 0 : 380;
+    const t0 = performance.now();
+    let rafId = 0;
+
+    const renderFrame = (now: number) => {
+      rafId = 0;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const rect = canvas.getBoundingClientRect();
+      const cssW = Math.max(260, Math.round(rect.width || 520));
+      const cssH = Math.max(180, Math.round(rect.height || 196));
+      if (canvas.width !== Math.round(cssW * dpr) || canvas.height !== Math.round(cssH * dpr)) {
+        canvas.width = Math.round(cssW * dpr);
+        canvas.height = Math.round(cssH * dpr);
+      }
+
+      const rawT = dur <= 0 ? 1 : Math.min(1, (now - t0) / dur);
+      const e = easeOutExpo(rawT);
+      const cur = {
+        arcSpread: lerp(start.arcSpread, target.arcSpread, e),
+        ringScale: lerp(start.ringScale, target.ringScale, e),
+        waveFreq: lerp(start.waveFreq, target.waveFreq, e),
+        waveAmp: lerp(start.waveAmp, target.waveAmp, e),
+        axisTilt: lerp(start.axisTilt, target.axisTilt, e),
+        nodeCount: lerp(start.nodeCount, target.nodeCount, e),
+        prismAngle: lerp(start.prismAngle, target.prismAngle, e),
+      };
+      stateRef.current = cur;
+
+      const isDark = document.documentElement.classList.contains('dark');
+      ctx.save();
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawOpticalScene(ctx, cssW, cssH, cur, isDark);
+      ctx.restore();
+
+      if (rawT < 1 && !document.hidden) {
+        rafId = requestAnimationFrame(renderFrame);
+      }
+    };
+
+    renderFrame(performance.now());
+    const onResize = () => {
+      if (!rafId) renderFrame(performance.now());
+    };
+    const obs = new MutationObserver(() => {
+      if (!rafId) renderFrame(performance.now());
+    });
+    obs.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    window.addEventListener('resize', onResize);
+
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      obs.disconnect();
+      window.removeEventListener('resize', onResize);
+    };
+  }, [icon, reducedMotion]);
+
   return (
-    <SchematicFrame
-      code={code}
-      subtitle="COHERENCE RESONATOR · 4-4-4-4"
-      metrics={[
-        { k: 'CADENCE', v: 'BOX 4-4-4-4' },
-        { k: 'CYCLE', v: '90 SEC RESET' },
-        { k: 'PRIVACY', v: 'DEVICE ONLY' },
-      ]}
-    >
-      <svg viewBox="0 0 460 156" className="w-full h-auto max-h-40" aria-hidden="true">
-        <rect x="12" y="12" width="436" height="132" fill="var(--obs-slab-top)" stroke="var(--obs-rim-muted)" strokeWidth="1" />
-        <path d="M28 110 L104 110 L156 42 L248 42 L300 110 L376 110 L424 42" fill="none" stroke="#1D6BFF" strokeWidth="2.6" />
-        <path d="M28 110 L104 110 L156 42 L248 42 L300 110" fill="none" stroke="#38BDF8" strokeWidth="2.8" />
-        {[
-          [104, 110, 'INHALE 4S'],
-          [156, 42, 'HOLD 4S'],
-          [248, 42, 'EXHALE 4S'],
-          [300, 110, 'HOLD 4S'],
-        ].map(([x, y, lbl]) => (
-          <g key={String(lbl)}>
-            <rect x={Number(x) - 5} y={Number(y) - 5} width="10" height="10" fill="#38BDF8" stroke="#1D6BFF" strokeWidth="1.5" />
-            <text x={Number(x)} y={Number(y) > 70 ? 130 : 30} textAnchor="middle" fontFamily="var(--font-mono)" fontSize="8.5" fill="var(--obs-ink-muted)">
-              {String(lbl)}
-            </text>
-          </g>
+    <div className="flex flex-col gap-4">
+      <div className="relative w-full h-[196px]">
+        <canvas
+          ref={canvasRef}
+          data-testid="modules-optical-canvas"
+          aria-hidden="true"
+          className="block w-full h-full"
+        />
+      </div>
+
+      {/* 3 Ultra-Clean Open-Air Metric Columns */}
+      <div className="pt-4 border-t border-[var(--obs-hairline)] grid grid-cols-3 gap-4">
+        {preset.metrics.map((m) => (
+          <div key={m.k} className="flex flex-col gap-0.5">
+            <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--obs-ink-muted)]">
+              {m.k}
+            </span>
+            <span className="font-mono text-xs sm:text-sm font-bold text-[var(--obs-ink)]">
+              {m.v}
+            </span>
+          </div>
         ))}
-      </svg>
-    </SchematicFrame>
+      </div>
+    </div>
   );
 };
 
 /* -------------------------------------------------------------------------- */
-/* Split-Screen Physical Bulkhead Air-Gap Schematic for #privacy              */
+/* Clean Architectural Air-Gap Schematic for #privacy (Zero Box Clutter!)     */
 /* -------------------------------------------------------------------------- */
 export const PrivacyVaultSchematic: React.FC<{
   mode: 'local' | 'e2ee';
@@ -362,140 +451,122 @@ export const PrivacyVaultSchematic: React.FC<{
 }> = ({ mode, reducedMotion }) => {
   const e2eeActive = mode === 'e2ee';
   return (
-    <div className="obs-recessed-well p-3 sm:p-4">
-      <svg viewBox="0 0 640 288" className="w-full h-auto" role="img" aria-labelledby="privacy-diagram-desc">
-        <desc id="privacy-diagram-desc">
-          Split-screen physical bulkhead schematic comparing Local-Only default mode (air-gapped from cloud, 0 bytes uploaded)
-          and Optional E2EE Sync (AES-256-GCM encrypted bridge across the firewall bulkhead).
-        </desc>
+    <svg viewBox="0 0 640 248" className="w-full h-auto" role="img" aria-labelledby="privacy-diagram-desc">
+      <desc id="privacy-diagram-desc">
+        Minimalist air-gap architecture showing your local device vault separated by an optical boundary from optional encrypted sync and your direct AI provider.
+      </desc>
 
-        {/* Left Zone: LOCAL DEVICE CORE (Illuminated) */}
-        <rect x="8" y="8" width="356" height="272" fill="var(--obs-slab-top)" stroke="#1D6BFF" strokeWidth="1.2" strokeOpacity="0.5" />
-        <text x="22" y="28" fontFamily="var(--font-mono)" fontSize="9.5" fontWeight="700" fill="var(--obs-accent)" letterSpacing="1.4">
-          ZONE A // LOCAL DEVICE CORE (AIR-GAPPED DEFAULT)
-        </text>
+      {/* Vertical Optical Air-Gap Cleavage Line (x = 342) */}
+      <line
+        x1="342"
+        y1="16"
+        x2="342"
+        y2="232"
+        stroke={e2eeActive ? '#00E599' : '#1D6BFF'}
+        strokeWidth="1.5"
+        strokeDasharray={e2eeActive ? undefined : '4 6'}
+        opacity="0.72"
+      />
+      <text
+        x="342"
+        y="12"
+        textAnchor="middle"
+        fontFamily="var(--font-mono)"
+        fontSize="9"
+        fontWeight="700"
+        letterSpacing="1.4"
+        fill={e2eeActive ? 'var(--obs-emerald)' : 'var(--obs-accent)'}
+      >
+        {e2eeActive ? 'ENCRYPTED BRIDGE' : 'OPTICAL AIR-GAP'}
+      </text>
 
-        {/* Right Zone: EXTERNAL CLOUD ZONE (Dimmed unless E2EE bridged) */}
-        <rect
-          x="396"
-          y="8"
-          width="236"
-          height="272"
-          fill="var(--obs-l1)"
-          stroke={e2eeActive ? '#00E599' : 'var(--obs-hairline)'}
-          strokeWidth="1.2"
-          strokeDasharray={e2eeActive ? undefined : '5 5'}
-        />
-        <text x="410" y="28" fontFamily="var(--font-mono)" fontSize="9.5" fontWeight="700" fill={e2eeActive ? 'var(--obs-emerald)' : 'var(--obs-ink-muted)'} letterSpacing="1.2">
-          ZONE B // EXTERNAL NETWORK
-        </text>
+      {/* Left: Cleaved Obsidian Device Monolith */}
+      <polygon
+        points="24,56 274,56 274,174 256,192 6,192 6,74"
+        fill="var(--obs-l1)"
+        stroke="#38BDF8"
+        strokeWidth="1.4"
+      />
+      <line x1="24" y1="56" x2="274" y2="56" stroke="#EDF7FF" strokeWidth="1" opacity="0.65" />
+      <rect x="14" y="82" width="3" height="84" fill="#1D6BFF" />
+      <text x="144" y="108" textAnchor="middle" fontFamily="var(--font-display)" fontSize="15" fontWeight="700" fill="var(--obs-ink)">
+        Your Device
+      </text>
+      <text x="144" y="130" textAnchor="middle" fontFamily="var(--font-mono)" fontSize="10" fill="var(--obs-accent)">
+        IndexedDB · All 8 Modules
+      </text>
+      <text x="144" y="154" textAnchor="middle" fontFamily="var(--font-mono)" fontSize="9.5" fill="var(--obs-ink-muted)">
+        Encryption key never leaves browser
+      </text>
 
-        {/* PHYSICAL ARMORED FIREWALL BULKHEAD WALL (x=372..388) */}
-        <rect x="372" y="8" width="16" height="272" fill="var(--obs-l0)" stroke={e2eeActive ? '#00E599' : '#1D6BFF'} strokeWidth="1.4" />
-        {[34, 62, 90, 118, 146, 174, 202, 230, 258].map((y) => (
-          <line key={y} x1="374" y1={y} x2="386" y2={y - 10} stroke={e2eeActive ? '#00E599' : 'var(--obs-rim-muted)'} strokeWidth="1.2" />
-        ))}
+      {/* Direct BYOK AI Path (Upper Right) */}
+      <path d="M274 96 L402 96" fill="none" stroke="#1D6BFF" strokeWidth="1.6" strokeOpacity="0.45" />
+      <path
+        d="M274 96 L402 96"
+        fill="none"
+        stroke="#38BDF8"
+        strokeWidth="2.2"
+        strokeDasharray="16 110"
+        className={reducedMotion ? undefined : 'mecha-packet-flow'}
+      />
+      <polygon
+        points="414,62 624,62 624,116 610,130 400,130 400,76"
+        fill="var(--obs-l1)"
+        stroke="var(--obs-rim-muted)"
+        strokeWidth="1.2"
+      />
+      <text x="512" y="92" textAnchor="middle" fontFamily="var(--font-display)" fontSize="13" fontWeight="700" fill="var(--obs-ink)">
+        Your AI Provider
+      </text>
+      <text x="512" y="111" textAnchor="middle" fontFamily="var(--font-mono)" fontSize="9.5" fill="var(--obs-ink-secondary)">
+        Browser-direct · BYOK default
+      </text>
 
-        {/* Local Direct BYOK Conduit (Inside/Direct) */}
-        <path d="M186 122 L186 86 L256 86" fill="none" stroke="#1D6BFF" strokeWidth="2.4" strokeOpacity="0.45" />
+      {/* Optional Encrypted Sync Path (Lower Right) */}
+      <path
+        d={e2eeActive ? 'M274 162 L400 162' : 'M274 162 L334 162'}
+        fill="none"
+        stroke={e2eeActive ? '#00E599' : 'var(--obs-rim-muted)'}
+        strokeWidth={e2eeActive ? '2.2' : '1.4'}
+        strokeDasharray={e2eeActive ? undefined : '4 5'}
+      />
+      {e2eeActive ? (
         <path
-          d="M186 122 L186 86 L256 86"
+          d="M274 162 L400 162"
           fill="none"
-          stroke="#38BDF8"
+          stroke="#34F5B4"
           strokeWidth="2.6"
-          strokeDasharray="18 120"
+          strokeDasharray="16 64"
           className={reducedMotion ? undefined : 'mecha-packet-flow'}
         />
-
-        {/* Bulkhead Bridge Conduit (Severed in Local-Only, Live AES-256-GCM in E2EE) */}
-        <path
-          d={e2eeActive ? 'M340 198 L424 198' : 'M340 198 L368 198'}
-          fill="none"
-          stroke={e2eeActive ? '#00E599' : 'var(--obs-rim-muted)'}
-          strokeWidth={e2eeActive ? '2.8' : '1.6'}
-          strokeDasharray={e2eeActive ? undefined : '4 4'}
-        />
-        {e2eeActive ? (
-          <path
-            d="M340 198 L424 198"
-            fill="none"
-            stroke="#34F5B4"
-            strokeWidth="3"
-            strokeDasharray="16 64"
-            className={reducedMotion ? undefined : 'mecha-packet-flow'}
-          />
-        ) : (
-          <g>
-            <line x1="374" y1="190" x2="386" y2="206" stroke="#FF5A1F" strokeWidth="2" />
-            <line x1="386" y1="190" x2="374" y2="206" stroke="#FF5A1F" strokeWidth="2" />
-          </g>
-        )}
-
-        {/* Local Vault Primary Chassis */}
-        <g fontFamily="var(--font-mono)" letterSpacing="1">
-          <polygon
-            points="36,126 340,126 340,224 324,240 20,240 20,142"
-            fill="var(--obs-l1)"
-            stroke="#38BDF8"
-            strokeWidth="1.8"
-          />
-          <rect x="26" y="148" width="4" height="72" fill="#1D6BFF" />
-          <text x="184" y="168" textAnchor="middle" fill="var(--obs-ink)" fontSize="13" fontWeight="800">
-            YOUR DEVICE VAULT
-          </text>
-          <text x="184" y="188" textAnchor="middle" fill="var(--obs-accent)" fontSize="10">
-            INDEXEDDB · HABITS · GOALS · PLANNER · FOCUS
-          </text>
-          <text x="184" y="212" textAnchor="middle" fill="var(--obs-ink-muted)" fontSize="9.5">
-            ENCRYPTION KEY NEVER LEAVES DEVICE
-          </text>
-
-          {/* Direct BYOK AI Node */}
-          <polygon
-            points="256,50 352,50 352,102 342,112 246,112 246,60"
-            fill="var(--obs-l1)"
-            stroke="#1D6BFF"
-            strokeWidth="1.4"
-          />
-          <text x="299" y="77" textAnchor="middle" fill="var(--obs-ink)" fontSize="10" fontWeight="700">
-            BYOK AI
-          </text>
-          <text x="299" y="95" textAnchor="middle" fill="var(--obs-ink-secondary)" fontSize="8.8">
-            DIRECT LINK
-          </text>
-
-          {/* External Cloudflare E2EE Node */}
-          <polygon
-            points="436,158 614,158 614,228 600,242 422,242 422,172"
-            fill="var(--obs-slab-top)"
-            stroke={e2eeActive ? '#00E599' : 'var(--obs-rim-muted)'}
-            strokeWidth="1.5"
-            strokeDasharray={e2eeActive ? undefined : '5 4'}
-            opacity={e2eeActive ? 1 : 0.6}
-          />
-          <rect x="428" y="176" width="3.5" height="48" fill={e2eeActive ? '#00E599' : 'var(--obs-rim-muted)'} />
-          <text x="520" y="194" textAnchor="middle" fill="var(--obs-ink)" fontSize="11" fontWeight="700">
-            CLOUDFLARE E2EE
-          </text>
-          <text x="520" y="214" textAnchor="middle" fill={e2eeActive ? 'var(--obs-emerald)' : 'var(--obs-ink-muted)'} fontSize="9.5">
-            {e2eeActive ? 'CIPHERTEXT ONLY' : 'CIRCUIT SEVERED'}
-          </text>
-
-          {/* External Vossan Servers (Zero Key Access) */}
-          <polygon
-            points="436,52 614,52 614,104 602,116 424,116 424,64"
-            fill="none"
-            stroke="var(--obs-rim-muted)"
-            strokeDasharray="3 4"
-          />
-          <text x="520" y="79" textAnchor="middle" fontSize="10.5" fill="var(--obs-ink-secondary)">
-            VOSSAN SERVERS
-          </text>
-          <text x="520" y="97" textAnchor="middle" fontSize="9.5" fontWeight="700" fill="#FF5A1F">
-            ZERO KEY ACCESS
-          </text>
+      ) : (
+        <g>
+          <line x1="336" y1="155" x2="348" y2="169" stroke="#FF5A1F" strokeWidth="1.8" />
+          <line x1="348" y1="155" x2="336" y2="169" stroke="#FF5A1F" strokeWidth="1.8" />
         </g>
-      </svg>
-    </div>
+      )}
+
+      <polygon
+        points="414,146 624,146 624,200 610,214 400,214 400,160"
+        fill="var(--obs-l1)"
+        stroke={e2eeActive ? '#00E599' : 'var(--obs-hairline)'}
+        strokeWidth="1.3"
+        strokeDasharray={e2eeActive ? undefined : '5 5'}
+        opacity={e2eeActive ? 1 : 0.62}
+      />
+      <text x="512" y="176" textAnchor="middle" fontFamily="var(--font-display)" fontSize="13" fontWeight="700" fill="var(--obs-ink)">
+        Optional Encrypted Sync
+      </text>
+      <text
+        x="512"
+        y="195"
+        textAnchor="middle"
+        fontFamily="var(--font-mono)"
+        fontSize="9.5"
+        fill={e2eeActive ? 'var(--obs-emerald)' : 'var(--obs-ink-muted)'}
+      >
+        {e2eeActive ? 'AES-256-GCM ciphertext only' : 'Disconnected · 0 bytes uploaded'}
+      </text>
+    </svg>
   );
 };
