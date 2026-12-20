@@ -1436,12 +1436,14 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
   return (
     <div
       data-testid="live-demo-deck"
+      data-demo-stage="true"
       data-focus-engaged={focusRunning ? 'true' : 'false'}
       className="obs-demo-deck obs-pointer-reactive relative mt-8 w-full flex flex-col"
     >
 
         {/* Integrated Flush Top Command Strip */}
-        <div className="obs-group-pad sm:px-8 sm:py-5 border-b border-[var(--obs-hairline)] flex flex-wrap items-center justify-between">
+        <div className="border-b border-[var(--obs-hairline)]">
+        <div className="obs-strata-inner py-3 sm:py-4 flex flex-wrap items-center justify-between gap-3">
           <div className="obs-stack-group flex flex-wrap items-center min-w-0">
             <span
               data-testid="demo-level-slab"
@@ -1536,22 +1538,27 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
             })}
           </div>
 
-          {interacted && activeTab !== 'focus' && (
+          <div className="w-[82px] shrink-0 flex justify-end">
             <button
               type="button"
               data-testid="demo-reset-btn"
               onClick={handleResetDemo}
-              className="obs-stack-micro inline-flex items-center min-h-[36px] px-2 font-mono text-xs uppercase tracking-[0.1em] text-[var(--obs-ink-secondary)] hover:text-[var(--obs-cryo)] cursor-pointer transition-colors"
+              tabIndex={interacted && activeTab !== 'focus' ? 0 : -1}
+              aria-hidden={!(interacted && activeTab !== 'focus')}
+              className={`obs-stack-micro inline-flex items-center min-h-[36px] px-2 font-mono text-xs uppercase tracking-[0.1em] text-[var(--obs-ink-secondary)] hover:text-[var(--obs-cryo)] cursor-pointer transition-opacity ${
+                interacted && activeTab !== 'focus' ? 'opacity-100' : 'opacity-0 pointer-events-none'
+              }`}
             >
               <RotateCcw className="w-4 h-4" aria-hidden="true" />
               <span>Reset</span>
             </button>
-          )}
+          </div>
         </div>
       </div>
 
-      {/* Monolithic Z-1 Workspace Body with Overhanging Z-2 3D Instrument Pods */}
-      <div className="p-6 sm:px-8 sm:py-7 flex flex-col gap-6">
+      </div>
+      {/* Monolithic Z-1 Workspace Body */}
+      <div className="obs-strata-inner py-5 sm:py-7 flex flex-col gap-5 sm:gap-6">
         <div
           id={`${baseId}-panel`}
           role="tabpanel"
@@ -1709,7 +1716,7 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
                   {/* Right (5 cols): Overhanging Z-2 Sculptural Pod with Live 3D Stepped Obsidian Prisms */}
                   <aside
                     aria-label="Daily plan 3D prism telemetry"
-                    className="obs-demo-pod obs-pointer-reactive relative lg:col-span-5 lg:-my-3 lg:-mr-3 p-5 flex flex-col justify-between gap-3"
+                    className="relative lg:col-span-5 lg:border-l lg:border-[var(--obs-hairline)] lg:pl-7 py-1 flex flex-col justify-between gap-4"
                   >
 
                     <div className="flex items-baseline justify-between gap-2">
@@ -1724,7 +1731,7 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
                       </span>
                     </div>
 
-                    <div className="relative w-full h-[184px]">
+                    <div className="relative w-full h-[220px] lg:h-[268px]">
                       <canvas
                         ref={plannerCanvasRef}
                         data-testid="planner-prism-canvas"
@@ -1756,7 +1763,7 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
                   <div
                     data-testid="focus-overdrive-chamber"
                     data-running={focusRunning ? 'true' : 'false'}
-                    className="obs-focus-stage relative lg:col-span-7 flex flex-col items-center justify-center min-h-[252px]"
+                    className="obs-focus-stage relative lg:col-span-7 flex flex-col items-center justify-center min-h-[216px] sm:min-h-[288px] lg:min-h-[312px]"
                   >
                     <canvas
                       ref={focusCanvasRef}
@@ -1766,7 +1773,7 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
                     />
 
                     {/* Centered Crisp Tabular Countdown — Guaranteed >= 16px clearance on 1440px AND 390px mobile */}
-                    <div className="relative z-20 flex flex-col items-center justify-center pb-10 text-center">
+                    <div className="relative z-20 flex flex-col items-center justify-center pb-8 sm:pb-12 text-center">
                       <span
                         data-testid="demo-focus-readout"
                         className="font-mono text-4xl sm:text-6xl lg:text-7xl font-extrabold tabular-nums tracking-tighter text-[var(--obs-ink)] leading-none"
@@ -1958,7 +1965,7 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
                   </div>
 
                   {/* Right (5 cols): Overhanging Z-2 Sculptural Pod with 35-Pillar 3D Crystal Matrix */}
-                  <div className="obs-demo-pod obs-pointer-reactive relative lg:col-span-5 lg:-my-3 lg:-mr-3 p-5 flex flex-col justify-between gap-3">
+                  <div className="relative lg:col-span-5 lg:border-l lg:border-[var(--obs-hairline)] lg:pl-7 py-1 flex flex-col justify-between gap-4">
 
                     <div className="obs-stack-tight flex items-center justify-between">
                       <span className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--obs-accent)]">
@@ -1970,7 +1977,7 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
                     </div>
 
                     <div
-                      className="relative w-full h-[214px]"
+                      className="relative w-full h-[228px] lg:h-[268px]"
                       role="img"
                       aria-label={`Five-week 3D obsidian crystal heatmap, today intensity level ${todayHeat} of 4`}
                     >
