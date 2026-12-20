@@ -77,10 +77,10 @@ export const WelcomePage: React.FC = () => {
       {/* Open Sculptural Hero directly over 3D ObsidianPrismBackdrop (zero SaaS card cage) */}
       <section
         aria-labelledby="hero-title"
-        className="obs-section relative max-w-7xl mx-auto px-4 sm:px-6"
+        className="obs-section obs-strata-void relative min-h-[88svh] flex items-center"
       >
-        <div className="obs-stack-module grid lg:grid-cols-12 items-center">
-          <div className="obs-stack-pad lg:col-span-7 min-w-0 flex flex-col">
+        <div className="obs-strata-inner obs-stack-module grid lg:grid-cols-12 items-center">
+          <div className="obs-stack-pad lg:col-span-6 min-w-0 flex flex-col">
             <div className="obs-stack-group flex flex-wrap items-center">
               <span
                 data-testid="hero-anchor-slab"
@@ -97,7 +97,7 @@ export const WelcomePage: React.FC = () => {
               </span>
             </div>
 
-            <h1 id="hero-title" className="hud-display text-[var(--obs-ink)]">
+            <h1 id="hero-title" className="hud-display text-[clamp(3rem,5.8vw,5.25rem)] leading-[0.98] tracking-[-0.03em] text-[var(--obs-ink)]">
               {beforeHighlight}
               <span className="text-[var(--obs-accent)]">heads-up{afterHighlight}</span>
             </h1>
@@ -159,7 +159,7 @@ export const WelcomePage: React.FC = () => {
             </ul>
           </div>
 
-          <div className="lg:col-span-5 min-w-0 relative flex items-center justify-center">
+          <div data-command-core="true" className="lg:col-span-6 min-w-0 w-full relative flex items-center justify-center">
             <CommandCore poweredOn />
           </div>
         </div>

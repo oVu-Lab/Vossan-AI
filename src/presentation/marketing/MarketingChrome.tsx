@@ -348,32 +348,108 @@ export const RevealItem: React.FC<{ className?: string; children: React.ReactNod
 /* -------------------------------------------------------------------------- */
 /* Section Header — Inverted Anchor Slab + Optical Hairline                   */
 /* -------------------------------------------------------------------------- */
-export const SectionTitle: React.FC<{ code: string; title: string; id?: string; sub?: string; kicker?: string }> = ({
-  code,
-  title,
-  id,
-  sub,
-  kicker,
-}) => (
-  <div className="obs-stack-group flex flex-col max-w-3xl">
-    <div className="obs-stack-group flex items-center">
-      <span className="obs-index-blade font-mono text-[11px] font-bold uppercase tracking-[0.14em]">
-        <span className="obs-index-code">{code}</span>
-        {kicker && (
-          <>
-            <span aria-hidden="true" className="opacity-40">·</span>
-            <span>{kicker}</span>
-          </>
+export type SectionTitleVariant = 'default' | 'datum' | 'split' | 'monument';
+
+export const SectionTitle: React.FC<{
+  code: string;
+  title: string;
+  id?: string;
+  sub?: string;
+  kicker?: string;
+  variant?: SectionTitleVariant;
+}> = ({ code, title, id, sub, kicker, variant = 'default' }) => {
+  const blade = (
+    <span className="obs-index-blade font-mono text-[11px] font-bold uppercase tracking-[0.14em]">
+      <span className="obs-index-code">{code}</span>
+      {kicker && (
+        <>
+          <span aria-hidden="true" className="opacity-40">·</span>
+          <span>{kicker}</span>
+        </>
+      )}
+    </span>
+  );
+
+  if (variant === 'datum') {
+    return (
+      <div className="obs-entry-datum w-full pb-5 border-b border-[var(--obs-hairline)] flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+        <div className="flex flex-col gap-2.5">
+          <div className="flex items-center gap-3">
+            {blade}
+            <span aria-hidden="true" className="obs-datum-rule shrink-0" />
+          </div>
+          <h2 id={id} className="hud-h2 tracking-tight text-[var(--obs-ink)]">
+            {title}
+          </h2>
+        </div>
+        {sub && (
+          <p className="text-sm sm:text-base leading-relaxed text-[var(--obs-ink-secondary)] lg:max-w-lg lg:text-right lg:pb-1 text-balance">
+            {sub}
+          </p>
         )}
-      </span>
-      <span aria-hidden="true" className="obs-datum-rule shrink-0" />
+      </div>
+    );
+  }
+
+  if (variant === 'split') {
+    return (
+      <div className="obs-entry-split w-full grid lg:grid-cols-12 gap-4 lg:gap-8 items-end pb-5 border-b border-[var(--obs-hairline)]">
+        <div className="lg:col-span-7 flex items-start gap-4 min-w-0">
+          <span
+            aria-hidden="true"
+            className="hidden sm:inline-block font-mono text-4xl lg:text-[44px] font-bold tracking-tighter text-[var(--obs-accent)] opacity-30 select-none leading-none pt-0.5 shrink-0"
+          >
+            {code}
+          </span>
+          <div className="flex flex-col gap-2 min-w-0">
+            <div className="flex items-center gap-3">
+              <span className="obs-index-blade font-mono text-[11px] font-bold uppercase tracking-[0.14em]">
+                <span>{kicker ?? code}</span>
+              </span>
+            </div>
+            <h2 id={id} className="hud-h2 tracking-tight text-[var(--obs-ink)]">
+              {title}
+            </h2>
+          </div>
+        </div>
+        {sub && (
+          <div className="lg:col-span-5 flex flex-col gap-2 lg:pl-6 lg:border-l lg:border-[var(--obs-hairline)]">
+            <p className="text-sm sm:text-base leading-relaxed text-[var(--obs-ink-secondary)]">{sub}</p>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  if (variant === 'monument') {
+    return (
+      <div className="obs-entry-monument w-full max-w-3xl mx-auto text-center flex flex-col items-center gap-3">
+        <div className="flex items-center justify-center gap-3">
+          <span aria-hidden="true" className="obs-datum-rule obs-datum-rule-rev shrink-0" />
+          {blade}
+          <span aria-hidden="true" className="obs-datum-rule shrink-0" />
+        </div>
+        <h2 id={id} className="hud-h2 tracking-tight text-[var(--obs-ink)]">
+          {title}
+        </h2>
+        {sub && <p className="text-base leading-relaxed text-[var(--obs-ink-secondary)] max-w-2xl">{sub}</p>}
+      </div>
+    );
+  }
+
+  return (
+    <div className="obs-stack-group flex flex-col max-w-3xl">
+      <div className="obs-stack-group flex items-center">
+        {blade}
+        <span aria-hidden="true" className="obs-datum-rule shrink-0" />
+      </div>
+      <h2 id={id} className="hud-h2 tracking-tight text-[var(--obs-ink)]">
+        {title}
+      </h2>
+      {sub && <p className="text-base leading-relaxed text-[var(--obs-ink-secondary)]">{sub}</p>}
     </div>
-    <h2 id={id} className="hud-h2 tracking-tight text-[var(--obs-ink)]">
-      {title}
-    </h2>
-    {sub && <p className="text-base leading-relaxed text-[var(--obs-ink-secondary)]">{sub}</p>}
-  </div>
-);
+  );
+};
 
 /* -------------------------------------------------------------------------- */
 /* Footer                                                                     */

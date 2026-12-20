@@ -40,6 +40,7 @@ uniform vec2 u_pointer;
 uniform float u_dark;
 uniform vec2 u_pulsePos;
 uniform float u_pulseProgress;
+uniform float u_scroll;
 
 float aaRidge(float d) {
   #ifdef GL_OES_standard_derivatives
@@ -57,18 +58,21 @@ void main() {
   vec2 p = vec2((uv.x - 0.5) * aspect, -(uv.y - 0.5));
   vec2 ptr = vec2((u_pointer.x - 0.5) * aspect, -(u_pointer.y - 0.5));
 
-  // Subtle parallax shifts per Z-depth plane (0fps at rest)
-  vec2 pFront = p - ptr * 0.022;
-  vec2 pMid   = p - ptr * 0.013;
-  vec2 pDeep  = p - ptr * 0.006;
+  // Scroll-driven 3D cleaved obsidian strata with distinct Z-depth parallax velocities (0fps at rest)
+  float sc = clamp(u_scroll, 0.0, 8.0);
+  float scSin = sin(sc * 0.85);
+  float scCos = cos(sc * 0.55);
+  vec2 pFront = p - ptr * 0.026 + vec2(scSin * 0.16, -sc * 0.22);
+  vec2 pMid   = p - ptr * 0.014 + vec2(-scCos * 0.10, sc * 0.11);
+  vec2 pDeep  = p - ptr * 0.006 + vec2(sc * 0.05, -scSin * 0.08);
 
-  // 3 monumental diagonal cleavage planes spanning the entire viewport
-  // Plane 1 (Foreground Left-Top Cleave): steep architectural diagonal entering from top-left
-  float d1 = pFront.x * 0.84 - pFront.y * 0.54 + 0.54;
-  // Plane 2 (Midground Grand Sweep): broad diagonal architectural facet across viewport
-  float d2 = pMid.x * 0.62 + pMid.y * 0.78 - 0.14;
-  // Plane 3 (Deep Right-Lower Cleave): counter-angled volcanic glass slab receding on lower-right
-  float d3 = pDeep.x * 0.80 - pDeep.y * 0.60 - 0.58;
+  // 3 monumental 3D-tilted volcanic cleavage planes evolving cleanly across scroll zones
+  float a1 = 0.52 + scSin * 0.14;
+  float d1 = pFront.x * cos(a1) - pFront.y * sin(a1) + 0.48 - sc * 0.09;
+  float a2 = -0.68 + scCos * 0.12;
+  float d2 = pMid.x * cos(a2) - pMid.y * sin(a2) - 0.12 + scSin * 0.14;
+  float a3 = 0.64 - scSin * 0.11;
+  float d3 = pDeep.x * cos(a3) - pDeep.y * sin(a3) - 0.54 + sc * 0.06;
 
   // Determine topmost plane & smooth grazing normal for studio lighting
   float planeId = 0.0;
@@ -97,19 +101,22 @@ void main() {
     depth = 0.16;
   }
 
-  // Only show visible (unoccluded) cleavage ridges
+  // Only show visible (unoccluded) cleavage ridges + cast ambient-occlusion step shadow beneath elevated slabs
   float visR1 = r1;
   float visR3 = (d1 > 0.0) ? r3 : 0.0;
   float visR2 = (d1 > 0.0 && d3 < 0.0) ? r2 : 0.0;
-  ridge = max(visR1, max(visR3 * 0.92, visR2 * 0.52));
+  ridge = max(visR1, max(visR3 * 0.95, visR2 * 0.58));
+  float castShadow = (d1 > 0.0 ? exp(-d1 * 14.0) * 0.62 : 0.0) + ((d1 > 0.0 && d3 < 0.0) ? exp(d3 * 13.0) * 0.42 : 0.0);
+  // Volumetric chamfer grazing glow along the elevated side of each cleaved slab
+  float slabRim = (d1 < 0.0 ? exp(d1 * 22.0) * 0.42 : 0.0) + ((d1 > 0.0 && d3 > 0.0) ? exp(-d3 * 20.0) * 0.34 : 0.0);
 
   // Soft center-corridor attenuation on bright ridge catchlights so foreground typography stays >= 7:1 calm
   float centerCalm = smoothstep(0.18, 0.78, abs(uv.x - 0.5) * 2.0);
-  float ridgeWeight = mix(0.26, 1.0, centerCalm);
+  float ridgeWeight = u_dark > 0.5 ? mix(0.24, 1.0, centerCalm) : mix(0.10, 0.82, centerCalm);
 
   // Broad studio strip light from top-left + subtle grazing pointer caustic
   vec3 V = vec3(0.0, 0.0, 1.0);
-  vec3 Lkey = normalize(vec3(-0.56, 0.68, 0.48));
+  vec3 Lkey = normalize(vec3(-0.56 + scSin * 0.24, 0.68 - sc * 0.06, 0.48));
   float stripField = smoothstep(1.35, -0.55, p.x * 0.75 - p.y * 0.65);
   float ndl = max(dot(N, Lkey), 0.0);
 
@@ -150,7 +157,9 @@ void main() {
     surf = mix(surf, glassLit, smoothstep(0.55, 1.0, lit) * 0.72);
 
     // Soft top-left cobalt studio grazing wash + pointer caustic
-    surf += cobalt * (stripField * facetTone * 0.075 + caustic * 0.14);
+    surf *= (1.0 - castShadow * 0.62);
+    surf += cobalt * (stripField * facetTone * 0.095 + caustic * 0.16 + slabRim * 0.22 * ridgeWeight);
+    surf += cryo * (slabRim * 0.09 * ridgeWeight);
     surf += cryo * (caustic * 0.08);
 
     // Razor-sharp cleaved ridge catchlight (calm in center, crisp in wings)
@@ -171,7 +180,8 @@ void main() {
     vec3 surf = mix(ceramicShadow, ceramicMid, smoothstep(0.08, 0.58, lit));
     surf = mix(surf, ceramicBase, smoothstep(0.52, 0.96, lit));
 
-    surf = mix(surf, sapphire, caustic * 0.055);
+    surf *= (1.0 - castShadow * 0.14);
+    surf = mix(surf, sapphire, caustic * 0.055 + slabRim * 0.045 * ridgeWeight);
     vec3 ridgeCol = mix(slateInk, sapphire, 0.48);
     surf = mix(surf, ridgeCol, clamp(ridge * 0.36 * ridgeWeight + pulseRidge * 0.42, 0.0, 0.52));
     surf = mix(surf, sapphire, pulseSheen * 0.10);
@@ -203,13 +213,14 @@ function drawCanvas2DFallback(
   px: number,
   py: number,
   pulseProgress: number,
+  scrollVal: number,
 ) {
   ctx.clearRect(0, 0, w, h);
   ctx.fillStyle = isDark ? '#030407' : '#EEF1F5';
   ctx.fillRect(0, 0, w, h);
 
-  const ox = (px - 0.5) * w * 0.025;
-  const oy = (py - 0.5) * h * 0.018;
+  const ox = (px - 0.5) * w * 0.025 + scrollVal * w * 0.05;
+  const oy = (py - 0.5) * h * 0.018 - scrollVal * h * 0.06;
 
   const planes: Array<{ pts: [number, number][]; c0: string; c1: string }> = [
     {
@@ -285,6 +296,7 @@ export const ObsidianPrismBackdrop: React.FC = () => {
     let uDark: WebGLUniformLocation | null = null;
     let uPulsePos: WebGLUniformLocation | null = null;
     let uPulseProgress: WebGLUniformLocation | null = null;
+    let uScroll: WebGLUniformLocation | null = null;
     let ctx2d: CanvasRenderingContext2D | null = null;
 
     if (gl) {
@@ -319,6 +331,7 @@ export const ObsidianPrismBackdrop: React.FC = () => {
         uDark = gl.getUniformLocation(program, 'u_dark');
         uPulsePos = gl.getUniformLocation(program, 'u_pulsePos');
         uPulseProgress = gl.getUniformLocation(program, 'u_pulseProgress');
+        uScroll = gl.getUniformLocation(program, 'u_scroll');
       } else {
         gl = null;
       }
@@ -335,6 +348,8 @@ export const ObsidianPrismBackdrop: React.FC = () => {
     let targetPy = 0.42;
     let currPx = 0.5;
     let currPy = 0.42;
+    let targetScroll = window.scrollY / Math.max(1, window.innerHeight);
+    let currScroll = targetScroll;
     let pulseX = 0.5;
     let pulseY = 0.5;
     let pulseStart = -1;
@@ -359,6 +374,13 @@ export const ObsidianPrismBackdrop: React.FC = () => {
 
       const dx = targetPx - currPx;
       const dy = targetPy - currPy;
+      const ds = targetScroll - currScroll;
+      const scrollMoving = Math.abs(ds) > 0.0015;
+      if (scrollMoving && !reducedMotion) {
+        currScroll += ds * 0.22;
+      } else {
+        currScroll = targetScroll;
+      }
       const pointerMoving = Math.abs(dx) > 0.0012 || Math.abs(dy) > 0.0012;
       if (pointerMoving && !reducedMotion) {
         currPx += dx * 0.14;
@@ -388,15 +410,16 @@ export const ObsidianPrismBackdrop: React.FC = () => {
         gl.uniform1f(uDark, isDark ? 1.0 : 0.0);
         gl.uniform2f(uPulsePos, pulseX, pulseY);
         gl.uniform1f(uPulseProgress, pulseProgress);
+        gl.uniform1f(uScroll, currScroll);
         gl.drawArrays(gl.TRIANGLES, 0, 6);
       } else if (ctx2d) {
         ctx2d.save();
         ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
-        drawCanvas2DFallback(ctx2d, width, height, isDark, currPx, currPy, pulseProgress);
+        drawCanvas2DFallback(ctx2d, width, height, isDark, currPx, currPy, pulseProgress, currScroll);
         ctx2d.restore();
       }
 
-      if ((pointerMoving || pulseActive) && !reducedMotion) {
+      if ((pointerMoving || scrollMoving || pulseActive) && !reducedMotion) {
         rafId = requestAnimationFrame(draw);
       }
     };
@@ -423,6 +446,12 @@ export const ObsidianPrismBackdrop: React.FC = () => {
       scheduleDraw();
     };
 
+    const onScroll = () => {
+      targetScroll = window.scrollY / Math.max(1, height);
+      if (reducedMotion) currScroll = targetScroll;
+      scheduleDraw();
+    };
+
     const onResize = () => {
       resize();
       scheduleDraw();
@@ -440,6 +469,7 @@ export const ObsidianPrismBackdrop: React.FC = () => {
 
     window.addEventListener('pointermove', onPointerMove, { passive: true });
     window.addEventListener(OBSIDIAN_PULSE_EVENT, onPulse as EventListener);
+    window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onResize, { passive: true });
     document.addEventListener('visibilitychange', onVisibility);
 
@@ -449,6 +479,7 @@ export const ObsidianPrismBackdrop: React.FC = () => {
       themeObserver.disconnect();
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener(OBSIDIAN_PULSE_EVENT, onPulse as EventListener);
+      window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onResize);
       document.removeEventListener('visibilitychange', onVisibility);
     };
@@ -458,6 +489,7 @@ export const ObsidianPrismBackdrop: React.FC = () => {
     <canvas
       ref={canvasRef}
       data-testid="obsidian-prism-backdrop"
+      data-obsidian-backdrop="true"
       aria-hidden="true"
       className="pointer-events-none fixed inset-0 z-0 h-full w-full"
     />
