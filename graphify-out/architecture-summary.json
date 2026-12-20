@@ -1,0 +1,913 @@
+{
+  "schema": "vossan-graphify-summary/v1",
+  "generator": "Graphify-Labs/graphify v0.9.131",
+  "built_at_commit": "74f6ce0892abe93c5028bdee2b20183acba8805e",
+  "metrics": {
+    "indexed_files": 369,
+    "nodes": 5719,
+    "edges": 17116,
+    "communities": 171,
+    "circular_import_dependencies": 0
+  },
+  "layer_node_counts": {
+    "src/presentation": 1311,
+    "src/application": 1189,
+    "src/domain": 974,
+    "src/server": 792,
+    "src/infrastructure": 656,
+    "other": 303,
+    "scripts": 205,
+    "e2e": 183,
+    "migrations": 96,
+    "functions": 10
+  },
+  "god_nodes_top40": [
+    {
+      "id": "src_application_ports",
+      "label": "ports.ts",
+      "source_file": "src/application/ports.ts",
+      "source_location": "L1",
+      "community": 19,
+      "degree": 154
+    },
+    {
+      "id": "src_domain_types",
+      "label": "domain/types.ts",
+      "source_file": "src/domain/types.ts",
+      "source_location": "L1",
+      "community": 39,
+      "degree": 131
+    },
+    {
+      "id": "src_presentation_design_system_sound_playinterfacesound",
+      "label": "playInterfaceSound()",
+      "source_file": "src/presentation/design-system/sound.ts",
+      "source_location": "L108",
+      "community": 13,
+      "degree": 121
+    },
+    {
+      "id": "src_server_cloudflare_premiumroutes",
+      "label": "premiumRoutes.ts",
+      "source_file": "src/server/cloudflare/premiumRoutes.ts",
+      "source_location": "L1",
+      "community": 21,
+      "degree": 112
+    },
+    {
+      "id": "src_application_ports_appdatasnapshot",
+      "label": "AppDataSnapshot",
+      "source_file": "src/application/ports.ts",
+      "source_location": "L54",
+      "community": 52,
+      "degree": 111
+    },
+    {
+      "id": "src_domain_premiumcontracts",
+      "label": "premiumContracts.ts",
+      "source_file": "src/domain/premiumContracts.ts",
+      "source_location": "L1",
+      "community": 44,
+      "degree": 111
+    },
+    {
+      "id": "src_server_cloudflare_worker",
+      "label": "worker.ts",
+      "source_file": "src/server/cloudflare/worker.ts",
+      "source_location": "L1",
+      "community": 16,
+      "degree": 110
+    },
+    {
+      "id": "ref_react",
+      "label": "react",
+      "source_file": "package.json",
+      "source_location": "L41",
+      "community": 8,
+      "degree": 110
+    },
+    {
+      "id": "src_domain_aicontracts",
+      "label": "aiContracts.ts",
+      "source_file": "src/domain/aiContracts.ts",
+      "source_location": "L1",
+      "community": 45,
+      "degree": 102
+    },
+    {
+      "id": "src_presentation_pages_dashboardpage",
+      "label": "DashboardPage.tsx",
+      "source_file": "src/presentation/pages/DashboardPage.tsx",
+      "source_location": "L1",
+      "community": 24,
+      "degree": 101
+    },
+    {
+      "id": "src_domain_aicontracts_aierror",
+      "label": "AIError",
+      "source_file": "src/domain/aiContracts.ts",
+      "source_location": "L563",
+      "community": 6,
+      "degree": 100
+    },
+    {
+      "id": "ref_node_assert",
+      "label": "ref_node_assert",
+      "source_file": "",
+      "source_location": "",
+      "community": 28,
+      "degree": 100
+    },
+    {
+      "id": "ref_node_test",
+      "label": "ref_node_test",
+      "source_file": "",
+      "source_location": "",
+      "community": 28,
+      "degree": 100
+    },
+    {
+      "id": "src_presentation_design_system_primitives",
+      "label": "primitives.tsx",
+      "source_file": "src/presentation/design-system/primitives.tsx",
+      "source_location": "L1",
+      "community": 8,
+      "degree": 99
+    },
+    {
+      "id": "src_presentation_context_appcontext",
+      "label": "AppContext.tsx",
+      "source_file": "src/presentation/context/AppContext.tsx",
+      "source_location": "L1",
+      "community": 19,
+      "degree": 97
+    },
+    {
+      "id": "src_presentation_design_system_primitives_button",
+      "label": "Button()",
+      "source_file": "src/presentation/design-system/primitives.tsx",
+      "source_location": "L20",
+      "community": 0,
+      "degree": 95
+    },
+    {
+      "id": "src_presentation_layout_appshell",
+      "label": "AppShell.tsx",
+      "source_file": "src/presentation/layout/AppShell.tsx",
+      "source_location": "L1",
+      "community": 8,
+      "degree": 95
+    },
+    {
+      "id": "src_presentation_pages_workspacepages",
+      "label": "WorkspacePages.tsx",
+      "source_file": "src/presentation/pages/WorkspacePages.tsx",
+      "source_location": "L1",
+      "community": 0,
+      "degree": 95
+    },
+    {
+      "id": "src_appruntime",
+      "label": "AppRuntime.tsx",
+      "source_file": "src/AppRuntime.tsx",
+      "source_location": "L1",
+      "community": 32,
+      "degree": 95
+    },
+    {
+      "id": "src_server_cloudflare_authservice",
+      "label": "authService.ts",
+      "source_file": "src/server/cloudflare/authService.ts",
+      "source_location": "L1",
+      "community": 22,
+      "degree": 92
+    },
+    {
+      "id": "src_application_ports_meridianrepository",
+      "label": "MeridianRepository",
+      "source_file": "src/application/ports.ts",
+      "source_location": "L112",
+      "community": 20,
+      "degree": 92
+    },
+    {
+      "id": "src_domain_xpledger",
+      "label": "xpLedger.ts",
+      "source_file": "src/domain/xpLedger.ts",
+      "source_location": "L1",
+      "community": 18,
+      "degree": 92
+    },
+    {
+      "id": "src_server_cloudflare_premiumroutes_handlepremiumapiroute",
+      "label": "handlePremiumApiRoute()",
+      "source_file": "src/server/cloudflare/premiumRoutes.ts",
+      "source_location": "L170",
+      "community": 21,
+      "degree": 83
+    },
+    {
+      "id": "src_presentation_pages_onboardingpages",
+      "label": "OnboardingPages.tsx",
+      "source_file": "src/presentation/pages/OnboardingPages.tsx",
+      "source_location": "L1",
+      "community": 30,
+      "degree": 83
+    },
+    {
+      "id": "src_presentation_design_system_hud",
+      "label": "hud.tsx",
+      "source_file": "src/presentation/design-system/hud.tsx",
+      "source_location": "L1",
+      "community": 27,
+      "degree": 81
+    },
+    {
+      "id": "src_presentation_context_appcontext_useapp",
+      "label": "useApp()",
+      "source_file": "src/presentation/context/AppContext.tsx",
+      "source_location": "L1303",
+      "community": 0,
+      "degree": 79
+    },
+    {
+      "id": "src_presentation_design_system_touchswipecraft_triggermicrohaptic",
+      "label": "triggerMicroHaptic()",
+      "source_file": "src/presentation/design-system/touchSwipeCraft.ts",
+      "source_location": "L220",
+      "community": 13,
+      "degree": 79
+    },
+    {
+      "id": "src_application_premiumservice_premiumservice",
+      "label": "PremiumService",
+      "source_file": "src/application/premiumService.ts",
+      "source_location": "L181",
+      "community": 5,
+      "degree": 76
+    },
+    {
+      "id": "src_application_ports_atomicxptx",
+      "label": "AtomicXpTx",
+      "source_file": "src/application/ports.ts",
+      "source_location": "L422",
+      "community": 3,
+      "degree": 75
+    },
+    {
+      "id": "src_server_cloudflare_types_d1databaselike_prepare",
+      "label": ".prepare()",
+      "source_file": "src/server/cloudflare/types.ts",
+      "source_location": "L77",
+      "community": 21,
+      "degree": 75
+    },
+    {
+      "id": "src_application_calibrationservice_test",
+      "label": "calibrationService.test.ts",
+      "source_file": "src/application/calibrationService.test.ts",
+      "source_location": "L1",
+      "community": 62,
+      "degree": 74
+    },
+    {
+      "id": "src_presentation_pages_plannercalendarpages",
+      "label": "PlannerCalendarPages.tsx",
+      "source_file": "src/presentation/pages/PlannerCalendarPages.tsx",
+      "source_location": "L1",
+      "community": 0,
+      "degree": 74
+    },
+    {
+      "id": "src_application_syncengine",
+      "label": "syncEngine.ts",
+      "source_file": "src/application/syncEngine.ts",
+      "source_location": "L1",
+      "community": 48,
+      "degree": 74
+    },
+    {
+      "id": "src_server_ai_aigovernance_test",
+      "label": "aiGovernance.test.ts",
+      "source_file": "src/server/ai/aiGovernance.test.ts",
+      "source_location": "L1",
+      "community": 1,
+      "degree": 70
+    },
+    {
+      "id": "server",
+      "label": "server.ts",
+      "source_file": "server.ts",
+      "source_location": "L1",
+      "community": 1,
+      "degree": 70
+    },
+    {
+      "id": "src_infrastructure_ai_directbrowseraiprovider",
+      "label": "directBrowserAIProvider.ts",
+      "source_file": "src/infrastructure/ai/directBrowserAIProvider.ts",
+      "source_location": "L1",
+      "community": 6,
+      "degree": 70
+    },
+    {
+      "id": "src_application_coachactionservice",
+      "label": "coachActionService.ts",
+      "source_file": "src/application/coachActionService.ts",
+      "source_location": "L1",
+      "community": 10,
+      "degree": 69
+    },
+    {
+      "id": "src_application_aiservice",
+      "label": "aiService.ts",
+      "source_file": "src/application/aiService.ts",
+      "source_location": "L1",
+      "community": 25,
+      "degree": 69
+    },
+    {
+      "id": "src_application_ports_premiumbackendport",
+      "label": "PremiumBackendPort",
+      "source_file": "src/application/ports.ts",
+      "source_location": "L851",
+      "community": 5,
+      "degree": 69
+    },
+    {
+      "id": "src_infrastructure_db_meridiandb",
+      "label": "meridianDb.ts",
+      "source_file": "src/infrastructure/db/meridianDb.ts",
+      "source_location": "L1",
+      "community": 19,
+      "degree": 69
+    }
+  ],
+  "top_communities": [
+    {
+      "id": 0,
+      "node_count": 143,
+      "top_files": [
+        "src/presentation/pages/WellbeingPages.tsx",
+        "src/presentation/design-system/primitives.tsx",
+        "src/presentation/pages/GoalsPages.tsx",
+        "src/presentation/pages/WorkspacePages.tsx"
+      ]
+    },
+    {
+      "id": 1,
+      "node_count": 137,
+      "top_files": [
+        "src/server/ai/providerPipeline.ts",
+        "src/server/ai/quotaManager.ts",
+        "server.ts",
+        "src/server/ai/aiGovernance.test.ts"
+      ]
+    },
+    {
+      "id": 2,
+      "node_count": 123,
+      "top_files": [
+        "src/domain/eligibility.ts",
+        "src/domain/permissions.ts",
+        "src/infrastructure/ai/aiDisclosureRegression.test.ts",
+        "src/application/aiDisclosureGate.ts"
+      ]
+    },
+    {
+      "id": 3,
+      "node_count": 107,
+      "top_files": [
+        "src/application/ports.ts",
+        "src/application/xpService.ts",
+        "src/domain/gamification.ts",
+        "src/domain/xpLedger.ts"
+      ]
+    },
+    {
+      "id": 4,
+      "node_count": 106,
+      "top_files": [
+        "src/domain/premiumContracts.ts",
+        "src/domain/adContracts.ts",
+        "src/presentation/components/AccountSecurityPanel.tsx",
+        "src/presentation/context/PremiumContext.tsx"
+      ]
+    },
+    {
+      "id": 5,
+      "node_count": 103,
+      "top_files": [
+        "src/application/ports.ts",
+        "src/application/premiumService.ts",
+        "src/application/syncEngine.ts"
+      ]
+    },
+    {
+      "id": 6,
+      "node_count": 98,
+      "top_files": [
+        "src/infrastructure/ai/directBrowserAIProvider.ts",
+        "src/domain/geminiDecisions.ts",
+        "src/domain/aiContracts.ts",
+        "src/infrastructure/ai/geminiDecisions.test.ts"
+      ]
+    },
+    {
+      "id": 7,
+      "node_count": 92,
+      "top_files": [
+        "src/infrastructure/ai/httpGeminiProvider.ts",
+        "src/domain/aiContracts.ts",
+        "src/application/personalContextAndActions.test.ts",
+        "src/application/ports.ts"
+      ]
+    },
+    {
+      "id": 8,
+      "node_count": 92,
+      "top_files": [
+        "src/presentation/design-system/primitives.tsx",
+        "src/presentation/design-system/motion.ts",
+        "src/presentation/layout/AppShell.tsx",
+        "src/presentation/layout/LegacyNavigation.tsx"
+      ]
+    },
+    {
+      "id": 9,
+      "node_count": 87,
+      "top_files": [
+        "src/infrastructure/sync/dexieSyncStore.ts",
+        "src/domain/syncEngineContracts.ts",
+        "src/application/premiumService.ts",
+        "src/application/syncEngine.ts"
+      ]
+    },
+    {
+      "id": 10,
+      "node_count": 86,
+      "top_files": [
+        "src/application/ports.ts",
+        "src/application/coachActionService.ts",
+        "src/application/coachTimeoutFallback.test.ts",
+        "src/domain/coachActionSchemas.ts"
+      ]
+    },
+    {
+      "id": 11,
+      "node_count": 85,
+      "top_files": [
+        "src/server/localD1Adapter.ts",
+        "src/server/cloudflare/window3AccountAndE2ee.test.ts",
+        "src/server/cloudflare/communitySafetyAndModeration.test.ts",
+        "src/server/cloudflare/types.ts"
+      ]
+    },
+    {
+      "id": 12,
+      "node_count": 82,
+      "top_files": [
+        "src/infrastructure/crypto/e2eeCrypto.ts",
+        "src/domain/e2eeContracts.ts",
+        "src/infrastructure/crypto/dexieE2eeKeyStore.ts",
+        "src/domain/syncContracts.ts"
+      ]
+    },
+    {
+      "id": 13,
+      "node_count": 79,
+      "top_files": [
+        "src/presentation/pages/PlannerCalendarPages.tsx",
+        "src/presentation/pages/FocusPage.tsx",
+        "src/presentation/pages/NutritionPages.tsx",
+        "src/presentation/pages/WorkoutsPages.tsx"
+      ]
+    },
+    {
+      "id": 14,
+      "node_count": 78,
+      "top_files": [
+        "src/infrastructure/legal/localLegalConsentStore.ts",
+        "src/domain/legalConsent.ts",
+        "src/application/legalConsentService.ts",
+        "src/presentation/context/LegalConsentContext.tsx"
+      ]
+    },
+    {
+      "id": 15,
+      "node_count": 76,
+      "top_files": [
+        "src/presentation/layout/hudDockModel.ts",
+        "src/presentation/routing/workspacePreload.ts",
+        "src/presentation/layout/HudCommandDeck.tsx",
+        "src/presentation/layout/commandPaletteModel.ts"
+      ]
+    },
+    {
+      "id": 16,
+      "node_count": 75,
+      "top_files": [
+        "src/server/security/corsAndCsrf.ts",
+        "src/server/security/requestSchemas.ts",
+        "src/server/cloudflare/worker.ts",
+        "src/server/cloudflare/waitlist.test.ts"
+      ]
+    },
+    {
+      "id": 17,
+      "node_count": 73,
+      "top_files": [
+        "src/domain/aiRouting.ts",
+        "src/config/aiGovernanceConfig.ts",
+        "src/application/localRoutingService.ts",
+        "src/server/ai/quotaManager.ts"
+      ]
+    },
+    {
+      "id": 19,
+      "node_count": 72,
+      "top_files": [
+        "src/domain/types.ts",
+        "src/domain/gamification.ts",
+        "src/application/ports.ts",
+        "src/application/xpService.test.ts"
+      ]
+    },
+    {
+      "id": 18,
+      "node_count": 72,
+      "top_files": [
+        "src/domain/xpLedger.ts",
+        "src/domain/aiXpContext.ts",
+        "src/domain/dates.ts",
+        "src/domain/gamification.ts"
+      ]
+    },
+    {
+      "id": 21,
+      "node_count": 72,
+      "top_files": [
+        "src/server/cloudflare/communityService.ts",
+        "src/server/cloudflare/adminModerationService.ts",
+        "src/server/cloudflare/premiumRoutes.ts",
+        "src/server/cloudflare/authService.ts"
+      ]
+    },
+    {
+      "id": 20,
+      "node_count": 72,
+      "top_files": [
+        "src/application/ports.ts",
+        "src/application/coachActionService.ts",
+        "src/application/personalContextEngine.ts",
+        "src/application/syncEngine.ts"
+      ]
+    },
+    {
+      "id": 22,
+      "node_count": 71,
+      "top_files": [
+        "src/server/cloudflare/authService.ts",
+        "src/server/cloudflare/e2eeService.ts",
+        "src/server/security/cryptoUtils.ts",
+        "src/domain/e2eeContracts.ts"
+      ]
+    },
+    {
+      "id": 23,
+      "node_count": 71,
+      "top_files": [
+        "src/infrastructure/premium/httpPremiumBackend.ts",
+        "src/infrastructure/security/csrfTokenStore.ts",
+        "src/infrastructure/security/csrfTokenStore.test.ts",
+        "src/infrastructure/ai/httpGeminiCsrf.test.ts"
+      ]
+    },
+    {
+      "id": 24,
+      "node_count": 69,
+      "top_files": [
+        "src/presentation/pages/DashboardPage.tsx",
+        "src/presentation/design-system/useHudIntensity.ts",
+        "src/presentation/design-system/HudChartFrame.tsx",
+        "src/presentation/design-system/hudChartModel.ts"
+      ]
+    },
+    {
+      "id": 25,
+      "node_count": 68,
+      "top_files": [
+        "src/application/aiService.ts",
+        "src/application/localRoutingService.ts",
+        "src/domain/aiContracts.ts",
+        "src/application/aiService.test.ts"
+      ]
+    },
+    {
+      "id": 26,
+      "node_count": 66,
+      "top_files": [
+        "src/server/cloudflare/aiGateway.ts",
+        "src/server/cloudflare/sessionCoordinatorDO.ts",
+        "src/server/security/policyRegistry.ts",
+        "src/domain/aiContracts.ts"
+      ]
+    },
+    {
+      "id": 27,
+      "node_count": 65,
+      "top_files": [
+        "src/presentation/design-system/hud.tsx",
+        "src/presentation/components/ExperienceCommandDeck.tsx",
+        "src/presentation/design-system/HudPanel.tsx",
+        "src/presentation/components/CoachActionProposalsPanel.tsx"
+      ]
+    },
+    {
+      "id": 28,
+      "node_count": 63,
+      "top_files": [
+        "functions/api/[[path]].ts",
+        "scripts/verify-wrangler-config.ts",
+        "src/presentation/design-system/accessibilityContrast.test.ts",
+        "src/server/cloudflare/geminiEligibilityBug.test.ts"
+      ]
+    },
+    {
+      "id": 29,
+      "node_count": 61,
+      "top_files": [
+        "src/application/ports.ts",
+        "src/application/syncEngine.ts",
+        "src/domain/syncEngineContracts.ts",
+        "src/domain/syncContracts.ts"
+      ]
+    },
+    {
+      "id": 30,
+      "node_count": 61,
+      "top_files": [
+        "src/presentation/pages/OnboardingPages.tsx",
+        "src/presentation/components/CalibrationReviewView.tsx",
+        "src/presentation/components/CalibrationConversationView.tsx",
+        "src/presentation/design-system/sound.ts"
+      ]
+    },
+    {
+      "id": 31,
+      "node_count": 59,
+      "top_files": [
+        "src/application/ports.ts",
+        "src/application/e2eeClientService.ts",
+        "src/infrastructure/crypto/dexieE2eeKeyStore.ts",
+        "src/domain/e2eeContracts.ts"
+      ]
+    },
+    {
+      "id": 32,
+      "node_count": 59,
+      "top_files": [
+        "src/AppRuntime.tsx",
+        "src/presentation/routing/DelayedFallback.tsx",
+        "src/presentation/design-system/hud.tsx",
+        "src/presentation/routing/DelayedFallback.test.tsx"
+      ]
+    },
+    {
+      "id": 33,
+      "node_count": 58,
+      "top_files": [
+        "src/server/cloudflare/userSyncCoordinatorDO.ts",
+        "src/server/cloudflare/workerBackend.test.ts",
+        "src/server/cloudflare/window1Integrity.test.ts",
+        "src/server/cloudflare/globalQuotaCoordinatorDO.ts"
+      ]
+    },
+    {
+      "id": 34,
+      "node_count": 57,
+      "top_files": [
+        "src/domain/syncContracts.ts",
+        "src/server/cloudflare/syncService.ts",
+        "src/domain/premiumContracts.ts",
+        "src/domain/syncContracts.test.ts"
+      ]
+    },
+    {
+      "id": 36,
+      "node_count": 55,
+      "top_files": [
+        "src/presentation/components/AIProviderConnectPanel.tsx",
+        "src/domain/providerGuideData.ts",
+        "src/presentation/components/CustomProviderGuideModal.tsx",
+        "src/presentation/content/providerGuideScript.ts"
+      ]
+    },
+    {
+      "id": 35,
+      "node_count": 55,
+      "top_files": [
+        "src/domain/nextAction.ts",
+        "src/application/contextBuilders.ts",
+        "src/domain/habits.ts",
+        "src/domain/dates.ts"
+      ]
+    },
+    {
+      "id": 37,
+      "node_count": 52,
+      "top_files": [
+        "src/presentation/design-system/inputFocus.test.tsx"
+      ]
+    },
+    {
+      "id": 38,
+      "node_count": 51,
+      "top_files": [
+        "src/application/coachStreaming.test.ts"
+      ]
+    },
+    {
+      "id": 40,
+      "node_count": 50,
+      "top_files": [
+        "src/application/calibrationService.test.ts",
+        "src/domain/types.ts",
+        "src/application/coachTimeoutFallback.test.ts",
+        "src/application/ports.ts"
+      ]
+    },
+    {
+      "id": 39,
+      "node_count": 50,
+      "top_files": [
+        "src/domain/types.ts",
+        "src/domain/workspaceBuilders.ts",
+        "src/application/calibrationService.ts",
+        "src/application/calibrationService.test.ts"
+      ]
+    },
+    {
+      "id": 41,
+      "node_count": 50,
+      "top_files": [
+        "src/domain/habitProgress.ts",
+        "src/presentation/design-system/MechaVfxLayer.tsx",
+        "src/presentation/components/HabitProgressControl.tsx",
+        "src/presentation/pages/HabitsPages.tsx"
+      ]
+    },
+    {
+      "id": 42,
+      "node_count": 50,
+      "top_files": [
+        "src/infrastructure/db/dexieRepository.ts",
+        "src/infrastructure/db/meridianDb.ts"
+      ]
+    },
+    {
+      "id": 43,
+      "node_count": 49,
+      "top_files": [
+        "scripts/real-gemini-e2e.test.ts"
+      ]
+    },
+    {
+      "id": 44,
+      "node_count": 48,
+      "top_files": [
+        "src/domain/premiumContracts.ts",
+        "src/server/cloudflare/leaderboardService.ts",
+        "src/domain/syncContracts.ts"
+      ]
+    },
+    {
+      "id": 45,
+      "node_count": 47,
+      "top_files": [
+        "src/domain/aiContracts.ts",
+        "src/application/localRoutingService.ts",
+        "src/infrastructure/ai/dexieRoutingStore.ts",
+        "src/application/aiService.ts"
+      ]
+    },
+    {
+      "id": 47,
+      "node_count": 46,
+      "top_files": [
+        "src/infrastructure/sync/xpSyncService.ts",
+        "src/application/xpSyncAndConcurrency.test.ts",
+        "src/domain/xpSyncContracts.ts",
+        "src/application/xpService.ts"
+      ]
+    },
+    {
+      "id": 46,
+      "node_count": 46,
+      "top_files": [
+        "src/application/coachTimeoutFallback.test.ts"
+      ]
+    },
+    {
+      "id": 48,
+      "node_count": 45,
+      "top_files": [
+        "src/application/syncEngine.test.ts",
+        "src/domain/xpLedger.ts",
+        "src/application/syncEngine.ts",
+        "src/domain/syncEngineContracts.ts"
+      ]
+    },
+    {
+      "id": 50,
+      "node_count": 44,
+      "top_files": [
+        "src/server/ai/planGenerationFallback.test.ts"
+      ]
+    },
+    {
+      "id": 49,
+      "node_count": 44,
+      "top_files": [
+        "src/presentation/layout/contextualUtilityModel.ts",
+        "src/presentation/layout/ContextualLeftUtility.tsx",
+        "src/presentation/context/ContextualUtilityContext.tsx",
+        "src/presentation/layout/contextualUtilityModel.test.ts"
+      ]
+    },
+    {
+      "id": 51,
+      "node_count": 43,
+      "top_files": [
+        "src/presentation/components/aiSetupModalAndSidebar.test.tsx"
+      ]
+    },
+    {
+      "id": 52,
+      "node_count": 40,
+      "top_files": [
+        "src/application/personalContextEngine.ts",
+        "src/application/xpSyncAndConcurrency.test.ts",
+        "src/application/ports.ts",
+        "src/application/xpService.test.ts"
+      ]
+    },
+    {
+      "id": 53,
+      "node_count": 40,
+      "top_files": [
+        "src/application/coachSafetyMatrix.test.ts"
+      ]
+    },
+    {
+      "id": 54,
+      "node_count": 40,
+      "top_files": [
+        "src/application/personalContextAndActions.test.ts"
+      ]
+    },
+    {
+      "id": 55,
+      "node_count": 37,
+      "top_files": [
+        "e2e/scenario-premium-two-device.mjs"
+      ]
+    },
+    {
+      "id": 56,
+      "node_count": 36,
+      "top_files": [
+        "src/infrastructure/premium/localPremiumStore.ts",
+        "src/application/ports.ts",
+        "src/domain/syncContracts.ts",
+        "src/application/syncEngine.test.ts"
+      ]
+    },
+    {
+      "id": 57,
+      "node_count": 36,
+      "top_files": [
+        "src/presentation/marketing/MarketingChrome.tsx",
+        "src/presentation/pages/PublicPages.tsx",
+        "src/presentation/marketing/featuresData.ts",
+        "src/presentation/marketing/pricingData.ts"
+      ]
+    },
+    {
+      "id": 58,
+      "node_count": 35,
+      "top_files": [
+        "package.json"
+      ]
+    },
+    {
+      "id": 59,
+      "node_count": 34,
+      "top_files": [
+        "src/presentation/design-system/interactionCraft.ts",
+        "src/presentation/design-system/touchSwipeCraft.ts",
+        "src/presentation/design-system/interactionCraft.test.ts"
+      ]
+    }
+  ]
+}
