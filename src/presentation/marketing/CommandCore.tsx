@@ -653,8 +653,9 @@ function renderMonolithFrame(
   }
 
   // 4. Live 3D-Tracked Razor 1px Bent Optical Leader Line + Precision Reticle Pin
-  const calloutX = Math.max(leaderAnchorX + 36, w - 134);
-  const calloutY = 64;
+  const isCompact = w < 390;
+  const calloutX = isCompact ? Math.min(w - 22, leaderAnchorX + 58) : Math.max(leaderAnchorX + 36, w - 142);
+  const calloutY = isCompact ? 104 : 68;
   const elbowX = leaderAnchorX + (calloutX - leaderAnchorX) * 0.44;
   const elbowY = calloutY;
 
@@ -894,7 +895,7 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
       ref={stageRef}
       data-testid="welcome-command-core"
       data-vault-open={isOpen ? 'true' : 'false'}
-      className={`relative mx-auto w-full max-w-md select-none transition-opacity duration-300 ${
+      className={`relative mx-auto w-full max-w-md lg:max-w-[540px] select-none transition-opacity duration-300 ${
         poweredOn ? 'opacity-100' : 'opacity-0'
       }`}
     >
@@ -910,7 +911,6 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
 
           {[
             [24, 24],
-            [426, 24],
             [24, 384],
             [426, 384],
           ].map(([cxPos, cyPos], idx) => (
@@ -957,7 +957,7 @@ export const CommandCore: React.FC<{ poweredOn?: boolean }> = ({ poweredOn = tru
         {/* Z-Plane 2A: Floating Upper-Right Optical Telemetry Callout */}
         <div
           data-testid="armor-vault-readout"
-          className="pointer-events-none absolute top-4 right-7 sm:right-8 z-20 flex flex-col items-end text-right"
+          className="pointer-events-none absolute top-2 right-2 sm:top-4 sm:right-6 z-20 flex flex-col items-end text-right"
         >
           <span className="obs-stack-tight inline-flex items-center font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--obs-accent)]">
             <span
