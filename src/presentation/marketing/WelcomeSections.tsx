@@ -42,7 +42,10 @@ export const FEATURE_ICONS: Record<FeatureIconKey, React.ComponentType<{ classNa
   breathing: Wind,
 };
 
-const sectionWrap = 'obs-section relative max-w-7xl mx-auto px-4 sm:px-6 scroll-mt-16';
+const strataVoid = 'obs-section obs-strata-void scroll-mt-16';
+const strataRecessed = 'obs-section obs-strata-recessed scroll-mt-16';
+const strataCleaved = 'obs-section obs-strata-cleaved scroll-mt-20';
+const strataInner = 'obs-strata-inner';
 
 const ViewportSkeleton: React.FC<{ heightClass?: string }> = ({ heightClass = 'min-h-56' }) => (
   <div className={`w-full ${heightClass} flex flex-col justify-between py-4`} aria-hidden="true">
@@ -69,14 +72,17 @@ const DemoSkeleton: React.FC = () => (
 );
 
 export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) => (
-  <section id="demo" aria-labelledby="demo-title" className={sectionWrap}>
-    <SectionTitle
-      code="01"
-      kicker="INTERACTIVE PREVIEW"
-      id="demo-title"
-      title="Try Vossan right here"
-      sub="Check off tasks, launch a focus block, and log daily habits live."
-    />
+  <section id="demo" aria-labelledby="demo-title" className="obs-section obs-strata-void scroll-mt-16">
+    <div className={strataInner}>
+      <SectionTitle
+        code="01"
+        kicker="INTERACTIVE PREVIEW"
+        id="demo-title"
+        variant="datum"
+        title="Try Vossan right here"
+        sub="Check off tasks, launch a focus block, and log daily habits live."
+      />
+    </div>
     <Suspense fallback={<DemoSkeleton />}>
       <WelcomeLiveDemo onLaunch={onLaunch} />
     </Suspense>
@@ -92,20 +98,22 @@ export const ModulesSection: React.FC = () => {
   const ActiveIcon = FEATURE_ICONS[activeModule.icon];
 
   return (
-    <section id="modules" aria-labelledby="modules-title" className={sectionWrap}>
+    <section id="modules" aria-labelledby="modules-title" className={strataCleaved}>
+      <div className={strataInner}>
       <SectionTitle
         code="02"
         kicker="MODULES"
         id="modules-title"
+        variant="split"
         title="Eight modules, one local vault"
         sub="Every check-in, workout, meal, and focus block feeds your daily rhythm without leaving your device."
       />
 
-      <div className="obs-stack-module mt-8 grid lg:grid-cols-12 items-stretch">
+      <div className="obs-stack-module mt-6 grid lg:grid-cols-12 items-stretch">
         {/* Left (4 cols): Instant-Render Hairline Module Rail (zero stagger lag, clean mobile snap + fade) */}
         <ul
           data-testid="modules-grid"
-          className="lg:col-span-4 flex lg:flex-col overflow-x-auto snap-x snap-mandatory border-t border-[var(--obs-hairline)] pb-1 lg:pb-0 [mask-image:linear-gradient(90deg,#000_0%,#000_86%,transparent_100%)] lg:[mask-image:none]"
+          className="lg:col-span-4 flex lg:flex-col lg:justify-between overflow-x-auto snap-x snap-mandatory border-t border-[var(--obs-hairline)] pb-1 lg:pb-0 [mask-image:linear-gradient(90deg,#000_0%,#000_86%,transparent_100%)] lg:[mask-image:none]"
         >
           {FEATURE_MODULES.map((m, idx) => {
             const Icon = FEATURE_ICONS[m.icon];
@@ -210,7 +218,8 @@ export const ModulesSection: React.FC = () => {
           </span>
         ))}
       </div>
-    </section>
+        </div>
+  </section>
   );
 };
 
@@ -240,11 +249,13 @@ export const PrivacySection: React.FC = () => {
   const [mode, setMode] = useState<'local' | 'e2ee'>('local');
 
   return (
-    <section id="privacy" aria-labelledby="privacy-title" className={sectionWrap}>
+    <section id="privacy" aria-labelledby="privacy-title" className={strataVoid}>
+      <div className={strataInner}>
       <SectionTitle
         code="03"
         kicker="PRIVACY"
         id="privacy-title"
+        variant="monument"
         title="Privacy is the architecture"
         sub="Local-only is the permanent default; end-to-end encrypted sync is opt-in."
       />
@@ -313,7 +324,8 @@ export const PrivacySection: React.FC = () => {
           ))}
         </ul>
       </div>
-    </section>
+        </div>
+  </section>
   );
 };
 
@@ -327,21 +339,31 @@ const STEPS = [
 ] as const;
 
 export const HowItWorksSection: React.FC = () => (
-  <section id="how" aria-labelledby="how-title" className={sectionWrap}>
-    <SectionTitle code="04" kicker="HOW IT WORKS" id="how-title" title="From zero to calibrated in two minutes" />
+  <section id="how" aria-labelledby="how-title" className={strataCleaved}>
+    <div className={strataInner}>
+    <SectionTitle code="04" kicker="HOW IT WORKS" id="how-title"
+      variant="split" title="From zero to calibrated in two minutes" />
 
     <div className="mt-10 relative">
-      <div
-        aria-hidden="true"
-        className="hidden md:block h-[1px] w-full mb-8"
-        style={{ background: 'linear-gradient(90deg, var(--obs-cobalt) 0%, var(--obs-cryo) 55%, var(--obs-hairline) 100%)' }}
-      />
-      <Reveal as="ul" className="grid md:grid-cols-3 gap-8 lg:gap-12">
-        {STEPS.map((s) => (
-          <RevealItem as="li" key={s.n} className="flex flex-col gap-3">
-            <span className="font-display text-4xl sm:text-5xl font-extrabold tabular-nums tracking-tight text-[var(--obs-accent)] leading-none">
-              {s.n}
-            </span>
+
+      <Reveal as="ul" className="grid md:grid-cols-3 gap-6 lg:gap-8 items-start">
+        {STEPS.map((s, idx) => (
+          <RevealItem
+            as="li"
+            key={s.n}
+            data-how-step="true"
+            className={`obs-plinth p-6 flex flex-col gap-3 ${
+              idx === 1 ? 'md:mt-10' : idx === 2 ? 'md:mt-20' : ''
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-display text-4xl sm:text-5xl font-extrabold tabular-nums tracking-tight text-[var(--obs-accent)] leading-none">
+                {s.n}
+              </span>
+              <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--obs-ink-muted)]">
+                PHASE {s.n}
+              </span>
+            </div>
             <h3 className="font-display text-lg sm:text-xl font-bold text-[var(--obs-ink)]">
               {s.title}
             </h3>
@@ -352,6 +374,7 @@ export const HowItWorksSection: React.FC = () => (
         ))}
       </Reveal>
     </div>
+      </div>
   </section>
 );
 
@@ -366,53 +389,51 @@ export interface Testimonial {
 export const TESTIMONIALS: readonly Testimonial[] = [];
 
 export const SocialProofSection: React.FC = () => (
-  <section id="proof" aria-labelledby="proof-title" className={sectionWrap}>
-    <SectionTitle code="05" kicker="OPEN SOURCE" id="proof-title" title="Built in the open, verified by automated tests" />
+  <section id="proof" aria-labelledby="proof-title" className={strataRecessed}>
+    <div className={strataInner}>
+    <SectionTitle code="05" kicker="OPEN SOURCE" id="proof-title"
+      variant="monument" title="Built in the open, verified by automated tests" />
 
-    <div className="mt-8 flex flex-col gap-5">
-      <div className="obs-monolith">
-        <div className="obs-monolith-bevel obs-pointer-reactive">
-          <div className="obs-monolith-face grid sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[var(--obs-hairline)]">
-            <div className="p-6 sm:p-8 flex flex-col gap-1.5">
-              <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--obs-ink-muted)]">
-                Automated Verification
-              </p>
-              <p className="font-display text-4xl sm:text-5xl font-extrabold tabular-nums tracking-tight text-[var(--obs-ink)]">
-                <Counter to={70} suffix="+" />
-              </p>
-              <p className="text-sm text-[var(--obs-ink-secondary)]">automated test suites</p>
-            </div>
-            <div className="p-6 sm:p-8 flex flex-col gap-1.5">
-              <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--obs-ink-muted)]">
-                Local-First Core
-              </p>
-              <p className="font-display text-4xl sm:text-5xl font-extrabold tabular-nums tracking-tight text-[var(--obs-accent)]">
-                <Counter to={0} prefix="$" />
-              </p>
-              <p className="text-sm text-[var(--obs-ink-secondary)]">to run locally, forever</p>
-            </div>
-            <a
-              href={GITHUB_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="group p-6 sm:p-8 flex flex-col gap-1.5 hover:bg-[var(--obs-cobalt)]/5 transition-colors"
-            >
-              <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--obs-ink-muted)]">
-                License &amp; Auditability
-              </p>
-              <p className="obs-stack-tight font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-[var(--obs-ink)] inline-flex items-center">
-                <span>Open source</span>
-                <ArrowRight className="w-5 h-5 text-[var(--obs-accent)] transition-transform group-hover:translate-x-1" aria-hidden="true" />
-              </p>
-              <p className="text-sm text-[var(--obs-ink-secondary)]">{LICENSE_NAME} · inspect on GitHub</p>
-            </a>
-          </div>
+    <div className="mt-10 flex flex-col gap-6">
+      <div className="grid sm:grid-cols-3 border-y border-[var(--obs-hairline)]">
+        <div className="py-7 sm:py-9 sm:pr-8 flex flex-col gap-2">
+          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--obs-ink-muted)]">
+            Automated Verification
+          </p>
+          <p className="font-display text-6xl lg:text-7xl font-extrabold tabular-nums tracking-tight text-[var(--obs-ink)] leading-none">
+            <Counter to={70} suffix="+" />
+          </p>
+          <p className="text-sm text-[var(--obs-ink-secondary)]">automated test suites</p>
         </div>
+        <div className="obs-diag-seam py-7 sm:py-9 sm:px-10 border-t sm:border-t-0 border-[var(--obs-hairline)] flex flex-col gap-2">
+          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--obs-ink-muted)]">
+            Local-First Core
+          </p>
+          <p className="font-display text-6xl lg:text-7xl font-extrabold tabular-nums tracking-tight text-[var(--obs-accent)] leading-none">
+            <Counter to={0} prefix="$" />
+          </p>
+          <p className="text-sm text-[var(--obs-ink-secondary)]">to run locally, forever</p>
+        </div>
+        <a
+          href={GITHUB_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="obs-diag-seam group py-7 sm:py-9 sm:pl-10 border-t sm:border-t-0 border-[var(--obs-hairline)] flex flex-col gap-2 hover:bg-[var(--obs-cobalt)]/5 transition-colors"
+        >
+          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--obs-ink-muted)]">
+            License &amp; Auditability
+          </p>
+          <p className="obs-stack-tight font-display text-4xl lg:text-5xl font-extrabold tracking-tight text-[var(--obs-ink)] inline-flex items-center leading-none mt-2">
+            <span>Open source</span>
+            <ArrowRight className="w-5 h-5 text-[var(--obs-accent)] transition-transform group-hover:translate-x-1" aria-hidden="true" />
+          </p>
+          <p className="text-sm text-[var(--obs-ink-secondary)]">{LICENSE_NAME} · inspect on GitHub</p>
+        </a>
       </div>
 
       {/* Sleek Open-Air Security Proof Row */}
       <ul
-        className="flex flex-wrap items-center gap-x-8 gap-y-2 pt-2 font-mono text-xs text-[var(--obs-ink-secondary)]"
+        className="flex flex-wrap items-center justify-center gap-x-10 gap-y-2 pt-1 font-mono text-xs text-[var(--obs-ink-secondary)]"
         aria-label="Security controls"
       >
         {['Strict CSP', 'AES-256-GCM', 'CSRF Enforced', 'Turnstile'].map((label) => (
@@ -423,6 +444,7 @@ export const SocialProofSection: React.FC = () => (
         ))}
       </ul>
     </div>
+      </div>
   </section>
 );
 
@@ -452,23 +474,25 @@ export const PricingTeaserSection: React.FC<{ onLaunch?: () => void }> = ({ onLa
   const extras = PLAN_SUMMARY.slice(1);
 
   return (
-    <section id="pricing" aria-labelledby="pricing-teaser-title" className={sectionWrap}>
+    <section id="pricing" aria-labelledby="pricing-teaser-title" className={strataVoid}>
+    <div className={strataInner}>
       <SectionTitle
         code="06"
         kicker="PRICING"
         id="pricing-teaser-title"
+        variant="split"
         title="Free where it matters"
         sub="Local is free forever. Hosted extras are optional."
       />
 
-      <div className="obs-stack-module mt-8 grid lg:grid-cols-12 items-start">
+      <div className="obs-stack-module mt-8 grid lg:grid-cols-12 items-stretch">
         {/* Flagship Elevated Monolith Slab (6 cols) */}
         {flagship && (
           <div className="obs-monolith obs-monolith-lead lg:col-span-6">
             <div className="obs-monolith-bevel obs-pointer-reactive">
               <div className="obs-monolith-face p-6 sm:p-8 flex flex-col justify-between gap-6">
                 <div className="flex flex-col gap-4">
-                  <div className="flex items-baseline justify-between gap-4">
+                  <div className="min-h-[76px] flex items-end justify-between gap-4">
                     <div>
                       <span className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--obs-accent)]">
                         Local Forever
@@ -477,12 +501,12 @@ export const PricingTeaserSection: React.FC<{ onLaunch?: () => void }> = ({ onLa
                         {flagship.name}
                       </h3>
                     </div>
-                    <span className="font-display text-4xl sm:text-5xl font-extrabold tabular-nums text-[var(--obs-ink)]">
+                    <span className="font-display text-4xl sm:text-5xl font-extrabold tabular-nums text-[var(--obs-ink)] leading-none">
                       {flagship.price}
                     </span>
                   </div>
 
-                  <p className="text-sm sm:text-base leading-relaxed text-[var(--obs-ink-secondary)]">
+                  <p data-pricing-desc="true" className="text-sm sm:text-base leading-relaxed text-[var(--obs-ink-secondary)] lg:min-h-[76px]">
                     {flagship.blurb}
                   </p>
 
@@ -512,23 +536,25 @@ export const PricingTeaserSection: React.FC<{ onLaunch?: () => void }> = ({ onLa
           </div>
         )}
 
-        {/* Quiet Border-Minimal Secondary Columns Separated by 1px Hairlines (6 cols) */}
-        <div className="lg:col-span-6 grid sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-[var(--obs-hairline)] lg:pt-2">
+        {/* Recessed Optional Hosted Columns with Locked Description Baseline (6 cols) */}
+        <div className="obs-recessed-tier lg:col-span-6 grid sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-[var(--obs-hairline)]">
           {extras.map((p) => {
             const bullets = PLAN_BULLETS[p.id] ?? [];
             return (
-              <div key={p.id} className="py-6 first:pt-0 sm:py-0 sm:px-6 first:sm:pl-2 last:sm:pr-0 flex flex-col justify-between gap-5">
-                <div className="flex flex-col gap-3">
-                  <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--obs-ink-muted)]">
-                    {p.tag}
-                  </span>
-                  <div className="flex items-baseline justify-between gap-3">
-                    <h3 className="font-display text-lg font-bold text-[var(--obs-ink)]">{p.name}</h3>
-                    <span className="font-display text-2xl font-bold tabular-nums text-[var(--obs-ink)] shrink-0">
-                      {p.price}
+              <div key={p.id} className="p-6 sm:p-8 flex flex-col justify-between gap-5">
+                <div className="flex flex-col gap-4">
+                  <div className="min-h-[76px] flex flex-col justify-end gap-1.5">
+                    <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--obs-ink-muted)]">
+                      {p.tag}
                     </span>
+                    <div className="flex items-baseline justify-between gap-3">
+                      <h3 className="font-display text-lg font-bold text-[var(--obs-ink)]">{p.name}</h3>
+                      <span className="font-display text-2xl font-bold tabular-nums text-[var(--obs-ink)] shrink-0 leading-none">
+                        {p.price}
+                      </span>
+                    </div>
                   </div>
-                  <p className="text-sm leading-relaxed text-[var(--obs-ink-secondary)]">{p.blurb}</p>
+                  <p data-pricing-desc="true" className="text-sm leading-relaxed text-[var(--obs-ink-secondary)] lg:min-h-[76px]">{p.blurb}</p>
                   <ul className="obs-stack-tight flex flex-col pt-3 border-t border-[var(--obs-hairline)]">
                     {bullets.map((b) => (
                       <li key={b} className="obs-stack-tight flex items-start text-xs sm:text-sm text-[var(--obs-ink-secondary)]">
@@ -550,7 +576,8 @@ export const PricingTeaserSection: React.FC<{ onLaunch?: () => void }> = ({ onLa
           })}
         </div>
       </div>
-    </section>
+        </div>
+  </section>
   );
 };
 
@@ -561,7 +588,8 @@ export const FaqSection: React.FC = () => {
   const [open, setOpen] = useState<string | null>(FAQ_ITEMS[0]?.id ?? null);
   const baseId = useId();
   return (
-    <section id="faq" aria-labelledby="faq-title" className={sectionWrap}>
+    <section id="faq" aria-labelledby="faq-title" className={strataCleaved}>
+      <div className={strataInner}>
       <div className="obs-stack-module grid lg:grid-cols-12 items-start">
         {/* Left (4 cols): Sticky Editorial Header + Clean Hairline Facts */}
         <div className="lg:col-span-4 flex flex-col gap-6 lg:sticky lg:top-20">
@@ -582,11 +610,11 @@ export const FaqSection: React.FC = () => {
         </div>
 
         {/* Right (8 cols): Open Horizontal Obsidian Accordion Rows */}
-        <div className="lg:col-span-8 border-t border-[var(--obs-hairline)] divide-y divide-[var(--obs-hairline)]">
+        <div className="lg:col-span-8 flex flex-col gap-3">
           {FAQ_ITEMS.map((item, idx) => {
             const expanded = open === item.id;
             return (
-              <div key={item.id} data-open={expanded ? 'true' : 'false'}>
+              <div key={item.id} data-open={expanded ? 'true' : 'false'} className="obs-faq-blade transition-colors">
                 <h3>
                   <button
                     type="button"
@@ -594,7 +622,7 @@ export const FaqSection: React.FC = () => {
                     aria-controls={`${baseId}-${item.id}`}
                     id={`${baseId}-${item.id}-btn`}
                     onClick={() => setOpen(expanded ? null : item.id)}
-                    className="obs-stack-group w-full min-h-14 py-5 flex items-center justify-between text-left text-base font-semibold text-[var(--obs-ink)] hover:text-[var(--obs-accent)] cursor-pointer transition-colors"
+                    className="obs-stack-group w-full min-h-14 py-4 px-5 flex items-center justify-between text-left text-base font-semibold text-[var(--obs-ink)] hover:text-[var(--obs-accent)] cursor-pointer transition-colors"
                   >
                     <span className="obs-stack-group inline-flex items-baseline min-w-0">
                       <span className="font-mono text-xs font-bold tracking-[0.14em] text-[var(--obs-accent)] shrink-0">
@@ -612,7 +640,7 @@ export const FaqSection: React.FC = () => {
                   role="region"
                   aria-labelledby={`${baseId}-${item.id}-btn`}
                   hidden={!expanded}
-                  className="pb-5 pl-8 sm:pl-10 pr-4 text-sm sm:text-base leading-relaxed text-[var(--obs-ink-secondary)]"
+                  className="pb-5 pl-12 sm:pl-14 pr-6 text-sm sm:text-base leading-relaxed text-[var(--obs-ink-secondary)]"
                 >
                   {item.answer}
                 </div>
@@ -621,7 +649,8 @@ export const FaqSection: React.FC = () => {
           })}
         </div>
       </div>
-    </section>
+        </div>
+  </section>
   );
 };
 
@@ -695,10 +724,9 @@ const WaitlistForm: React.FC = () => {
 };
 
 export const FinalCtaSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) => (
-  <section aria-labelledby="final-cta-title" className={sectionWrap}>
-    <div className="obs-monolith obs-monolith-lead">
-      <div className="obs-monolith-bevel obs-pointer-reactive">
-        <div className="obs-monolith-face p-8 sm:p-12 lg:p-14 flex flex-col lg:flex-row lg:items-center justify-between gap-8">
+  <section aria-labelledby="final-cta-title" className={`${strataRecessed} obs-launch-horizon`}>
+    <div className={strataInner}>
+      <div className="py-6 sm:py-10 flex flex-col lg:flex-row lg:items-center justify-between gap-8">
           <div className="flex flex-col gap-3 max-w-xl">
             <h2 id="final-cta-title" className="hud-h2 tracking-tight text-[var(--obs-ink)]">
               Put your life on the HUD.
@@ -715,7 +743,6 @@ export const FinalCtaSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
               </div>
             )}
           </div>
-        </div>
       </div>
     </div>
   </section>
