@@ -110,9 +110,14 @@ void main() {
   // Volumetric chamfer grazing glow along the elevated side of each cleaved slab
   float slabRim = (d1 < 0.0 ? exp(d1 * 22.0) * 0.42 : 0.0) + ((d1 > 0.0 && d3 > 0.0) ? exp(-d3 * 20.0) * 0.34 : 0.0);
 
-  // Soft center-corridor attenuation on bright ridge catchlights so foreground typography stays >= 7:1 calm
+  // Soft reading-corridor attenuation: keeps left hero text column calm (>= 7:1 contrast)
+  // while letting right-wing cleaved obsidian cliffs & volumetric cobalt shafts blaze behind CommandCore
+  float heroScrollFade = smoothstep(1.15, 0.15, sc);
+  float leftTextCalm = mix(1.0, smoothstep(0.18, 0.60, uv.x), heroScrollFade);
   float centerCalm = smoothstep(0.18, 0.78, abs(uv.x - 0.5) * 2.0);
-  float ridgeWeight = u_dark > 0.5 ? mix(0.24, 1.0, centerCalm) : mix(0.10, 0.82, centerCalm);
+  float baseRidge = u_dark > 0.5 ? mix(0.24, 1.0, centerCalm) : mix(0.10, 0.82, centerCalm);
+  float rightBoost = mix(1.0, 1.32, smoothstep(0.48, 0.86, uv.x) * heroScrollFade);
+  float ridgeWeight = baseRidge * mix(0.22, 1.0, leftTextCalm) * rightBoost;
 
   // Broad studio strip light from top-left + subtle grazing pointer caustic
   vec3 V = vec3(0.0, 0.0, 1.0);
@@ -140,55 +145,81 @@ void main() {
   }
 
   // Facet-specific tonal stepping so the 3 planes have unmistakable architectural Z-depth
-  float facetTone = planeId == 1.0 ? 0.92 : (planeId == 3.0 ? 0.64 : (planeId == 2.0 ? 0.38 : 0.14));
+  float facetTone = planeId == 1.0 ? 0.94 : (planeId == 3.0 ? 0.68 : (planeId == 2.0 ? 0.40 : 0.12));
+
+  // Analytical 3D chamfer bevel band on elevated edges (thick machined obsidian slabs, never paper-thin!)
+  float bevel1 = (d1 < 0.0) ? smoothstep(-0.042, -0.002, d1) : 0.0;
+  float bevel3 = (d1 > 0.0 && d3 > 0.0) ? smoothstep(0.036, 0.002, d3) : 0.0;
+  float bevel2 = (d1 > 0.0 && d3 < 0.0 && d2 > 0.0) ? smoothstep(0.032, 0.002, d2) : 0.0;
+  float bevelMask = max(bevel1, max(bevel3 * 0.85, bevel2 * 0.62));
+
+  // Multi-layered volcanic micro-striation sheen (deterministic procedural grain, zero aliasing)
+  float grain = sin(pFront.x * 38.0 + pFront.y * 14.0) * 0.5 + 0.5;
+  float sheenBand = exp(-pow((p.x * 0.72 - p.y * 0.64 + 0.18 - sc * 0.12) * 3.1, 2.0));
 
   vec3 color;
   if (u_dark > 0.5) {
-    // Hand-cleaved volcanic black glass (#030407 -> #141E30) with razor optical cobalt-ice ridges
-    vec3 voidBlack  = vec3(0.012, 0.016, 0.027); // #030407
-    vec3 glassMid   = vec3(0.048, 0.068, 0.112); // #0C111C
-    vec3 glassLit   = vec3(0.098, 0.142, 0.228); // #19243A
+    // Deep volcanic cut-obsidian abyss with electric cobalt volumetric depth & razor cryo bevels
+    vec3 voidBlack  = vec3(0.010, 0.015, 0.028); // #030407
+    vec3 glassMid   = vec3(0.036, 0.062, 0.128); // #091021
+    vec3 glassLit   = vec3(0.092, 0.158, 0.285); // #172849
     vec3 cobalt     = vec3(0.114, 0.420, 1.000); // #1D6BFF
     vec3 cryo       = vec3(0.220, 0.741, 0.973); // #38BDF8
     vec3 ice        = vec3(0.929, 0.969, 1.000); // #EDF7FF
 
-    float lit = clamp(facetTone * 0.55 + stripField * 0.36 + ndl * 0.22 - depth * 0.18, 0.0, 1.0);
-    vec3 surf = mix(voidBlack, glassMid, smoothstep(0.05, 0.62, lit));
-    surf = mix(surf, glassLit, smoothstep(0.55, 1.0, lit) * 0.72);
+    float lit = clamp(facetTone * 0.58 + stripField * 0.34 + ndl * 0.24 - depth * 0.20, 0.0, 1.0);
+    vec3 surf = mix(voidBlack, glassMid, smoothstep(0.04, 0.58, lit));
+    surf = mix(surf, glassLit, smoothstep(0.50, 1.0, lit) * 0.82);
 
-    // Soft top-left cobalt studio grazing wash + pointer caustic
-    surf *= (1.0 - castShadow * 0.62);
-    // Volumetric diagonal studio light shafts framing the obsidian abyss
-    float shaftA = exp(-pow((p.x * 0.62 - p.y * 0.78 + 0.58 - scSin * 0.12) * 3.8, 2.0));
-    float shaftB = exp(-pow((p.x * 0.58 + p.y * 0.81 - 0.64 + scCos * 0.10) * 4.4, 2.0));
-    float wingMask = smoothstep(0.16, 0.72, abs(uv.x - 0.5) * 2.0);
-    surf += cobalt * (stripField * facetTone * 0.14 + caustic * 0.22 + slabRim * 0.34 * ridgeWeight + (shaftA * 0.22 + shaftB * 0.16) * (0.45 + 0.55 * wingMask));
-    surf += cryo * (slabRim * 0.16 * ridgeWeight + shaftA * 0.085 * wingMask);
-    surf += cryo * (caustic * 0.08);
+    // Architectural oblique cast shadows beneath stepped slabs
+    surf *= (1.0 - castShadow * 0.72);
 
-    // Razor-sharp cleaved ridge catchlight (calm in center, crisp in wings)
-    vec3 ridgeCol = mix(cobalt, mix(cryo, ice, 0.35), stripField * 0.65 + 0.25);
-    surf += ridgeCol * (ridge * 0.68 * ridgeWeight + pulseRidge * 0.95);
-    surf += mix(cobalt, cryo, 0.55) * pulseSheen * 0.16;
+    // Monumental volumetric diagonal cobalt-cryo studio light shafts framing the calm center corridor
+    float wingMask = smoothstep(0.12, 0.70, abs(uv.x - 0.5) * 2.0);
+    float shaftA = exp(-pow((p.x * 0.58 - p.y * 0.81 + 0.56 - scSin * 0.14) * 3.1, 2.0));
+    float shaftB = exp(-pow((p.x * 0.54 + p.y * 0.84 - 0.62 + scCos * 0.12) * 3.6, 2.0));
+    float shaftC = exp(-pow((p.x * 0.42 - p.y * 0.90 - 0.42 + sc * 0.07) * 5.2, 2.0));
+    float volGlow = (shaftA * 0.30 + shaftB * 0.22 + shaftC * 0.14) * (0.28 + 0.72 * wingMask) * mix(0.28, 1.0, leftTextCalm);
+
+    // Thick glowing volumetric bevel highlight along each cleaved slab cliff
+    surf += cobalt * (stripField * facetTone * 0.18 + caustic * 0.26 + volGlow + slabRim * 0.42 * ridgeWeight + sheenBand * 0.065 * grain);
+    surf += cryo * (bevelMask * 0.28 * ridgeWeight + shaftA * 0.12 * wingMask + slabRim * 0.20 * ridgeWeight + caustic * 0.10);
+
+    // Horizon radial underglow behind the core zone (scroll-anchored near top)
+    float heroGlow = exp(-pow(length((p - vec2(0.32 * aspect * 0.5, 0.0)) * vec2(1.05, 1.45)), 2.0)) * smoothstep(1.3, 0.0, sc);
+    surf += mix(cobalt, cryo, 0.32) * heroGlow * 0.22;
+
+    // Razor-sharp 1.5px cleaved ridge catchlights (calm center, luminous wings)
+    vec3 ridgeCol = mix(cobalt, mix(cryo, ice, 0.48), stripField * 0.65 + 0.28);
+    surf += ridgeCol * (ridge * 0.88 * ridgeWeight + pulseRidge * 1.10);
+    surf += mix(cobalt, cryo, 0.55) * pulseSheen * 0.18;
 
     color = surf;
   } else {
-    // Honed Studio Ceramic (#EEF1F5 -> #CFD8E6) with crisp graphite-sapphire cleavage lines
-    vec3 ceramicBase   = vec3(0.933, 0.945, 0.961); // #EEF1F5
-    vec3 ceramicMid    = vec3(0.878, 0.902, 0.937); // #E0E6EF
-    vec3 ceramicShadow = vec3(0.812, 0.847, 0.898); // #CFD8E5
+    // Honed Studio Ceramic-Titanium Gallery (#F4F7FB -> #CFD9E8) with crisp architectural sapphire bevels
+    vec3 ceramicBase   = vec3(0.957, 0.969, 0.984); // #F4F7FB
+    vec3 ceramicMid    = vec3(0.890, 0.916, 0.953); // #E3EAF3
+    vec3 ceramicShadow = vec3(0.816, 0.855, 0.910); // #D0DAE8
     vec3 sapphire      = vec3(0.059, 0.322, 0.910); // #0F52E8
-    vec3 slateInk      = vec3(0.110, 0.155, 0.240); // #1C273D
+    vec3 skyWash       = vec3(0.220, 0.741, 0.973); // #38BDF8
+    vec3 slateInk      = vec3(0.094, 0.145, 0.235); // #18253C
 
-    float lit = clamp(facetTone * 0.58 + stripField * 0.32 + ndl * 0.18, 0.0, 1.0);
-    vec3 surf = mix(ceramicShadow, ceramicMid, smoothstep(0.08, 0.58, lit));
-    surf = mix(surf, ceramicBase, smoothstep(0.52, 0.96, lit));
+    float lit = clamp(facetTone * 0.60 + stripField * 0.30 + ndl * 0.20, 0.0, 1.0);
+    vec3 surf = mix(ceramicShadow, ceramicMid, smoothstep(0.06, 0.56, lit));
+    surf = mix(surf, ceramicBase, smoothstep(0.48, 0.96, lit));
 
-    surf *= (1.0 - castShadow * 0.14);
-    surf = mix(surf, sapphire, caustic * 0.055 + slabRim * 0.045 * ridgeWeight);
-    vec3 ridgeCol = mix(slateInk, sapphire, 0.48);
-    surf = mix(surf, ridgeCol, clamp(ridge * 0.36 * ridgeWeight + pulseRidge * 0.42, 0.0, 0.52));
-    surf = mix(surf, sapphire, pulseSheen * 0.10);
+    // Crisp architectural step occlusion shadow + sunlit diagonal gallery shaft
+    float wingMask = smoothstep(0.14, 0.72, abs(uv.x - 0.5) * 2.0);
+    float lightShaft = exp(-pow((p.x * 0.58 - p.y * 0.81 + 0.56 - scSin * 0.14) * 3.0, 2.0));
+    surf *= (1.0 - castShadow * 0.20);
+    surf = mix(surf, vec3(1.0), lightShaft * 0.26 * (0.4 + 0.6 * wingMask));
+    surf = mix(surf, skyWash, bevelMask * 0.14 * ridgeWeight + caustic * 0.07);
+    float heroCoreHalo = exp(-pow(length((p - vec2(0.30 * aspect * 0.5, 0.0)) * vec2(1.2, 1.45)), 2.0)) * heroScrollFade;
+    surf = mix(surf, sapphire, slabRim * 0.09 * ridgeWeight + sheenBand * 0.025 * grain + heroCoreHalo * 0.10);
+
+    vec3 ridgeCol = mix(slateInk, sapphire, 0.56);
+    surf = mix(surf, ridgeCol, clamp(ridge * 0.44 * ridgeWeight + pulseRidge * 0.48, 0.0, 0.62));
+    surf = mix(surf, sapphire, pulseSheen * 0.11);
 
     color = surf;
   }
