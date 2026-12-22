@@ -280,195 +280,175 @@ function drawPlannerPrismScene(
 ) {
   ctx.clearRect(0, 0, w, h);
 
-  // Negative rx looks cleanly DOWN from above onto the beveled top caps & plinth
-  const rx = -0.38;
-  const ry = -0.48;
-  const focal = Math.min(w, h) * 1.92;
-  const camZ = 465;
-  const cx = w * 0.49;
-  const cy = h * 0.57;
-  const baseY = 42;
+  const cx = w * 0.5;
+  const cy = h * 0.50;
+  const maxR = Math.min(w, h) * 0.42;
+  const visibleCount = Math.min(3, tasks.length);
+  const doneCount = progressArr.slice(0, visibleCount).reduce((acc, p) => acc + (p > 0.5 ? 1 : 0), 0);
 
-  // Engraved perspective floor plinth grid
+  // 1. Volumetric cobalt-cryo studio backlight inside astrolabe
+  const bgGlow = ctx.createRadialGradient(cx, cy, maxR * 0.08, cx, cy, maxR * 1.18);
+  if (isDark) {
+    bgGlow.addColorStop(0, `rgba(56, 189, 248, ${(0.24 + doneCount * 0.06).toFixed(3)})`);
+    bgGlow.addColorStop(0.42, `rgba(29, 107, 255, ${(0.16 + doneCount * 0.04).toFixed(3)})`);
+    bgGlow.addColorStop(0.80, 'rgba(5, 10, 22, 0.32)');
+    bgGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  } else {
+    bgGlow.addColorStop(0, 'rgba(15, 82, 232, 0.16)');
+    bgGlow.addColorStop(0.55, 'rgba(56, 189, 248, 0.07)');
+    bgGlow.addColorStop(1, 'rgba(15, 82, 232, 0)');
+  }
+  ctx.fillStyle = bgGlow;
+  ctx.fillRect(0, 0, w, h);
+
   ctx.save();
-  ctx.strokeStyle = isDark ? 'rgba(56, 189, 248, 0.16)' : 'rgba(15, 82, 232, 0.16)';
-  ctx.lineWidth = 0.8;
-  const gridHalfX = 114;
-  const gridHalfZ = 60;
-  for (let gx = -gridHalfX; gx <= gridHalfX; gx += 28.5) {
-    const a = projectPoint(rotatePoint([gx, baseY + 1.5, -gridHalfZ], rx, ry), cx, cy, focal, camZ);
-    const b = projectPoint(rotatePoint([gx, baseY + 1.5, gridHalfZ], rx, ry), cx, cy, focal, camZ);
+  // 2. Machined outer obsidian bezel ring + 48 polar vernier ticks
+  ctx.beginPath();
+  ctx.arc(cx, cy, maxR * 1.05, 0, Math.PI * 2);
+  ctx.strokeStyle = isDark ? 'rgba(148, 179, 219, 0.22)' : 'rgba(15, 23, 42, 0.18)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  for (let i = 0; i < 48; i++) {
+    const ang = (i / 48) * Math.PI * 2;
+    const major = i % 6 === 0;
+    const r0 = maxR * (major ? 0.96 : 1.0);
+    const r1 = maxR * 1.05;
     ctx.beginPath();
-    ctx.moveTo(a[0], a[1]);
-    ctx.lineTo(b[0], b[1]);
+    ctx.moveTo(cx + Math.cos(ang) * r0, cy + Math.sin(ang) * r0);
+    ctx.lineTo(cx + Math.cos(ang) * r1, cy + Math.sin(ang) * r1);
+    ctx.strokeStyle = major
+      ? (isDark ? 'rgba(56, 189, 248, 0.68)' : 'rgba(15, 82, 232, 0.62)')
+      : (isDark ? 'rgba(148, 179, 219, 0.24)' : 'rgba(15, 23, 42, 0.18)');
+    ctx.lineWidth = major ? 1.5 : 0.8;
     ctx.stroke();
   }
-  for (let gz = -gridHalfZ; gz <= gridHalfZ; gz += 30) {
-    const a = projectPoint(rotatePoint([-gridHalfX, baseY + 1.5, gz], rx, ry), cx, cy, focal, camZ);
-    const b = projectPoint(rotatePoint([gridHalfX, baseY + 1.5, gz], rx, ry), cx, cy, focal, camZ);
+
+  // Subtle orthogonal optical crosshairs
+  ctx.setLineDash([3, 6]);
+  ctx.strokeStyle = isDark ? 'rgba(148, 179, 219, 0.15)' : 'rgba(15, 23, 42, 0.14)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(cx - maxR * 1.12, cy);
+  ctx.lineTo(cx + maxR * 1.12, cy);
+  ctx.moveTo(cx, cy - maxR * 1.10);
+  ctx.lineTo(cx, cy + maxR * 1.10);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // 3. Three Concentric Orbital Mission Vector Tracks (zero PowerPoint bars!)
+  const ringRadii = [maxR * 0.49, maxR * 0.70, maxR * 0.90];
+  const baseAngles = [-Math.PI * 0.76, -Math.PI * 0.16, Math.PI * 0.42];
+  for (let i = 0; i < visibleCount; i++) {
+    const r = ringRadii[i];
+    const p = Math.max(0, Math.min(1, progressArr[i] ?? 0));
+    const sw = sweepArr[i] ?? 0;
+    const startAng = baseAngles[i];
+    const span = Math.PI * (0.50 + p * 0.98);
+
+    // Recessed obsidian track
     ctx.beginPath();
-    ctx.moveTo(a[0], a[1]);
-    ctx.lineTo(b[0], b[1]);
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.strokeStyle = isDark ? 'rgba(12, 20, 36, 0.90)' : 'rgba(191, 205, 226, 0.78)';
+    ctx.lineWidth = 7;
     ctx.stroke();
-  }
-  ctx.restore();
 
-  const visibleCount = Math.min(tasks.length, 5);
-  const spacingX = visibleCount <= 3 ? 64 : 48;
-  const startX = -((visibleCount - 1) * spacingX) / 2;
-  const accent: Rgb = isDark ? [56, 189, 248] : [15, 82, 232];
-
-  // Build prism descriptors and sort objects back-to-front for artifact-free occlusion
-  const items = Array.from({ length: visibleCount }, (_, i) => {
-    const task = tasks[i];
-    const p = Math.max(0, Math.min(1, progressArr[i] ?? (task.done ? 1 : 0)));
-    const sw = Math.max(0, Math.min(1, sweepArr[i] ?? 0));
-    const px = startX + i * spacingX;
-    const pz = (i - (visibleCount - 1) * 0.5) * 20;
-    const baseH = 38 + (task.loadPct / 100) * 18;
-    const height = baseH + p * 68;
-    const halfW = visibleCount <= 3 ? 20 : 16;
-    const halfD = 18;
-    const rotBase = rotatePoint([px, baseY, pz], rx, ry);
-    return { i, px, pz, height, halfW, halfD, p, sw, depthZ: rotBase[2] };
-  }).sort((a, b) => a.depthZ - b.depthZ);
-
-  let leaderTarget: { x: number; y: number; lit: boolean; score: number } | null = null;
-
-  for (const item of items) {
-    const { px, pz, height, halfW, halfD, p, sw } = item;
-
-    // Grounded contact shadow & cobalt floor reflection under each prism
-    const shPts = [
-      [-halfW - 5, baseY + 1.5, -halfD - 5],
-      [halfW + 7, baseY + 1.5, -halfD - 4],
-      [halfW + 7, baseY + 1.5, halfD + 6],
-      [-halfW - 5, baseY + 1.5, halfD + 6],
-    ].map((o) => projectPoint(rotatePoint([px + o[0], o[1], pz + o[2]], rx, ry), cx, cy, focal, camZ));
-
-    ctx.save();
     ctx.beginPath();
-    shPts.forEach((pt, idx) => (idx === 0 ? ctx.moveTo(pt[0], pt[1]) : ctx.lineTo(pt[0], pt[1])));
-    ctx.closePath();
-    ctx.fillStyle = isDark ? 'rgba(0, 0, 0, 0.62)' : 'rgba(6, 8, 13, 0.22)';
-    ctx.fill();
-    if (p > 0.05) {
-      ctx.fillStyle = isDark
-        ? `rgba(29, 107, 255, ${(0.28 * p).toFixed(2)})`
-        : `rgba(15, 82, 232, ${(0.20 * p).toFixed(2)})`;
-      ctx.fill();
-    }
-    ctx.restore();
-
-    const { verts, faces } = buildBeveledPrism(px, pz, halfW, halfD, baseY, height, 3.8);
-    const rotVerts = verts.map((v) => rotatePoint(v, rx, ry));
-    const projVerts = rotVerts.map((v) => projectPoint(v, cx, cy, focal, camZ));
-
-    const crownPt = projectPoint(rotatePoint([px, baseY - height, pz], rx, ry), cx, cy, focal, camZ);
-    const score = (p > 0.35 ? 1000 : 0) + height;
-    if (!leaderTarget || score > leaderTarget.score) {
-      leaderTarget = { x: crownPt[0], y: crownPt[1], lit: p > 0.35, score };
-    }
-
-    const polys: DrawablePoly[] = [];
-    for (const face of faces) {
-      const rv0 = rotVerts[face.verts[0]];
-      const rv1 = rotVerts[face.verts[1]];
-      const rv2 = rotVerts[face.verts[2]];
-      const N = norm3(cross3(sub3(rv1, rv0), sub3(rv2, rv0)));
-      if (N[2] < -0.04) continue;
-      let avgZ = 0;
-      const pts: [number, number][] = [];
-      for (const idx of face.verts) {
-        avgZ += rotVerts[idx][2];
-        pts.push([projVerts[idx][0], projVerts[idx][1]]);
-      }
-      avgZ /= face.verts.length;
-      const shaded = shadeObsidianFace(N, face.kind, isDark, p * 0.72 + sw * 0.28, accent);
-      polys.push({ pts, z: avgZ, kind: face.kind, ...shaded });
-    }
-
-    polys.sort((a, b) => {
-      if (a.kind === 'top' && b.kind !== 'top') return 1;
-      if (b.kind === 'top' && a.kind !== 'top') return -1;
-      return a.z - b.z;
-    });
-
-    for (const poly of polys) {
-      ctx.beginPath();
-      poly.pts.forEach((pt, idx) => (idx === 0 ? ctx.moveTo(pt[0], pt[1]) : ctx.lineTo(pt[0], pt[1])));
-      ctx.closePath();
-      ctx.fillStyle = poly.fill;
-      ctx.fill();
-      ctx.strokeStyle = poly.stroke;
-      ctx.lineWidth = poly.lineWidth;
-      ctx.stroke();
-    }
-
-    // Internal Electric-Cobalt -> Ice-White refraction core stripe along front-left vertical seam
-    if (p > 0.03) {
-      const topSeam = rotatePoint([px - halfW + 2.5, baseY - height + 7, pz + halfD + 0.6], rx, ry);
-      const botSeam = rotatePoint([px - halfW + 2.5, baseY - 5, pz + halfD + 0.6], rx, ry);
-      const pa = projectPoint(topSeam, cx, cy, focal, camZ);
-      const pb = projectPoint(botSeam, cx, cy, focal, camZ);
-      ctx.save();
-      const grad = ctx.createLinearGradient(pa[0], pa[1], pb[0], pb[1]);
-      grad.addColorStop(0, '#F4FAFF');
-      grad.addColorStop(0.38, '#38BDF8');
-      grad.addColorStop(1, isDark ? '#1D6BFF' : '#0F52E8');
-
-      ctx.strokeStyle = isDark
-        ? `rgba(56, 189, 248, ${(0.48 * p).toFixed(2)})`
-        : `rgba(15, 82, 232, ${(0.36 * p).toFixed(2)})`;
-      ctx.lineWidth = 6.2;
-      ctx.beginPath();
-      ctx.moveTo(pa[0], pa[1]);
-      ctx.lineTo(pb[0], pb[1]);
-      ctx.stroke();
-
-      ctx.strokeStyle = grad;
-      ctx.lineWidth = 2.3;
-      ctx.beginPath();
-      ctx.moveTo(pa[0], pa[1]);
-      ctx.lineTo(pb[0], pb[1]);
-      ctx.stroke();
-
-      if (sw > 0.02) {
-        const sy = pa[1] + (pb[1] - pa[1]) * (1 - sw);
-        const sx = pa[0] + (pb[0] - pa[0]) * (1 - sw);
-        ctx.fillStyle = '#F4FAFF';
-        ctx.beginPath();
-        ctx.arc(sx, sy, 3.2 * sw, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.restore();
-    }
-  }
-
-  // Dynamic 1px optical leader line locked onto the highest lit 3D prism crown
-  if (leaderTarget) {
-    const anchorX = w - 14;
-    const anchorY = 14;
-    const elbowX = Math.min(anchorX - 18, leaderTarget.x + 26);
-    ctx.save();
-    ctx.strokeStyle = isDark ? 'rgba(56, 189, 248, 0.78)' : 'rgba(15, 82, 232, 0.78)';
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.strokeStyle = isDark ? 'rgba(148, 179, 219, 0.18)' : 'rgba(15, 23, 42, 0.16)';
     ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(leaderTarget.x, leaderTarget.y - 3);
-    ctx.lineTo(elbowX, anchorY);
-    ctx.lineTo(anchorX, anchorY);
     ctx.stroke();
 
-    ctx.fillStyle = leaderTarget.lit ? (isDark ? '#F4FAFF' : '#0F52E8') : '#38BDF8';
-    ctx.translate(leaderTarget.x, leaderTarget.y - 3);
-    ctx.rotate(Math.PI / 4);
-    ctx.fillRect(-3, -3, 6, 6);
+    // Energized orbital plasma vector arc
+    const arcColor = p > 0.5
+      ? (isDark ? '#00E599' : '#047857')
+      : (isDark ? '#38BDF8' : '#0F52E8');
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, startAng, startAng + span);
+    ctx.strokeStyle = arcColor;
+    ctx.lineWidth = p > 0.5 ? 4.4 : 2.4;
+    ctx.shadowColor = arcColor;
+    ctx.shadowBlur = p > 0.5 ? 14 : 6;
+    ctx.stroke();
+    ctx.restore();
+
+    if (sw > 0.01 && sw < 0.99) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, startAng + span * sw - 0.35, startAng + span * sw + 0.15);
+      ctx.strokeStyle = '#EDF7FF';
+      ctx.lineWidth = 5;
+      ctx.stroke();
+    }
+
+    // Orbiting sculpted diamond lock-on beacon + radial laser tether to core
+    const headAng = startAng + span;
+    const nx = cx + Math.cos(headAng) * r;
+    const ny = cy + Math.sin(headAng) * r;
+
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(headAng) * (maxR * 0.25), cy + Math.sin(headAng) * (maxR * 0.25));
+    ctx.lineTo(nx, ny);
+    ctx.strokeStyle = p > 0.5
+      ? (isDark ? 'rgba(0, 229, 153, 0.52)' : 'rgba(4, 120, 87, 0.44)')
+      : (isDark ? 'rgba(56, 189, 248, 0.28)' : 'rgba(15, 82, 232, 0.26)');
+    ctx.lineWidth = p > 0.5 ? 1.5 : 0.95;
+    ctx.stroke();
+
+    ctx.save();
+    ctx.translate(nx, ny);
+    ctx.rotate(headAng + Math.PI * 0.25);
+    const dSz = p > 0.5 ? 5.6 : 4.0;
+    ctx.fillStyle = p > 0.5 ? '#EDF7FF' : arcColor;
+    ctx.shadowColor = arcColor;
+    ctx.shadowBlur = p > 0.5 ? 12 : 5;
+    ctx.fillRect(-dSz, -dSz, dSz * 2, dSz * 2);
     ctx.restore();
   }
+
+  // 4. Central Cleaved Hexagonal Obsidian Reactor Hub
+  const hubR = maxR * 0.27;
+  const drawHex = (rad: number, rotOff: number) => {
+    ctx.beginPath();
+    for (let k = 0; k < 6; k++) {
+      const a = rotOff + (k / 6) * Math.PI * 2;
+      const hx = cx + Math.cos(a) * rad;
+      const hy = cy + Math.sin(a) * rad;
+      if (k === 0) ctx.moveTo(hx, hy);
+      else ctx.lineTo(hx, hy);
+    }
+    ctx.closePath();
+  };
+
+  drawHex(hubR, Math.PI / 6);
+  const hubGrad = ctx.createLinearGradient(cx - hubR, cy - hubR, cx + hubR, cy + hubR);
+  hubGrad.addColorStop(0, isDark ? '#18243A' : '#1E293B');
+  hubGrad.addColorStop(0.5, isDark ? '#070B14' : '#0F172A');
+  hubGrad.addColorStop(1, '#030509');
+  ctx.fillStyle = hubGrad;
+  ctx.fill();
+  ctx.strokeStyle = doneCount === visibleCount ? '#00E599' : '#38BDF8';
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
+
+  drawHex(hubR * 0.48, Math.PI / 6);
+  const coreGrad = ctx.createRadialGradient(cx, cy, 1, cx, cy, hubR * 0.52);
+  coreGrad.addColorStop(0, '#EDF7FF');
+  coreGrad.addColorStop(0.52, doneCount === visibleCount ? '#00E599' : '#38BDF8');
+  coreGrad.addColorStop(1, '#1D6BFF');
+  ctx.fillStyle = coreGrad;
+  ctx.fill();
+
+  ctx.font = '700 10px "JetBrains Mono", monospace';
+  ctx.fillStyle = isDark ? 'rgba(189, 201, 220, 0.88)' : 'rgba(15, 23, 42, 0.82)';
+  ctx.textAlign = 'left';
+  ctx.fillText(`ORBITAL ASTROLABE · ${doneCount}/${visibleCount} LOCKED`, 14, h - 10);
+  ctx.restore();
 }
 
 /* ========================================================================== */
-/* Tab 2 Canvas: Unified 3D Splitting Obsidian Armor Jaws + Chromatic Horizon */
+/* B. FOCUS 3D CHAMFERED BLAST-GATE CHAMBER + VOLUMETRIC OVERDRIVE INTERIOR   */
 /* ========================================================================== */
 
 function drawFocus3DChamber(
@@ -490,25 +470,39 @@ function drawFocus3DChamber(
   const padX = 10;
   const innerFrac = 0.205 - split * 0.115;
 
-  // 1. Subtle radial cobalt depth halo behind center clock during Overdrive
+  // 1. Volumetric chamber depth halo + ember-orange overdrive rim bleed & scanlines
   if (split > 0.02) {
-    const glow = ctx.createRadialGradient(w * 0.5, h * 0.42, 10, w * 0.5, h * 0.42, Math.max(w * 0.44, 150));
-    glow.addColorStop(
-      0,
-      isDark
-        ? `rgba(29, 107, 255, ${(0.24 * split).toFixed(3)})`
-        : `rgba(15, 82, 232, ${(0.14 * split).toFixed(3)})`,
-    );
-    glow.addColorStop(
-      0.52,
-      isDark
-        ? `rgba(56, 189, 248, ${(0.08 * split).toFixed(3)})`
-        : `rgba(56, 189, 248, ${(0.05 * split).toFixed(3)})`,
-    );
+    const glow = ctx.createRadialGradient(w * 0.5, h * 0.42, 12, w * 0.5, h * 0.42, Math.max(w * 0.48, 165));
+    glow.addColorStop(0, isDark ? `rgba(29, 107, 255, ${(0.30 * split).toFixed(3)})` : `rgba(15, 82, 232, ${(0.16 * split).toFixed(3)})`);
+    glow.addColorStop(0.48, isDark ? `rgba(56, 189, 248, ${(0.12 * split).toFixed(3)})` : `rgba(56, 189, 248, ${(0.06 * split).toFixed(3)})`);
+    glow.addColorStop(0.76, isDark ? `rgba(255, 110, 42, ${(0.09 * split).toFixed(3)})` : `rgba(234, 88, 12, ${(0.04 * split).toFixed(3)})`);
     glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, w, h);
+
+    // Subtle horizontal optical scanlines inside the open chamber (zero occlusion of 25:00)
+    ctx.save();
+    ctx.strokeStyle = isDark ? `rgba(56, 189, 248, ${(0.055 * split).toFixed(3)})` : `rgba(15, 82, 232, ${(0.045 * split).toFixed(3)})`;
+    ctx.lineWidth = 1;
+    for (let sy = railTopY + 14; sy < horizonTopY - 6; sy += 8) {
+      ctx.beginPath();
+      ctx.moveTo(w * (innerFrac + 0.03), sy);
+      ctx.lineTo(w * (1 - innerFrac - 0.03), sy);
+      ctx.stroke();
+    }
+    // Warm ember-orange volumetric bounce washing from the overdrive slits onto chamber edges
+    for (const side of [-1, 1] as const) {
+      const gx = side === -1 ? w * innerFrac : w * (1 - innerFrac);
+      const em = ctx.createRadialGradient(gx, h * 0.45, 2, gx, h * 0.45, w * 0.20);
+      em.addColorStop(0, `rgba(255, 118, 46, ${(0.26 * split).toFixed(3)})`);
+      em.addColorStop(0.55, `rgba(255, 90, 31, ${(0.08 * split).toFixed(3)})`);
+      em.addColorStop(1, 'rgba(255, 90, 31, 0)');
+      ctx.fillStyle = em;
+      ctx.fillRect(0, railTopY, w, horizonTopY - railTopY);
+    }
+    ctx.restore();
   }
+  // (Original halo replaced above)
 
   // 2. Top & Bottom 3D-Lit CNC Guide Rails (mathematically flush with jaws: 0px gap!)
   const drawRail = (ry: number, isTop: boolean) => {
@@ -827,7 +821,9 @@ function drawHabitsCrystalMatrix(
     const projVerts = rotVerts.map((v) => projectPoint(v, cx, cy, focal, camZ));
 
     const accent: Rgb =
-      energy > 0.78
+isToday
+        ? (isDark ? [0, 229, 153] : [4, 120, 87])
+        :       energy > 0.78
         ? isDark
           ? [176, 236, 255]
           : [15, 82, 232]
@@ -880,24 +876,59 @@ function drawHabitsCrystalMatrix(
     }
   }
 
-  // Cold-white optical crown reticle + vertical beacon on TODAY tower
+  // Unmistakable blazing emerald TODAY overdrive surge halo, radial ripple & laser beacon
   if (todayCrown) {
     const [tx, ty] = todayCrown;
+    const surgeNorm = Math.max(0.25, Math.min(1, todayHeatFloat / 4));
     ctx.save();
-    ctx.strokeStyle = isDark ? '#F4FAFF' : '#0F52E8';
-    ctx.lineWidth = 1.25;
+
+    // Volumetric emerald-cyan radial ground surge illuminating adjacent spires
+    const surgeGrad = ctx.createRadialGradient(tx, ty + 16, 4, tx, ty + 16, 56 + surgeNorm * 32);
+    surgeGrad.addColorStop(0, isDark ? `rgba(0, 229, 153, ${(0.45 * surgeNorm).toFixed(3)})` : `rgba(4, 120, 87, ${(0.28 * surgeNorm).toFixed(3)})`);
+    surgeGrad.addColorStop(0.45, isDark ? `rgba(56, 189, 248, ${(0.22 * surgeNorm).toFixed(3)})` : `rgba(15, 82, 232, ${(0.12 * surgeNorm).toFixed(3)})`);
+    surgeGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = surgeGrad;
     ctx.beginPath();
-    ctx.moveTo(tx, ty - 4);
-    ctx.lineTo(tx, Math.max(12, ty - 24));
+    ctx.arc(tx, ty + 16, 56 + surgeNorm * 32, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Isometric elliptical shockwave ripple ring around TODAY spire base
+    ctx.strokeStyle = isDark ? 'rgba(0, 229, 153, 0.78)' : 'rgba(4, 120, 87, 0.72)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.ellipse(tx, ty + 20, 22 + surgeNorm * 14, 10 + surgeNorm * 6, 0, 0, Math.PI * 2);
     ctx.stroke();
 
-    ctx.translate(tx, ty - 4);
+    // Vertical plasma overdrive beam shooting upward from TODAY crown
+    const beamGrad = ctx.createLinearGradient(tx, ty - 2, tx, Math.max(8, ty - 42));
+    beamGrad.addColorStop(0, isDark ? '#EDF7FF' : '#047857');
+    beamGrad.addColorStop(0.45, isDark ? '#00E599' : '#10B981');
+    beamGrad.addColorStop(1, 'rgba(0, 229, 153, 0)');
+    ctx.strokeStyle = beamGrad;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(tx, ty - 2);
+    ctx.lineTo(tx, Math.max(8, ty - 42));
+    ctx.stroke();
+
+    // Diamond lock-on reticle crown
+    ctx.save();
+    ctx.translate(tx, ty - 5);
     ctx.rotate(Math.PI / 4);
-    ctx.fillStyle = isDark ? '#F4FAFF' : '#0F52E8';
-    ctx.fillRect(-3.5, -3.5, 7, 7);
-    ctx.strokeStyle = '#38BDF8';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(-6.5, -6.5, 13, 13);
+    ctx.fillStyle = '#EDF7FF';
+    ctx.shadowColor = '#00E599';
+    ctx.shadowBlur = 12;
+    ctx.fillRect(-4, -4, 8, 8);
+    ctx.strokeStyle = '#00E599';
+    ctx.lineWidth = 1.4;
+    ctx.strokeRect(-8, -8, 16, 16);
+    ctx.restore();
+
+    // Crisp TODAY LIVE pill readout above spire
+    ctx.font = '800 9.5px "JetBrains Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = isDark ? '#00E599' : '#047857';
+    ctx.fillText('TODAY · SURGE', tx, Math.max(14, ty - 26));
     ctx.restore();
   }
 }
@@ -1107,7 +1138,7 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
 
     const renderFrame = (now: number) => {
       rafId = 0;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       const rect = canvas.getBoundingClientRect();
       const cssW = Math.max(240, Math.round(rect.width || 320));
       const cssH = Math.max(168, Math.round(rect.height || 184));
@@ -1167,7 +1198,7 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
 
     const renderFrame = (now: number) => {
       rafId = 0;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       const rect = canvas.getBoundingClientRect();
       const cssW = Math.max(260, Math.round(rect.width || 480));
       const cssH = Math.max(236, Math.round(rect.height || 248));
@@ -1230,7 +1261,7 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
 
     const renderFrame = (now: number) => {
       rafId = 0;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       const rect = canvas.getBoundingClientRect();
       const cssW = Math.max(240, Math.round(rect.width || 320));
       const cssH = Math.max(196, Math.round(rect.height || 214));
@@ -1521,7 +1552,7 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
                   aria-controls={`${baseId}-panel`}
                   tabIndex={selected ? 0 : -1}
                   onClick={() => selectTab(t.id)}
-                  className="obs-flush-tab obs-stack-micro relative inline-flex items-center min-h-[36px] px-3 font-mono text-xs font-semibold uppercase tracking-[0.12em] cursor-pointer transition-colors"
+                  className={`obs-flush-tab obs-stack-micro relative inline-flex items-center min-h-[36px] px-3 font-mono text-xs font-semibold uppercase tracking-[0.12em] cursor-pointer transition-colors ${selected ? 'text-[var(--obs-ink)] font-bold' : 'text-[var(--obs-ink-muted)]'}`}
                 >
                   {selected && (
                     <motion.span
@@ -1538,7 +1569,7 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
             })}
           </div>
 
-          <div className="w-[82px] shrink-0 flex justify-end">
+          <div className="sm:w-[82px] shrink-0 flex justify-end">
             <button
               type="button"
               data-testid="demo-reset-btn"
@@ -1577,8 +1608,8 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
               {activeTab === 'planner' && (
                 <div className="obs-stack-module grid lg:grid-cols-12 items-stretch">
                   {/* Left (7 cols): High-Craft Aerospace Chrono Runway */}
-                  <div className="obs-stack-group lg:col-span-7 flex flex-col">
-                    <div className="obs-stack-group flex items-center justify-between">
+                  <div className="obs-stack-group min-w-0 lg:col-span-7 flex flex-col">
+                    <div className="obs-stack-group flex flex-wrap items-center justify-between gap-2">
                       <div className="obs-stack-tight flex items-baseline">
                         <h3 className="font-display text-lg font-bold text-[var(--obs-ink)]">Today&apos;s Plan</h3>
                         <span className="font-mono text-xs tabular-nums text-[var(--obs-ink-muted)]">
@@ -1716,12 +1747,12 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
                   {/* Right (5 cols): Overhanging Z-2 Sculptural Pod with Live 3D Stepped Obsidian Prisms */}
                   <aside
                     aria-label="Daily plan 3D prism telemetry"
-                    className="relative lg:col-span-5 lg:border-l lg:border-[var(--obs-hairline)] lg:pl-7 py-1 flex flex-col justify-between gap-4"
+                    className="relative min-w-0 lg:col-span-5 lg:border-l lg:border-[var(--obs-hairline)] lg:pl-7 py-1 flex flex-col justify-between gap-4"
                   >
 
-                    <div className="flex items-baseline justify-between gap-2">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
                       <span className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--obs-accent)]">
-                        OBSIDIAN PRISM ARRAY
+                        ORBITAL ASTROLABE
                       </span>
                       <span
                         data-testid="demo-planner-ratio"
