@@ -171,7 +171,12 @@ export const CommandCore: React.FC<CommandCoreProps> = ({ poweredOn = true }) =>
             <span>{isOpen ? `${activeChannel.label} · CLEAVED` : 'OBSIDIAN CORE · STANDBY'}</span>
           </span>
           <span className="mt-0.5 font-mono text-[11px] font-medium text-[var(--obs-ink-secondary)]">
-            {isOpen ? `${activeChannel.subtitle} · ${activeChannel.detail}` : 'Click monolith or channel latch to cleave core'}
+            {isOpen ? `${activeChannel.subtitle} · ${activeChannel.detail}` : (
+              <>
+                <span className="sm:hidden">Tap monolith to cleave</span>
+                <span className="hidden sm:inline">Click monolith or channel latch to cleave core</span>
+              </>
+            )}
           </span>
         </div>
         <span className="font-display text-2xl sm:text-3xl font-extrabold tabular-nums tracking-tight text-[var(--obs-ink)] leading-none">
