@@ -1569,7 +1569,7 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
             })}
           </div>
 
-          <div className="sm:w-[82px] shrink-0 flex justify-end">
+          <div className="sm:w-[118px] shrink-0 flex justify-end">
             <button
               type="button"
               data-testid="demo-reset-btn"
@@ -1581,7 +1581,7 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
               }`}
             >
               <RotateCcw className="w-4 h-4" aria-hidden="true" />
-              <span>Reset</span>
+              <span>Reset demo</span>
             </button>
           </div>
         </div>
@@ -1596,13 +1596,13 @@ export const WelcomeLiveDemo: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
           aria-labelledby={`${baseId}-tab-${activeTab}`}
           className="relative min-h-[296px]"
         >
-          <AnimatePresence initial={false} custom={tabDir}>
+          <AnimatePresence mode="wait" initial={false} custom={tabDir}>
             <motion.div
               key={activeTab}
               initial={reducedMotion ? false : { opacity: 0, x: tabDir * 20 }}
               animate={{ opacity: 1, x: 0 }}
-              exit={reducedMotion ? { opacity: 0 } : { opacity: 0, x: tabDir * -20, position: 'absolute', inset: 0 }}
-              transition={reducedMotion ? { duration: 0 } : { duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+              exit={reducedMotion ? { opacity: 0 } : { opacity: 0, x: tabDir * -20 }}
+              transition={reducedMotion ? { duration: 0 } : { duration: 0.14, ease: [0.16, 1, 0.3, 1] }}
               className="w-full"
             >
               {activeTab === 'planner' && (
