@@ -3139,7 +3139,6 @@ html[data-hud-intensity='minimal'] .vossan-wave-echo {
     border-bottom-color: rgba(15, 23, 42, 0.10);
   }
 
-  .obs-panel-pad { padding: var(--sp-pad); gap: var(--sp-group); }
   .obs-console-pad { padding: var(--sp-pad); gap: var(--sp-pad); }
   .obs-group-pad { padding: var(--sp-group); gap: var(--sp-group); }
   .obs-stack-micro { gap: var(--sp-micro); }
@@ -3318,10 +3317,8 @@ html[data-hud-intensity='minimal'] .vossan-wave-echo {
   }
 
   @media (hover: hover) and (pointer: fine) {
-    .obs-demo-deck.obs-pointer-reactive,
-    .obs-demo-pod.obs-pointer-reactive { --mx: -999px; --my: -999px; }
-    .obs-demo-deck.obs-pointer-reactive::before,
-    .obs-demo-pod.obs-pointer-reactive::before {
+    .obs-demo-deck.obs-pointer-reactive { --mx: -999px; --my: -999px; }
+    .obs-demo-deck.obs-pointer-reactive::before {
       content: '';
       position: absolute;
       inset: -1px;
@@ -3336,12 +3333,10 @@ html[data-hud-intensity='minimal'] .vossan-wave-echo {
       -webkit-mask-composite: xor;
       mask-composite: exclude;
     }
-    :root:not(.dark) .obs-demo-deck.obs-pointer-reactive::before,
-    :root:not(.dark) .obs-demo-pod.obs-pointer-reactive::before {
+    :root:not(.dark) .obs-demo-deck.obs-pointer-reactive::before {
       background: radial-gradient(240px circle at var(--mx) var(--my), #0F52E8 0%, #38BDF8 30%, rgba(15, 82, 232, 0.22) 56%, transparent 76%);
     }
-    .obs-demo-deck.obs-pointer-reactive[data-pointer-lit='true']::before,
-    .obs-demo-pod.obs-pointer-reactive[data-pointer-lit='true']::before { opacity: 1; }
+    .obs-demo-deck.obs-pointer-reactive[data-pointer-lit='true']::before { opacity: 1; }
   }
 
   .obs-flush-tab { color: var(--obs-ink-muted); }
@@ -3433,22 +3428,28 @@ html[data-hud-intensity='minimal'] .vossan-wave-echo {
   .obs-focus-dim { transition: opacity 240ms ease; }
   [data-focus-engaged='true'] .obs-focus-dim { opacity: 0.56; }
 
-  /* Open Hairline Module Selector & Mode Controls */
+  /* Armored Cleaved-Obsidian Module Selector Blades */
   .obs-module-row {
+    position: relative;
     display: flex;
     align-items: center;
     justify-content: space-between;
+    width: 100%;
     padding: 12px 14px;
-    border-left: 2px solid transparent;
-    border-bottom: 1px solid var(--obs-hairline);
+    border: 1px solid var(--obs-hairline);
+    border-left: 3px solid rgba(56, 189, 248, 0.22);
+    background: var(--obs-l1);
+    clip-path: var(--obs-c8);
     color: var(--obs-ink-secondary);
-    transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+    transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease, transform 140ms ease;
   }
-  .obs-module-row:hover { color: var(--obs-ink); background: rgba(29, 107, 255, 0.05); }
+  .obs-module-row:hover { color: var(--obs-ink); border-color: rgba(56, 189, 248, 0.45); background: rgba(29, 107, 255, 0.08); }
   .obs-module-row[data-active='true'] {
-    border-left-color: var(--obs-cobalt);
-    background: rgba(29, 107, 255, 0.10);
+    border-color: rgba(56, 189, 248, 0.65);
+    border-left-color: var(--obs-cryo);
+    background: linear-gradient(90deg, rgba(29, 107, 255, 0.20) 0%, var(--obs-l1) 82%);
     color: var(--obs-ink);
+    transform: translateX(4px);
   }
 
   .obs-mode-btn {
@@ -3489,32 +3490,6 @@ html[data-hud-intensity='minimal'] .vossan-wave-echo {
     border-right-color: rgba(15, 23, 42, 0.12);
     border-bottom-color: rgba(15, 23, 42, 0.10);
     box-shadow: 0 16px 32px -18px rgba(15, 23, 42, 0.22), inset 0 1px 0 #FFFFFF;
-  }
-  .obs-diag-seam { position: relative; }
-  @media (min-width: 640px) {
-    .obs-diag-seam::before {
-      content: "";
-      position: absolute;
-      left: 0;
-      top: 0;
-      bottom: 0;
-      width: 1.5px;
-      background: linear-gradient(180deg, rgba(29, 107, 255, 0.28), rgba(56, 189, 248, 0.82) 50%, rgba(29, 107, 255, 0.28));
-      transform: skewX(-45deg);
-    }
-    :root:not(.dark) .obs-diag-seam::before {
-      background: linear-gradient(180deg, transparent, rgba(15, 82, 232, 0.48) 50%, transparent);
-    }
-  }
-  .obs-recessed-tier {
-    background: rgba(5, 8, 15, 0.52);
-    border: 1px solid rgba(237, 247, 255, 0.08);
-    box-shadow: inset 0 12px 28px -16px rgba(0, 0, 0, 0.88);
-  }
-  :root:not(.dark) .obs-recessed-tier {
-    background: rgba(218, 226, 238, 0.56);
-    border-color: rgba(15, 23, 42, 0.12);
-    box-shadow: inset 0 10px 22px -16px rgba(15, 23, 42, 0.16);
   }
   .obs-faq-blade {
     background: rgba(8, 13, 24, 0.62);
