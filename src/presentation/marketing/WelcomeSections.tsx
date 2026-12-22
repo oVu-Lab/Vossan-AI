@@ -98,7 +98,7 @@ export const ModulesSection: React.FC = () => {
   const ActiveIcon = FEATURE_ICONS[activeModule.icon];
 
   return (
-    <section id="modules" aria-labelledby="modules-title" className={strataCleaved}>
+    <section id="modules" aria-labelledby="modules-title" className={`${strataCleaved} scroll-mt-24`}>
       <div className={strataInner}>
       <SectionTitle
         code="02"
