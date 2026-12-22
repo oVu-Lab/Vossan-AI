@@ -162,7 +162,7 @@ void main() {
     // Deep volcanic cut-obsidian abyss with electric cobalt volumetric depth & razor cryo bevels
     vec3 voidBlack  = vec3(0.010, 0.015, 0.028); // #030407
     vec3 glassMid   = vec3(0.036, 0.062, 0.128); // #091021
-    vec3 glassLit   = vec3(0.092, 0.158, 0.285); // #172849
+    vec3 glassLit   = vec3(0.056, 0.098, 0.184); // #0E192F
     vec3 cobalt     = vec3(0.114, 0.420, 1.000); // #1D6BFF
     vec3 cryo       = vec3(0.220, 0.741, 0.973); // #38BDF8
     vec3 ice        = vec3(0.929, 0.969, 1.000); // #EDF7FF
@@ -179,15 +179,15 @@ void main() {
     float shaftA = exp(-pow((p.x * 0.58 - p.y * 0.81 + 0.56 - scSin * 0.14) * 3.1, 2.0));
     float shaftB = exp(-pow((p.x * 0.54 + p.y * 0.84 - 0.62 + scCos * 0.12) * 3.6, 2.0));
     float shaftC = exp(-pow((p.x * 0.42 - p.y * 0.90 - 0.42 + sc * 0.07) * 5.2, 2.0));
-    float volGlow = (shaftA * 0.30 + shaftB * 0.22 + shaftC * 0.14) * (0.28 + 0.72 * wingMask) * mix(0.28, 1.0, leftTextCalm);
+    float volGlow = (shaftA * 0.21 + shaftB * 0.15 + shaftC * 0.09) * (0.20 + 0.80 * wingMask) * mix(0.20, 1.0, leftTextCalm);
 
     // Thick glowing volumetric bevel highlight along each cleaved slab cliff
-    surf += cobalt * (stripField * facetTone * 0.18 + caustic * 0.26 + volGlow + slabRim * 0.42 * ridgeWeight + sheenBand * 0.065 * grain);
-    surf += cryo * (bevelMask * 0.28 * ridgeWeight + shaftA * 0.12 * wingMask + slabRim * 0.20 * ridgeWeight + caustic * 0.10);
+    surf += cobalt * (stripField * facetTone * 0.12 + caustic * 0.22 + volGlow + slabRim * 0.30 * ridgeWeight + sheenBand * 0.045 * grain);
+    surf += cryo * (bevelMask * 0.24 * ridgeWeight + shaftA * 0.085 * wingMask + slabRim * 0.14 * ridgeWeight + caustic * 0.08);
 
     // Horizon radial underglow behind the core zone (scroll-anchored near top)
     float heroGlow = exp(-pow(length((p - vec2(0.32 * aspect * 0.5, 0.0)) * vec2(1.05, 1.45)), 2.0)) * smoothstep(1.3, 0.0, sc);
-    surf += mix(cobalt, cryo, 0.32) * heroGlow * 0.22;
+    surf += mix(cobalt, cryo, 0.32) * heroGlow * 0.15;
 
     // Razor-sharp 1.5px cleaved ridge catchlights (calm center, luminous wings)
     vec3 ridgeCol = mix(cobalt, mix(cryo, ice, 0.48), stripField * 0.65 + 0.28);
