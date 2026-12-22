@@ -409,7 +409,7 @@ export const ObsidianCoreWebGL: React.FC<ObsidianCoreWebGLProps> = ({
 
     const resize = () => {
       const rect = canvas.getBoundingClientRect();
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       const w = Math.max(1, Math.round((rect.width || 460) * dpr));
       const h = Math.max(1, Math.round((rect.height || 420) * dpr));
       if (canvas.width !== w || canvas.height !== h) {
@@ -477,6 +477,7 @@ export const ObsidianCoreWebGL: React.FC<ObsidianCoreWebGLProps> = ({
       (entries) => {
         inView = entries[0]?.isIntersecting ?? true;
         if (inView) kick();
+        else if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
       },
       { threshold: 0.02 },
     );
