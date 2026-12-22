@@ -3506,12 +3506,13 @@ html[data-hud-intensity='minimal'] .vossan-wave-echo {
   .obs-faq-blade[data-open='true'] {
     border-left-color: var(--obs-cryo);
     background: linear-gradient(155deg, rgba(14, 24, 44, 0.88) 0%, rgba(6, 10, 18, 0.92) 100%);
-    transform: translateX(8px);
   }
   :root:not(.dark) .obs-faq-blade[data-open='true'] {
     border-left-color: #0F52E8;
     background: linear-gradient(155deg, #FFFFFF 0%, #EDF3FC 100%);
-    transform: translateX(8px);
+  }
+  @media (min-width: 640px) {
+    .obs-faq-blade[data-open='true'] { transform: translateX(8px); }
   }
   .obs-launch-horizon {
     background:
