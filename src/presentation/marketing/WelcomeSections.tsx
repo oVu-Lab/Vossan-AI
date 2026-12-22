@@ -109,18 +109,18 @@ export const ModulesSection: React.FC = () => {
         sub="Every check-in, workout, meal, and focus block feeds your daily rhythm without leaving your device."
       />
 
-      <div className="obs-stack-module mt-6 grid lg:grid-cols-12 items-stretch">
-        {/* Left (4 cols): Instant-Render Hairline Module Rail (zero stagger lag, clean mobile snap + fade) */}
+      <div className="mt-6 grid lg:grid-cols-12 gap-5 lg:gap-0 items-stretch">
+        {/* Left (4 cols): Armored Cleaved-Obsidian Selector Blades + Optical Bus Conduit */}
         <ul
           data-testid="modules-grid"
-          className="lg:col-span-4 flex lg:flex-col lg:justify-between overflow-x-auto snap-x snap-mandatory border-t border-[var(--obs-hairline)] pb-1 lg:pb-0 [mask-image:linear-gradient(90deg,#000_0%,#000_86%,transparent_100%)] lg:[mask-image:none]"
+          className="lg:col-span-4 flex lg:flex-col lg:justify-between lg:h-full gap-1.5 overflow-x-auto snap-x snap-mandatory pb-1 lg:pb-0 lg:pr-5 [mask-image:linear-gradient(90deg,#000_0%,#000_86%,transparent_100%)] lg:[mask-image:none]"
         >
           {FEATURE_MODULES.map((m, idx) => {
             const Icon = FEATURE_ICONS[m.icon];
             const code = String(idx + 1).padStart(2, '0');
             const isActive = m.slug === activeModule.slug;
             return (
-              <li key={m.slug} className="shrink-0 snap-start min-w-[164px] lg:min-w-0">
+              <li key={m.slug} className="relative shrink-0 snap-start min-w-[164px] lg:min-w-0 flex items-center">
                 <Link
                   to={`/features/${m.slug}`}
                   data-testid={`module-card-${m.slug}`}
@@ -148,6 +148,16 @@ export const ModulesSection: React.FC = () => {
                     aria-hidden="true"
                   />
                 </Link>
+                {isActive && (
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 24 12"
+                    className="hidden lg:block w-6 h-3 shrink-0 -mr-5 pointer-events-none"
+                  >
+                    <line x1="0" y1="6" x2="18" y2="6" stroke="var(--obs-cryo)" strokeWidth="2" />
+                    <circle cx="19" cy="6" r="3" fill="var(--obs-cryo)" />
+                  </svg>
+                )}
               </li>
             );
           })}
@@ -190,11 +200,11 @@ export const ModulesSection: React.FC = () => {
                 <ModuleArmamentSchematic icon={activeModule.icon} code={activeModule.code} />
               </Suspense>
 
-              <div className="grid sm:grid-cols-2 gap-6 pt-4 border-t border-[var(--obs-hairline)]">
-                <p className="text-sm leading-relaxed text-[var(--obs-ink-secondary)]">
+              <div className="pt-5 border-t border-[var(--obs-hairline)] grid sm:grid-cols-2 gap-6 items-start">
+                <p className="text-xs sm:text-sm leading-relaxed text-[var(--obs-ink-secondary)]">
                   {activeModule.summary}
                 </p>
-                <ul className="obs-stack-tight flex flex-col">
+                <ul className="obs-stack-tight flex flex-col sm:border-l sm:border-[var(--obs-hairline)] sm:pl-5">
                   {activeModule.highlights.slice(0, 2).map((h) => (
                     <li key={h} className="obs-stack-tight flex items-start text-xs sm:text-sm leading-relaxed text-[var(--obs-ink-secondary)]">
                       <span aria-hidden="true" className="mt-2 h-1.5 w-1.5 shrink-0 bg-[var(--obs-cryo)]" />
@@ -311,12 +321,19 @@ export const PrivacySection: React.FC = () => {
           </div>
         </div>
 
-        {/* Right (4 cols): 3 Open Editorial Spec Rows Separated Only by 1px Hairlines */}
-        <ul className="lg:col-span-4 divide-y divide-[var(--obs-hairline)] flex flex-col">
-          {PRIVACY_PILLARS.map(({ color, title, text }) => (
-            <li key={title} className="py-5 first:pt-0 last:pb-0 flex items-start gap-4">
-              <span aria-hidden="true" className="mt-1.5 h-5 w-[2px] shrink-0" style={{ backgroundColor: color }} />
-              <div className="min-w-0 flex flex-col gap-1.5">
+        {/* Right (4 cols): 3 Armored Obsidian Pillar Bays */}
+        <ul className="lg:col-span-4 flex flex-col gap-3.5">
+          {PRIVACY_PILLARS.map(({ color, title, text }, idx) => (
+            <li key={title} className="obs-plinth p-5 flex items-start gap-4">
+              <span
+                aria-hidden="true"
+                className="mt-1 h-10 w-[3px] shrink-0"
+                style={{ backgroundColor: color }}
+              />
+              <div className="min-w-0 flex flex-col gap-1">
+                <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--obs-ink-muted)]">
+                  0{idx + 1}
+                </span>
                 <h3 className="font-display text-base font-bold text-[var(--obs-ink)]">{title}</h3>
                 <p className="text-sm leading-relaxed text-[var(--obs-ink-secondary)]">{text}</p>
               </div>
@@ -345,23 +362,81 @@ export const HowItWorksSection: React.FC = () => (
       variant="split" title="From zero to calibrated in two minutes" />
 
     <div className="mt-10 relative">
+      {/* Illuminated Stepped Optical Progression Bus linking Phase 01 -> 02 -> 03 */}
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 1000 220"
+        preserveAspectRatio="none"
+        className="hidden md:block absolute inset-0 w-full h-full pointer-events-none z-20"
+      >
+        <defs>
+          <linearGradient id="howBusGrad" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stopColor="#38BDF8" />
+            <stop offset="50%" stopColor="#3B82F6" />
+            <stop offset="100%" stopColor="#10B981" />
+          </linearGradient>
+        </defs>
+        {/* Outer atmospheric halo */}
+        <path
+          d="M 314 70 L 333 70 L 333 110 L 352 110"
+          fill="none"
+          stroke="#38BDF8"
+          strokeWidth="7"
+          strokeOpacity="0.22"
+        />
+        <path
+          d="M 648 110 L 667 110 L 667 150 L 686 150"
+          fill="none"
+          stroke="#10B981"
+          strokeWidth="7"
+          strokeOpacity="0.22"
+        />
+        {/* Crisp stepped signal traces */}
+        <path
+          d="M 314 70 L 333 70 L 333 110 L 352 110"
+          fill="none"
+          stroke="url(#howBusGrad)"
+          strokeWidth="2.4"
+        />
+        <path
+          d="M 648 110 L 667 110 L 667 150 L 686 150"
+          fill="none"
+          stroke="#10B981"
+          strokeWidth="2.4"
+        />
+        {/* Active terminal pins & directional chevrons */}
+        <circle cx="314" cy="70" r="4" fill="#38BDF8" />
+        <polygon points="346,104 356,110 346,116" fill="#38BDF8" />
+        <circle cx="648" cy="110" r="4" fill="#3B82F6" />
+        <polygon points="680,144 690,150 680,156" fill="#10B981" />
+      </svg>
 
-      <Reveal as="ul" className="grid md:grid-cols-3 gap-6 lg:gap-8 items-start">
+      <Reveal as="ul" className="relative z-10 grid md:grid-cols-3 gap-6 lg:gap-8 items-start">
         {STEPS.map((s, idx) => (
           <RevealItem
             as="li"
             key={s.n}
             data-how-step="true"
-            className={`obs-plinth p-6 flex flex-col gap-3 ${
+            className={`obs-plinth relative p-6 sm:p-7 flex flex-col gap-3.5 overflow-hidden ${
               idx === 1 ? 'md:mt-10' : idx === 2 ? 'md:mt-20' : ''
             }`}
           >
+            <span
+              aria-hidden="true"
+              className={`absolute top-0 left-0 right-0 h-[2px] ${
+                idx === 0 ? 'bg-[var(--obs-cryo)]' : idx === 1 ? 'bg-[var(--obs-accent)]' : 'bg-[var(--obs-emerald)]'
+              }`}
+            />
             <div className="flex items-center justify-between gap-2">
-              <span className="font-display text-4xl sm:text-5xl font-extrabold tabular-nums tracking-tight text-[var(--obs-accent)] leading-none">
+              <span
+                className={`font-display text-4xl sm:text-5xl font-extrabold tabular-nums tracking-tight leading-none ${
+                  idx === 2 ? 'text-[var(--obs-emerald)]' : 'text-[var(--obs-accent)]'
+                }`}
+              >
                 {s.n}
               </span>
-              <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--obs-ink-muted)]">
-                PHASE {s.n}
+              <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--obs-ink-muted)]">
+                STEP {s.n} OF 03
               </span>
             </div>
             <h3 className="font-display text-lg sm:text-xl font-bold text-[var(--obs-ink)]">
@@ -370,6 +445,21 @@ export const HowItWorksSection: React.FC = () => (
             <p className="text-sm sm:text-base leading-relaxed text-[var(--obs-ink-secondary)]">
               {s.text}
             </p>
+            {/* Precision Ignition Progress Bar */}
+            <div className="pt-3 mt-1 border-t border-[var(--obs-hairline)] flex items-center gap-1.5" aria-hidden="true">
+              {[0, 1, 2].map((seg) => (
+                <span
+                  key={seg}
+                  className={`h-1 flex-1 ${
+                    seg <= idx
+                      ? idx === 2
+                        ? 'bg-[var(--obs-emerald)]'
+                        : 'bg-[var(--obs-cryo)]'
+                      : 'bg-[var(--obs-hairline)]'
+                  }`}
+                />
+              ))}
+            </div>
           </RevealItem>
         ))}
       </Reveal>
@@ -395,51 +485,81 @@ export const SocialProofSection: React.FC = () => (
       variant="monument" title="Built in the open, verified by automated tests" />
 
     <div className="mt-10 flex flex-col gap-6">
-      <div className="grid sm:grid-cols-3 border-y border-[var(--obs-hairline)]">
-        <div className="py-7 sm:py-9 sm:pr-8 flex flex-col gap-2">
-          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--obs-ink-muted)]">
-            Automated Verification
-          </p>
-          <p className="font-display text-6xl lg:text-7xl font-extrabold tabular-nums tracking-tight text-[var(--obs-ink)] leading-none">
+      {/* 3 Monumental Cleaved-Obsidian Telemetry Monolith Bays (zero broken diagonal slashes!) */}
+      <div className="grid sm:grid-cols-3 gap-4 lg:gap-5">
+        <div className="obs-plinth relative p-6 sm:p-7 flex flex-col justify-between gap-4 overflow-hidden">
+          <span aria-hidden="true" className="absolute top-0 left-0 right-0 h-[2px] bg-[var(--obs-cryo)]" />
+          <div className="flex items-center justify-between gap-2">
+            <p className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--obs-ink-muted)]">
+              Automated Verification
+            </p>
+            <span className="font-mono text-[10px] text-[var(--obs-cryo)]">TESTS</span>
+          </div>
+          <p className="font-display text-5xl lg:text-6xl font-extrabold tabular-nums tracking-tight text-[var(--obs-ink)] leading-none">
             <Counter to={70} suffix="+" />
           </p>
           <p className="text-sm text-[var(--obs-ink-secondary)]">automated test suites</p>
         </div>
-        <div className="obs-diag-seam py-7 sm:py-9 sm:px-10 border-t sm:border-t-0 border-[var(--obs-hairline)] flex flex-col gap-2">
-          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--obs-ink-muted)]">
-            Local-First Core
-          </p>
-          <p className="font-display text-6xl lg:text-7xl font-extrabold tabular-nums tracking-tight text-[var(--obs-accent)] leading-none">
-            <Counter to={0} prefix="$" />
-          </p>
-          <p className="text-sm text-[var(--obs-ink-secondary)]">to run locally, forever</p>
+
+        <div className="obs-monolith">
+          <div className="obs-monolith-bevel obs-pointer-reactive h-full">
+            <div className="obs-monolith-face relative p-6 sm:p-7 h-full flex flex-col justify-between gap-4 overflow-hidden">
+              <span aria-hidden="true" className="absolute top-0 left-0 right-0 h-[2px] bg-[var(--obs-accent)]" />
+              <div className="flex items-center justify-between gap-2">
+                <p className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--obs-accent)]">
+                  Local-First Core
+                </p>
+                <span className="font-mono text-[10px] text-[var(--obs-accent)]">LOCAL</span>
+              </div>
+              <p className="font-display text-5xl lg:text-6xl font-extrabold tabular-nums tracking-tight text-[var(--obs-accent)] leading-none">
+                <Counter to={0} prefix="$" />
+              </p>
+              <p className="text-sm text-[var(--obs-ink-secondary)]">to run locally, forever</p>
+            </div>
+          </div>
         </div>
+
         <a
           href={GITHUB_URL}
           target="_blank"
           rel="noopener noreferrer"
-          className="obs-diag-seam group py-7 sm:py-9 sm:pl-10 border-t sm:border-t-0 border-[var(--obs-hairline)] flex flex-col gap-2 hover:bg-[var(--obs-cobalt)]/5 transition-colors"
+          className="obs-plinth group relative p-6 sm:p-7 flex flex-col justify-between gap-4 overflow-hidden transition-colors hover:border-[var(--obs-emerald)]"
         >
-          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--obs-ink-muted)]">
-            License &amp; Auditability
-          </p>
-          <p className="obs-stack-tight font-display text-4xl lg:text-5xl font-extrabold tracking-tight text-[var(--obs-ink)] inline-flex items-center leading-none mt-2">
+          <span aria-hidden="true" className="absolute top-0 left-0 right-0 h-[2px] bg-[var(--obs-emerald)]" />
+          <div className="flex items-center justify-between gap-2">
+            <p className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--obs-ink-muted)]">
+              License &amp; Auditability
+            </p>
+            <span className="font-mono text-[10px] text-[var(--obs-emerald)]">OPEN</span>
+          </div>
+          <p className="obs-stack-tight font-display text-3xl lg:text-4xl font-extrabold tracking-tight text-[var(--obs-ink)] inline-flex items-center leading-none">
             <span>Open source</span>
-            <ArrowRight className="w-5 h-5 text-[var(--obs-accent)] transition-transform group-hover:translate-x-1" aria-hidden="true" />
+            <ArrowRight className="w-5 h-5 text-[var(--obs-emerald)] transition-transform group-hover:translate-x-1" aria-hidden="true" />
           </p>
           <p className="text-sm text-[var(--obs-ink-secondary)]">{LICENSE_NAME} · inspect on GitHub</p>
         </a>
       </div>
 
-      {/* Sleek Open-Air Security Proof Row */}
+      {/* Armored Security Control Array */}
       <ul
-        className="flex flex-wrap items-center justify-center gap-x-10 gap-y-2 pt-1 font-mono text-xs text-[var(--obs-ink-secondary)]"
+        className="grid grid-cols-2 sm:grid-cols-4 gap-3 font-mono text-xs text-[var(--obs-ink)]"
         aria-label="Security controls"
       >
-        {['Strict CSP', 'AES-256-GCM', 'CSRF Enforced', 'Turnstile'].map((label) => (
-          <li key={label} className="inline-flex items-center gap-2">
-            <Shield className="w-3.5 h-3.5 text-[var(--obs-accent)] shrink-0" aria-hidden="true" />
-            <span>{label}</span>
+        {[
+          { label: 'Strict CSP', sub: 'Zero inline eval' },
+          { label: 'AES-256-GCM', sub: 'Client-side E2EE' },
+          { label: 'CSRF Enforced', sub: 'Same-origin tokens' },
+          { label: 'Turnstile', sub: 'Bot-hardened auth' },
+        ].map(({ label, sub }) => (
+          <li
+            key={label}
+            className="obs-plinth flex items-center gap-3 px-4 py-3"
+          >
+            <Shield className="w-4 h-4 text-[var(--obs-cryo)] shrink-0" aria-hidden="true" />
+            <div className="min-w-0 flex flex-col">
+              <span className="font-bold tracking-[0.06em] truncate">{label}</span>
+              <span className="text-[10px] text-[var(--obs-ink-muted)] truncate">{sub}</span>
+            </div>
           </li>
         ))}
       </ul>
@@ -486,22 +606,38 @@ export const PricingTeaserSection: React.FC<{ onLaunch?: () => void }> = ({ onLa
       />
 
       <div className="obs-stack-module mt-8 grid lg:grid-cols-12 items-stretch">
-        {/* Flagship Elevated Monolith Slab (6 cols) */}
+        {/* Flagship Elevated Monolith Slab (6 cols) with Volumetric Cobalt Spotlight */}
         {flagship && (
           <div className="obs-monolith obs-monolith-lead lg:col-span-6">
             <div className="obs-monolith-bevel obs-pointer-reactive">
-              <div className="obs-monolith-face p-6 sm:p-8 flex flex-col justify-between gap-6">
-                <div className="flex flex-col gap-4">
+              <div className="obs-monolith-face relative p-6 sm:p-8 flex flex-col justify-between gap-6 overflow-hidden">
+                <span aria-hidden="true" className="absolute top-0 left-0 right-0 h-[2px] bg-[var(--obs-cryo)]" />
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 420 200"
+                  className="absolute top-0 right-0 w-72 h-44 pointer-events-none opacity-80"
+                >
+                  <defs>
+                    <radialGradient id="pricingSpot" cx="78%" cy="18%" r="68%">
+                      <stop offset="0%" stopColor="#38BDF8" stopOpacity="0.28" />
+                      <stop offset="55%" stopColor="#1D6BFF" stopOpacity="0.10" />
+                      <stop offset="100%" stopColor="#000000" stopOpacity="0" />
+                    </radialGradient>
+                  </defs>
+                  <rect width="420" height="200" fill="url(#pricingSpot)" />
+                </svg>
+                <div className="relative z-10 flex flex-col gap-4">
                   <div className="min-h-[76px] flex items-end justify-between gap-4">
                     <div>
-                      <span className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--obs-accent)]">
-                        Local Forever
+                      <span className="inline-flex items-center gap-2 font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--obs-cryo)]">
+                        <span className="h-1.5 w-1.5 bg-[var(--obs-cryo)]" aria-hidden="true" />
+                        <span>LOCAL FOREVER · DEFAULT</span>
                       </span>
-                      <h3 className="font-display text-2xl sm:text-3xl font-extrabold text-[var(--obs-ink)] mt-1">
+                      <h3 className="font-display text-2xl sm:text-3xl font-extrabold text-[var(--obs-ink)] mt-1.5">
                         {flagship.name}
                       </h3>
                     </div>
-                    <span className="font-display text-4xl sm:text-5xl font-extrabold tabular-nums text-[var(--obs-ink)] leading-none">
+                    <span className="font-display text-5xl sm:text-6xl font-extrabold tabular-nums text-[var(--obs-accent)] leading-none">
                       {flagship.price}
                     </span>
                   </div>
@@ -536,12 +672,18 @@ export const PricingTeaserSection: React.FC<{ onLaunch?: () => void }> = ({ onLa
           </div>
         )}
 
-        {/* Recessed Optional Hosted Columns with Locked Description Baseline (6 cols) */}
-        <div className="obs-recessed-tier lg:col-span-6 grid sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-[var(--obs-hairline)]">
-          {extras.map((p) => {
+        {/* Distinct Armored Recessed Optional Hosted Modules (6 cols) */}
+        <div className="lg:col-span-6 grid sm:grid-cols-2 gap-4">
+          {extras.map((p, idx) => {
             const bullets = PLAN_BULLETS[p.id] ?? [];
             return (
-              <div key={p.id} className="p-6 sm:p-8 flex flex-col justify-between gap-5">
+              <div key={p.id} className="obs-plinth relative p-6 sm:p-7 flex flex-col justify-between gap-5 overflow-hidden">
+                <span
+                  aria-hidden="true"
+                  className={`absolute top-0 left-0 right-0 h-[2px] ${
+                    idx === 0 ? 'bg-[var(--obs-accent)]/60' : 'bg-[var(--obs-emerald)]/65'
+                  }`}
+                />
                 <div className="flex flex-col gap-4">
                   <div className="min-h-[76px] flex flex-col justify-end gap-1.5">
                     <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--obs-ink-muted)]">
@@ -594,19 +736,25 @@ export const FaqSection: React.FC = () => {
         {/* Left (4 cols): Sticky Editorial Header + Clean Hairline Facts */}
         <div className="lg:col-span-4 flex flex-col gap-6 lg:sticky lg:top-20">
           <SectionTitle code="07" kicker="FAQ" id="faq-title" title="Questions, answered" />
-          <dl className="divide-y divide-[var(--obs-hairline)] border-t border-[var(--obs-hairline)] font-mono text-xs">
-            {[
-              ['Storage', 'Local IndexedDB'],
-              ['Account', 'None required'],
-              ['AI mode', 'Browser-direct BYOK'],
-              ['License', LICENSE_NAME],
-            ].map(([k, v]) => (
-              <div key={k} className="py-2.5 flex items-center justify-between gap-2">
-                <dt className="text-[var(--obs-ink-muted)] uppercase tracking-[0.1em]">{k}</dt>
-                <dd className="font-semibold text-[var(--obs-ink)]">{v}</dd>
-              </div>
-            ))}
-          </dl>
+          <div className="obs-plinth relative p-5 overflow-hidden">
+            <span aria-hidden="true" className="absolute top-0 left-0 right-0 h-[2px] bg-[var(--obs-cryo)]" />
+            <p className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--obs-cryo)] mb-3">
+              AT A GLANCE
+            </p>
+            <dl className="divide-y divide-[var(--obs-hairline)] font-mono text-xs">
+              {[
+                ['Storage', 'Local IndexedDB'],
+                ['Account', 'None required'],
+                ['AI mode', 'Browser-direct BYOK'],
+                ['License', LICENSE_NAME],
+              ].map(([k, v]) => (
+                <div key={k} className="py-2.5 flex items-center justify-between gap-2">
+                  <dt className="text-[var(--obs-ink-muted)] uppercase tracking-[0.1em]">{k}</dt>
+                  <dd className="font-semibold text-[var(--obs-ink)]">{v}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
         </div>
 
         {/* Right (8 cols): Open Horizontal Obsidian Accordion Rows */}
@@ -724,25 +872,100 @@ const WaitlistForm: React.FC = () => {
 };
 
 export const FinalCtaSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) => (
-  <section aria-labelledby="final-cta-title" className={`${strataRecessed} obs-launch-horizon`}>
-    <div className={strataInner}>
-      <div className="py-6 sm:py-10 flex flex-col lg:flex-row lg:items-center justify-between gap-8">
-          <div className="flex flex-col gap-3 max-w-xl">
-            <h2 id="final-cta-title" className="hud-h2 tracking-tight text-[var(--obs-ink)]">
-              Put your life on the HUD.
-            </h2>
-            <p className="text-base sm:text-lg text-[var(--obs-ink-secondary)]">
-              Free, private, and yours. Runs locally in your browser with no account required.
-            </p>
-          </div>
-          <div className="flex flex-col items-start lg:items-end gap-4 shrink-0">
-            <LaunchCta onLaunch={onLaunch} label="LAUNCH VOSSAN" size="lg" />
-            {MARKETING_FLAGS.waitlist && (
-              <div className="w-full max-w-md lg:flex lg:justify-end">
-                <WaitlistForm />
+  <section aria-labelledby="final-cta-title" className={`${strataRecessed} obs-launch-horizon relative overflow-hidden`}>
+    {/* Full-Bleed Cut-Obsidian Perspective Ignition Horizon & Volumetric Backlight */}
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 1440 360"
+      preserveAspectRatio="none"
+      className="absolute inset-0 w-full h-full pointer-events-none"
+    >
+      <defs>
+        <radialGradient id="ctaHorizonGlow" cx="72%" cy="52%" r="52%">
+          <stop offset="0%" stopColor="#38BDF8" stopOpacity="0.24" />
+          <stop offset="45%" stopColor="#1D6BFF" stopOpacity="0.12" />
+          <stop offset="100%" stopColor="#000000" stopOpacity="0" />
+        </radialGradient>
+        <linearGradient id="ctaHorizonLine" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stopColor="#38BDF8" stopOpacity="0" />
+          <stop offset="35%" stopColor="#38BDF8" stopOpacity="0.55" />
+          <stop offset="70%" stopColor="#1D6BFF" stopOpacity="0.75" />
+          <stop offset="100%" stopColor="#38BDF8" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <rect width="1440" height="360" fill="url(#ctaHorizonGlow)" />
+      {/* Architectural perspective floor grid */}
+      <g stroke="var(--obs-accent)" strokeOpacity="0.16" strokeWidth="1">
+        <line x1="0" y1="210" x2="1440" y2="210" stroke="url(#ctaHorizonLine)" strokeWidth="1.5" strokeOpacity="0.85" />
+        <line x1="0" y1="252" x2="1440" y2="252" />
+        <line x1="0" y1="306" x2="1440" y2="306" />
+        <line x1="720" y1="210" x2="720" y2="360" />
+        <line x1="600" y1="210" x2="360" y2="360" />
+        <line x1="840" y1="210" x2="1080" y2="360" />
+        <line x1="480" y1="210" x2="80" y2="360" />
+        <line x1="960" y1="210" x2="1360" y2="360" />
+      </g>
+    </svg>
+
+    <div className={`${strataInner} relative z-10`}>
+      <div className="obs-monolith">
+        <div className="obs-monolith-bevel obs-pointer-reactive">
+          <div className="obs-monolith-face relative p-7 sm:p-10 lg:p-12 flex flex-col lg:flex-row lg:items-center justify-between gap-8 overflow-hidden">
+            <span aria-hidden="true" className="absolute top-0 left-0 right-0 h-[2px] bg-[var(--obs-cryo)]" />
+            {/* Interior Volumetric Ignition Bloom & Concentric Launch Reticle */}
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 960 280"
+              preserveAspectRatio="xMidYMid slice"
+              className="absolute inset-0 w-full h-full pointer-events-none"
+            >
+              <defs>
+                <radialGradient id="ctaInteriorBloom" cx="68%" cy="50%" r="42%">
+                  <stop offset="0%" stopColor="#38BDF8" stopOpacity="0.30" />
+                  <stop offset="42%" stopColor="#1D6BFF" stopOpacity="0.14" />
+                  <stop offset="100%" stopColor="#000000" stopOpacity="0" />
+                </radialGradient>
+                <linearGradient id="ctaEnergySweep" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stopColor="#38BDF8" stopOpacity="0" />
+                  <stop offset="48%" stopColor="#38BDF8" stopOpacity="0.55" />
+                  <stop offset="76%" stopColor="#10B981" stopOpacity="0.45" />
+                  <stop offset="100%" stopColor="#38BDF8" stopOpacity="0" />
+                </linearGradient>
+              </defs>
+              <rect width="960" height="280" fill="url(#ctaInteriorBloom)" />
+              <line x1="220" y1="140" x2="880" y2="140" stroke="url(#ctaEnergySweep)" strokeWidth="1.5" />
+              <circle cx="650" cy="140" r="108" fill="none" stroke="#38BDF8" strokeOpacity="0.16" strokeWidth="1" strokeDasharray="6 8" />
+              <circle cx="650" cy="140" r="72" fill="none" stroke="#38BDF8" strokeOpacity="0.22" strokeWidth="1.2" />
+              <circle cx="650" cy="140" r="38" fill="none" stroke="#10B981" strokeOpacity="0.25" strokeWidth="1" />
+              <path d="M 650 16 L 650 264" stroke="#38BDF8" strokeOpacity="0.12" strokeWidth="1" />
+            </svg>
+            <div className="flex flex-col gap-3.5 max-w-xl">
+              <span className="inline-flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-[var(--obs-cryo)]">
+                <span className="h-2 w-2 bg-[var(--obs-emerald)]" aria-hidden="true" />
+                <span>LOCAL-FIRST · READY TO LAUNCH</span>
+              </span>
+              <h2 id="final-cta-title" className="hud-h2 tracking-tight text-[var(--obs-ink)]">
+                Put your life on the HUD.
+              </h2>
+              <p className="text-base sm:text-lg text-[var(--obs-ink-secondary)]">
+                Free, private, and yours. Runs locally in your browser with no account required.
+              </p>
+              <div className="flex flex-wrap items-center gap-3 pt-1 font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--obs-ink-muted)]">
+                <span className="px-2.5 py-1 border border-[var(--obs-hairline)] bg-[var(--obs-l1)]">LOCAL INDEXEDDB</span>
+                <span className="px-2.5 py-1 border border-[var(--obs-hairline)] bg-[var(--obs-l1)]">0 ACCOUNTS</span>
+                <span className="px-2.5 py-1 border border-[var(--obs-hairline)] bg-[var(--obs-l1)]">{LICENSE_NAME}</span>
               </div>
-            )}
+            </div>
+            <div className="flex flex-col items-start lg:items-end gap-4 shrink-0">
+              <LaunchCta onLaunch={onLaunch} label="LAUNCH VOSSAN" size="lg" />
+              {MARKETING_FLAGS.waitlist && (
+                <div className="w-full max-w-md lg:flex lg:justify-end">
+                  <WaitlistForm />
+                </div>
+              )}
+            </div>
           </div>
+        </div>
       </div>
     </div>
   </section>
