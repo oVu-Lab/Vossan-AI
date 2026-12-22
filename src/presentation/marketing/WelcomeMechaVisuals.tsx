@@ -979,7 +979,7 @@ export const ModuleArmamentSchematic: React.FC<{ icon: FeatureIconKey; code: str
         {preset.metrics.map((m, idx) => (
           <div
             key={m.k}
-            className="relative flex flex-col gap-1 px-3 py-2.5 border border-[var(--obs-hairline)] bg-[var(--obs-void)]/60"
+            className="relative flex flex-col gap-1 px-3 py-2.5 border border-[var(--obs-hairline)] bg-[var(--obs-l1)]/80"
           >
             <span
               aria-hidden="true"
