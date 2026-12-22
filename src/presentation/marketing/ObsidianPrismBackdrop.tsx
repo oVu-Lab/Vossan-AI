@@ -158,13 +158,17 @@ void main() {
 
     // Soft top-left cobalt studio grazing wash + pointer caustic
     surf *= (1.0 - castShadow * 0.62);
-    surf += cobalt * (stripField * facetTone * 0.095 + caustic * 0.16 + slabRim * 0.22 * ridgeWeight);
-    surf += cryo * (slabRim * 0.09 * ridgeWeight);
+    // Volumetric diagonal studio light shafts framing the obsidian abyss
+    float shaftA = exp(-pow((p.x * 0.62 - p.y * 0.78 + 0.58 - scSin * 0.12) * 3.8, 2.0));
+    float shaftB = exp(-pow((p.x * 0.58 + p.y * 0.81 - 0.64 + scCos * 0.10) * 4.4, 2.0));
+    float wingMask = smoothstep(0.16, 0.72, abs(uv.x - 0.5) * 2.0);
+    surf += cobalt * (stripField * facetTone * 0.14 + caustic * 0.22 + slabRim * 0.34 * ridgeWeight + (shaftA * 0.22 + shaftB * 0.16) * (0.45 + 0.55 * wingMask));
+    surf += cryo * (slabRim * 0.16 * ridgeWeight + shaftA * 0.085 * wingMask);
     surf += cryo * (caustic * 0.08);
 
     // Razor-sharp cleaved ridge catchlight (calm in center, crisp in wings)
     vec3 ridgeCol = mix(cobalt, mix(cryo, ice, 0.35), stripField * 0.65 + 0.25);
-    surf += ridgeCol * (ridge * 0.42 * ridgeWeight + pulseRidge * 0.65);
+    surf += ridgeCol * (ridge * 0.68 * ridgeWeight + pulseRidge * 0.95);
     surf += mix(cobalt, cryo, 0.55) * pulseSheen * 0.16;
 
     color = surf;
