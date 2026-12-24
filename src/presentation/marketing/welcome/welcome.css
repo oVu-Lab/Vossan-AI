@@ -459,7 +459,21 @@
   .wx-root .obs-cta-sm:hover { filter: brightness(1.08); }
   .wx-root .obs-chamfer-sm:active, .wx-root .obs-cta-sm:active { transform: translateY(2px); }
 
-  /* Three-layer Hangar Stage & Impact Overlay (z=1 / z=35) */
+  /* Three-layer Hangar Stage, AVIF Poster & Impact Overlay (z=0 / z=1 / z=35) */
+  .wx-root .wx-hero-poster {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background-color: var(--wx-canvas);
+    background-image: url('/assets/welcome/hero-poster-light.avif');
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+  }
+  .dark .wx-root .wx-hero-poster {
+    background-image: url('/assets/welcome/hero-poster-dark.avif');
+  }
   .wx-root .wx-stage-canvas {
     position: fixed;
     inset: 0;
@@ -480,6 +494,627 @@
     width: 100%;
     height: 100%;
     pointer-events: none;
+  }
+
+  /* vxCore Command Core Anchor & Precision SVG HUD (Phase 4b) */
+  .wx-root .wx-core-wrap {
+    position: relative;
+    width: 100%;
+    max-width: 560px;
+    margin-inline: auto;
+    user-select: none;
+    transition: opacity 280ms var(--wx-ease-snap, cubic-bezier(0.2, 0, 0, 1));
+  }
+  .wx-root .wx-core-readout {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 10px;
+    margin-bottom: 4px;
+    border-bottom: 1px solid var(--wx-seam);
+  }
+  .wx-root .wx-core-readout-left {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .wx-root .wx-mono-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: "JetBrains Mono Variable", "JetBrains Mono", monospace;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--wx-cobalt);
+    line-height: 1.2;
+  }
+  .wx-root .wx-status-pip {
+    width: 6px;
+    height: 6px;
+    flex-shrink: 0;
+  }
+  .wx-root .wx-core-sub {
+    margin-top: 3px;
+    font-family: "JetBrains Mono Variable", "JetBrains Mono", monospace;
+    font-size: 11px;
+    color: var(--wx-ink-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .wx-root .wx-core-value {
+    font-family: var(--wx-font-display);
+    font-size: clamp(28px, 3vw, 40px);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 0.9;
+    letter-spacing: -0.02em;
+    color: var(--wx-ink);
+    flex-shrink: 0;
+  }
+  .wx-root .wx-monolith-bay {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 460 / 420;
+  }
+  .wx-root .wx-core-hud {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 2;
+    transition: opacity 120ms ease;
+  }
+  .wx-root .wx-core-hud.wx-hud-dim {
+    opacity: 0;
+    transition: opacity 90ms ease;
+  }
+  .wx-root .wx-reticle-brackets {
+    position: absolute;
+    inset: 6px;
+    pointer-events: none;
+    z-index: 2;
+    transition: transform 160ms cubic-bezier(0.2, 0, 0, 1), opacity 120ms ease;
+  }
+  .wx-root .wx-reticle-brackets.wx-hud-dim {
+    opacity: 0;
+    transition: opacity 90ms ease;
+  }
+  .wx-root .wx-corner {
+    position: absolute;
+    width: 18px;
+    height: 18px;
+    border-color: var(--wx-reticle-col, var(--wx-cobalt));
+    opacity: 0.78;
+  }
+  .wx-root .wx-corner-tl { top: 0; left: 0; border-top: 1.5px solid; border-left: 1.5px solid; }
+  .wx-root .wx-corner-tr { top: 0; right: 0; border-top: 1.5px solid; border-right: 1.5px solid; }
+  .wx-root .wx-corner-bl { bottom: 0; left: 0; border-bottom: 1.5px solid; border-left: 1.5px solid; }
+  .wx-root .wx-corner-br { bottom: 0; right: 0; border-bottom: 1.5px solid; border-right: 1.5px solid; }
+  .wx-root .wx-core-trigger {
+    position: relative;
+    z-index: 3;
+    display: block;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+  }
+  .wx-root .wx-core-trigger:focus-visible {
+    outline: 2px solid var(--wx-cobalt);
+    outline-offset: 2px;
+  }
+  .wx-root .wx-core-anchor {
+    display: block;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+  .wx-root .wx-core-bus {
+    display: block;
+    width: 100%;
+    height: 24px;
+    pointer-events: none;
+  }
+  .wx-root .wx-blade-dock {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+  }
+  .wx-root .wx-channel-blade {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: space-between;
+    min-height: 64px;
+    padding: 10px 12px;
+    text-align: left;
+    cursor: pointer;
+    color: var(--wx-ink);
+    background: var(--wx-plate-1);
+    border: 1px solid var(--wx-seam);
+    border-top-color: color-mix(in srgb, var(--wx-ink) 28%, var(--wx-seam));
+    border-left-color: color-mix(in srgb, var(--wx-ink) 20%, var(--wx-seam));
+    clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+    transition: background-color 140ms cubic-bezier(0.2, 0, 0, 1), border-color 140ms cubic-bezier(0.2, 0, 0, 1), transform 120ms cubic-bezier(0.2, 0, 0, 1);
+  }
+  .wx-root .wx-channel-blade:hover {
+    background: var(--wx-plate-2);
+    border-color: var(--wx-cobalt);
+  }
+  .wx-root .wx-channel-blade:focus-visible {
+    outline: 2px solid var(--wx-cobalt);
+    outline-offset: 2px;
+  }
+  .wx-root .wx-channel-blade.is-locked {
+    background: #1D4FE0;
+    border-color: var(--wx-cobalt);
+    color: #FFFFFF;
+  }
+  .dark .wx-root .wx-channel-blade.is-locked {
+    background: #1D4FE0;
+    border-color: var(--wx-ice);
+    color: #FFFFFF;
+  }
+  .wx-root .wx-channel-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+  }
+  .wx-root .wx-channel-code {
+    font-family: "JetBrains Mono Variable", "JetBrains Mono", monospace;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    color: var(--wx-ink-muted);
+  }
+  .wx-root .wx-channel-blade.is-locked .wx-channel-code {
+    color: rgba(248, 250, 252, 0.85);
+  }
+  .wx-root .wx-channel-led {
+    width: 6px;
+    height: 6px;
+    flex-shrink: 0;
+  }
+  .wx-root .wx-channel-label {
+    margin-top: 4px;
+    font-family: "JetBrains Mono Variable", "JetBrains Mono", monospace;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--wx-cobalt);
+  }
+  .wx-root .wx-channel-blade.is-locked .wx-channel-label {
+    color: #FFFFFF;
+  }
+  .wx-root .wx-channel-val {
+    margin-top: 2px;
+    font-family: var(--wx-font-display);
+    font-size: 20px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+  }
+  .wx-root .wx-channel-bar {
+    display: block;
+    width: 100%;
+    height: 2px;
+    margin-top: 6px;
+  }
+
+  /* Phase 5 — Opening Sequence (z=36) */
+  .wx-root .wx-opening-layer {
+    position: fixed;
+    inset: 0;
+    z-index: 36;
+    pointer-events: none;
+    overflow: hidden;
+  }
+  .wx-root .wx-opening-shutter {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: min(8vh, 68px);
+    background: var(--wx-canvas);
+    transform: scaleY(0);
+    will-change: transform;
+  }
+  .wx-root .wx-opening-shutter-top {
+    top: 0;
+    transform-origin: top center;
+    border-bottom: 1px solid var(--wx-cobalt);
+  }
+  .wx-root .wx-opening-shutter-bottom {
+    bottom: 0;
+    transform-origin: bottom center;
+    border-top: 1px solid var(--wx-cobalt);
+  }
+  .wx-root .wx-opening-scanline {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    height: 1px;
+    background: linear-gradient(90deg, transparent 0%, var(--wx-cobalt) 25%, var(--wx-ice) 50%, var(--wx-cobalt) 75%, transparent 100%);
+    opacity: 0;
+    transform: scaleX(0);
+    transform-origin: center;
+  }
+  .wx-root .wx-opening-sweep {
+    position: absolute;
+    inset: -10% 0;
+    width: 34%;
+    background: linear-gradient(90deg, transparent 0%, rgba(77, 130, 255, 0.16) 50%, transparent 100%);
+    opacity: 0;
+    transform: translateX(-110%) skewX(-12deg);
+  }
+
+  /* Phase 5 — Deck 0 Hangar Bay Hero */
+  .wx-root .wx-hero-deck {
+    position: relative;
+    width: 100%;
+    min-height: calc(100svh - 56px);
+    display: flex;
+    align-items: center;
+    padding-block: clamp(16px, 3svh, 40px) clamp(36px, 5svh, 64px);
+    overflow-x: clip;
+  }
+  .wx-root .wx-hero-ghost-num {
+    position: absolute;
+    left: clamp(16px, 2.4vw, 40px);
+    bottom: clamp(18px, 4.5svh, 48px);
+    font-family: var(--wx-font-display);
+    font-size: clamp(110px, 16vw, 230px);
+    font-weight: 700;
+    line-height: 0.78;
+    letter-spacing: -0.04em;
+    color: transparent;
+    -webkit-text-stroke: 1px color-mix(in srgb, var(--wx-seam) 42%, transparent);
+    opacity: 0.55;
+    pointer-events: none;
+    user-select: none;
+    z-index: 0;
+  }
+  .wx-root .wx-hero-grid {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    max-width: 90rem;
+    margin-inline: auto;
+    padding-inline: clamp(16px, 3.2vw, 48px);
+    display: grid;
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+    align-items: center;
+    gap: clamp(20px, 3vw, 56px);
+  }
+  .wx-root .wx-hero-copy {
+    display: flex;
+    flex-direction: column;
+    gap: clamp(14px, 2svh, 24px);
+    min-width: 0;
+  }
+  .wx-root .wx-hero-datum-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+  }
+  .wx-root .wx-hero-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 10px;
+    font-family: "JetBrains Mono Variable", "JetBrains Mono", monospace;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--wx-ink);
+    background: var(--wx-plate-1);
+    border: 1px solid var(--wx-seam);
+    border-left: 2px solid var(--wx-cobalt);
+    clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 0 100%);
+  }
+  .wx-root .wx-hero-sortie {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: "JetBrains Mono Variable", "JetBrains Mono", monospace;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--wx-ink-muted);
+  }
+  .wx-root .wx-hero-sortie-tick {
+    width: 2px;
+    height: 12px;
+    background: var(--wx-cobalt);
+  }
+  .wx-root .wx-hero-h1 {
+    margin: 0;
+    font-family: var(--wx-font-display);
+    font-size: clamp(4.25rem, 8.2vw, 7.6rem);
+    font-weight: 700;
+    line-height: 0.88;
+    letter-spacing: -0.02em;
+    text-transform: uppercase;
+    color: var(--wx-ink);
+    opacity: 1;
+  }
+  .wx-root .wx-hero-accent {
+    color: var(--wx-cobalt);
+  }
+  .wx-root .wx-hero-sub {
+    margin: 0;
+    font-size: clamp(16px, 1.25vw, 18px);
+    line-height: 1.55;
+    max-width: 52ch;
+    color: var(--wx-ink-muted);
+  }
+  .wx-root .wx-hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    padding-top: 4px;
+  }
+  .wx-root .wx-hero-launch-btn {
+    position: relative;
+    overflow: hidden;
+  }
+  .wx-root .wx-hero-launch-btn::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 3px;
+    background: var(--wx-ignite);
+    transform-origin: left center;
+    transform: scaleX(var(--wx-charge, 0));
+    pointer-events: none;
+    z-index: 20;
+  }
+  .wx-root .wx-hero-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 48px;
+    padding-inline: 22px;
+    font-family: "JetBrains Mono Variable", "JetBrains Mono", monospace;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--wx-ink);
+    background: var(--wx-plate-1);
+    border: 1px solid var(--wx-seam);
+    border-top-color: color-mix(in srgb, var(--wx-ink) 28%, var(--wx-seam));
+    clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+    transition: background-color 140ms cubic-bezier(0.2, 0, 0, 1), border-color 140ms cubic-bezier(0.2, 0, 0, 1);
+  }
+  .wx-root .wx-hero-secondary:hover {
+    background: var(--wx-plate-2);
+    border-color: var(--wx-cobalt);
+  }
+  .wx-root .wx-hero-secondary:focus-visible {
+    outline: 2px solid var(--wx-cobalt);
+    outline-offset: 2px;
+  }
+  .wx-root .wx-hero-secondary-icon {
+    width: 15px;
+    height: 15px;
+    color: var(--wx-cobalt);
+  }
+  .wx-root .wx-hero-outcomes {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+    margin: 6px 0 0;
+    padding: 14px 0 0;
+    list-style: none;
+    border-top: 1px solid var(--wx-seam);
+  }
+  .wx-root .wx-hero-outcome {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+  .wx-root .wx-hero-outcome-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+  .wx-root .wx-hero-outcome-bar {
+    width: 2px;
+    height: 11px;
+    flex-shrink: 0;
+    background: var(--wx-cobalt);
+  }
+  .wx-root .wx-hero-outcome-idx {
+    font-family: "JetBrains Mono Variable", "JetBrains Mono", monospace;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    color: var(--wx-cobalt);
+  }
+  .wx-root .wx-hero-outcome-label {
+    font-family: "JetBrains Mono Variable", "JetBrains Mono", monospace;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--wx-ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .wx-root .wx-hero-outcome-detail {
+    padding-left: 8px;
+    font-size: 12px;
+    color: var(--wx-ink-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .wx-root .wx-hero-core-slot {
+    position: relative;
+    width: 100%;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .wx-root .wx-slash-horizon {
+    position: absolute;
+    left: 2%;
+    right: 2%;
+    bottom: 10px;
+    height: 18px;
+    pointer-events: none;
+    overflow: hidden;
+  }
+  .wx-root .wx-slash-horizon-line {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 9px;
+    height: 1px;
+    transform: rotate(-0.8deg);
+    background: linear-gradient(90deg, transparent 0%, var(--wx-seam) 18%, var(--wx-cobalt) 55%, var(--wx-ice) 82%, transparent 100%);
+    opacity: 0.65;
+  }
+
+  /* Tablet */
+  @media (max-width: 1023px) {
+    .wx-root .wx-hero-grid {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 20px;
+    }
+    .wx-root .wx-hero-outcomes {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  /* Mobile 390px / 360px Dedicated Hangar Composition (Zero 2.39:1 letterbox, svh-bounded) */
+  @media (max-width: 639px) {
+    .wx-root .wx-opening-shutter {
+      height: 44px;
+    }
+    .wx-root .wx-hero-deck {
+      min-height: calc(100svh - 56px);
+      align-items: stretch;
+      padding-block: 6px 20px;
+    }
+    .wx-root .wx-hero-ghost-num {
+      display: none;
+    }
+    .wx-root .wx-hero-grid {
+      display: flex;
+      flex-direction: column-reverse;
+      justify-content: space-between;
+      padding-inline: 12px;
+      gap: 10px;
+    }
+    .wx-root .wx-hero-core-slot {
+      width: 100%;
+    }
+    .wx-root .wx-core-wrap {
+      max-width: 100%;
+    }
+    .wx-root .wx-core-readout {
+      padding-bottom: 6px;
+      margin-bottom: 2px;
+    }
+    .wx-root .wx-core-sub {
+      display: none;
+    }
+    .wx-root .wx-core-value {
+      font-size: 26px;
+    }
+    .wx-root .wx-monolith-bay {
+      aspect-ratio: auto;
+      height: clamp(180px, 26svh, 224px);
+    }
+    .wx-root .wx-hud-vernier {
+      display: none;
+    }
+    .wx-root .wx-core-bus {
+      height: 14px;
+    }
+    .wx-root .wx-blade-dock {
+      gap: 6px;
+    }
+    .wx-root .wx-channel-blade {
+      min-height: 44px;
+      padding: 6px 8px;
+    }
+    .wx-root .wx-channel-val {
+      font-size: 16px;
+    }
+    .wx-root .wx-channel-bar {
+      margin-top: 4px;
+    }
+    .wx-root .wx-hero-copy {
+      gap: 8px;
+      padding: 12px 14px;
+      background: var(--wx-plate-1);
+      border: 1px solid var(--wx-seam);
+      border-top-color: color-mix(in srgb, var(--wx-ink) 28%, var(--wx-seam));
+      border-left-color: color-mix(in srgb, var(--wx-ink) 20%, var(--wx-seam));
+      clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+    }
+    .wx-root .wx-hero-h1 {
+      font-size: 46px;
+      line-height: 0.90;
+    }
+    .wx-root .wx-hero-sub {
+      font-size: 13px;
+      line-height: 1.38;
+    }
+    .wx-root .wx-hero-actions {
+      display: grid;
+      grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
+      gap: 8px;
+      padding-top: 2px;
+    }
+    .wx-root .wx-hero-actions .obs-cta-face {
+      min-height: 44px;
+      padding-inline: 10px;
+      font-size: 11px;
+      white-space: nowrap;
+      letter-spacing: 0.08em;
+    }
+    .wx-root .wx-hero-secondary {
+      min-height: 44px;
+      padding-inline: 8px;
+      font-size: 11px;
+      white-space: nowrap;
+      letter-spacing: 0.08em;
+    }
+    .wx-root .wx-hero-outcomes {
+      gap: 6px 10px;
+      padding-top: 8px;
+      margin-top: 2px;
+    }
+    .wx-root .wx-hero-outcome-detail {
+      display: none;
+    }
+    .wx-root .wx-slash-horizon {
+      display: none;
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {
