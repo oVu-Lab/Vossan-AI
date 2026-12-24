@@ -27,9 +27,73 @@ for (const file of visited) {
   const content = fs.readFileSync(path.join(root, 'dist', file));
   const size = gzipSync(content, { level: 9 }).length;
   bytes += size;
-  files.push(`${file}: ${(size / 1024).toFixed(2)} KB gzip`);
+  files.push({ file, size });
 }
+files.sort((a, b) => b.size - a.size);
 const kib = bytes / 1024;
-console.log(`/welcome initial JS: ${kib.toFixed(2)} KB gzip (budget: 180 KB)`);
-if (process.env.BUNDLE_BUDGET_VERBOSE === 'true') console.log(files.join('\n'));
+console.log(`/welcome initial JS: ${kib.toFixed(2)} KB gzip (target: 162.5 KB, hard budget: 180 KB)`);
+if (process.env.BUNDLE_BUDGET_VERBOSE === 'true') {
+  console.log(files.map((f) => `  ${f.file}: ${(f.size / 1024).toFixed(2)} KB gzip`).join('\n'));
+}
+
+// Report-only diagnostics (non-blocking in Wave 1)
+function gzipSizeOf(relFile) {
+  const full = path.join(root, 'dist', relFile);
+  if (!fs.existsSync(full)) return null;
+  return gzipSync(fs.readFileSync(full), { level: 9 }).length;
+}
+
+const globalCssFiles = Array.from(new Set(entry.css ?? []));
+let globalCssBytes = 0;
+for (const cssFile of globalCssFiles) {
+  const sz = gzipSizeOf(cssFile);
+  if (sz !== null) globalCssBytes += sz;
+}
+console.log(`[report] global CSS: ${(globalCssBytes / 1024).toFixed(2)} KB gzip (target: 52.5 KB, hard cap: 55.0 KB) [${globalCssFiles.join(', ') || 'none'}]`);
+
+const routeCssFiles = new Set();
+for (const item of Object.values(manifest)) {
+  if (item.file?.endsWith('.css') && /welcome/i.test(item.file)) routeCssFiles.add(item.file);
+  for (const cssFile of item.css ?? []) {
+    if (/welcome/i.test(cssFile)) routeCssFiles.add(cssFile);
+  }
+}
+for (const cssFile of routeCssFiles) {
+  const sz = gzipSizeOf(cssFile);
+  if (sz !== null) {
+    console.log(`[report] route CSS ${cssFile}: ${(sz / 1024).toFixed(2)} KB gzip (target: 12.0 KB, hard cap: 14.0 KB)`);
+  }
+}
+
+const lazyMatcher = /(?:welcome-(?:stage|demo|fx|blueprints)|WelcomeLiveDemo|WelcomeMechaVisuals|Obsidian)/i;
+const seenLazy = new Set();
+const evalHits = [];
+for (const item of Object.values(manifest)) {
+  const file = item.file;
+  if (!file || !file.endsWith('.js') || seenLazy.has(file)) continue;
+  const label = `${file} ${item.src ?? ''}`;
+  if (lazyMatcher.test(label) || /^welcome-/i.test(item.name ?? '')) {
+    seenLazy.add(file);
+    const full = path.join(root, 'dist', file);
+    if (fs.existsSync(full)) {
+      const content = fs.readFileSync(full);
+      const sz = gzipSync(content, { level: 9 }).length;
+      console.log(`[report] lazy chunk ${file}: ${(sz / 1024).toFixed(2)} KB gzip`);
+      if (/welcome-/i.test(file) || /welcome-/i.test(item.name ?? '')) {
+        const text = content.toString('utf8');
+        if (/\bnew\s+Function\s*\(/.test(text) || /\beval\s*\(/.test(text)) {
+          evalHits.push(file);
+        }
+      }
+    }
+  }
+}
+console.log(`[report] welcome-* eval/new Function scan: ${evalHits.length} hit(s)${evalHits.length ? ` [${evalHits.join(', ')}]` : ''}`);
+
+const displayFontPath = path.join(root, 'dist/fonts/saira-condensed-latin-700-normal.woff2');
+if (fs.existsSync(displayFontPath)) {
+  const raw = fs.statSync(displayFontPath).size;
+  console.log(`[report] display font saira-condensed-latin-700-normal.woff2: ${(raw / 1024).toFixed(2)} KB raw (limit: 25.0 KB)`);
+}
+
 if (bytes > 180 * 1024) process.exitCode = 1;

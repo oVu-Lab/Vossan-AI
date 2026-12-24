@@ -2,21 +2,14 @@ import React, { Suspense, useId, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
-  Brain,
-  CalendarDays,
   Check,
-  Dumbbell,
   Plus,
-  Repeat,
-  ScanLine,
   Shield,
-  Target,
-  Timer,
-  Wind,
 } from 'lucide-react';
 import { useReducedMotionSafe } from '../design-system/motion';
 import { FAQ_ITEMS } from './faqData';
-import { EXTRA_SYSTEMS, FEATURE_MODULES, type FeatureIconKey } from './featuresData';
+import { EXTRA_SYSTEMS, FEATURE_MODULES } from './featuresData';
+import { FEATURE_ICONS } from './featureIcons';
 import { LaunchCta, Reveal, RevealItem, SectionTitle } from './MarketingChrome';
 import { GITHUB_URL, LICENSE_NAME, MARKETING_FLAGS } from './marketingConfig';
 import { useMarketingServices } from './MarketingServicesContext';
@@ -30,17 +23,6 @@ const ModuleArmamentSchematic = React.lazy(() =>
 const PrivacyVaultSchematic = React.lazy(() =>
   import('./WelcomeMechaVisuals').then((m) => ({ default: m.PrivacyVaultSchematic })),
 );
-
-export const FEATURE_ICONS: Record<FeatureIconKey, React.ComponentType<{ className?: string }>> = {
-  coach: Brain,
-  habits: Repeat,
-  goals: Target,
-  planner: CalendarDays,
-  focus: Timer,
-  workouts: Dumbbell,
-  nutrition: ScanLine,
-  breathing: Wind,
-};
 
 const strataVoid = 'obs-section obs-strata-void scroll-mt-16';
 const strataRecessed = 'obs-section obs-strata-recessed scroll-mt-16';
