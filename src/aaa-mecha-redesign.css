@@ -3091,65 +3091,13 @@ html[data-hud-intensity='minimal'] .vossan-wave-echo {
 }
 
 @layer components {
-  /* 4px Gestalt Spacing Utilities */
-  .obs-section { padding-block: var(--sp-section); }
-  /* Full-Bleed Cleaved-Obsidian Architectural Strata (breaks max-w-7xl SaaS column monotony) */
-  .obs-strata-void,
-  .obs-strata-recessed,
-  .obs-strata-cleaved {
-    position: relative;
-    width: 100%;
-    overflow-x: clip;
-  }
-  .obs-strata-inner {
-    width: 100%;
-    max-width: 90rem;
-    margin-inline: auto;
-    padding-inline: clamp(1rem, 3vw, 3rem);
-  }
-  .obs-strata-recessed {
-    background:
-      linear-gradient(90deg, rgba(56, 189, 248, 0.05) 0%, transparent 18%, transparent 82%, rgba(29, 107, 255, 0.06) 100%),
-      linear-gradient(180deg, rgba(3, 5, 9, 0.90) 0%, rgba(5, 8, 14, 0.94) 50%, rgba(3, 5, 9, 0.90) 100%);
-    border-top: 1px solid rgba(56, 189, 248, 0.32);
-    border-bottom: 1px solid rgba(56, 189, 248, 0.18);
-    box-shadow: inset 0 28px 48px -24px rgba(0, 0, 0, 0.98), inset 0 -28px 48px -24px rgba(0, 0, 0, 0.96);
-  }
-  :root:not(.dark) .obs-strata-recessed {
-    background: linear-gradient(180deg, rgba(214, 223, 236, 0.86) 0%, rgba(224, 232, 243, 0.92) 50%, rgba(212, 222, 235, 0.86) 100%);
-    border-top-color: rgba(15, 82, 232, 0.34);
-    border-bottom-color: rgba(15, 23, 42, 0.16);
-    box-shadow: inset 0 20px 34px -22px rgba(15, 23, 42, 0.18), inset 0 -20px 34px -22px rgba(15, 23, 42, 0.14);
-  }
-  .obs-strata-cleaved::before {
-    content: "";
-    position: absolute;
-    inset-inline: 0;
-    top: 0;
-    height: 1.5px;
-    pointer-events: none;
-    background: linear-gradient(90deg, rgba(29, 107, 255, 0.08) 0%, rgba(29, 107, 255, 0.42) 26%, rgba(56, 189, 248, 0.46) 52%, rgba(29, 107, 255, 0.22) 80%, transparent 100%);
-  }
-  .obs-strata-cleaved {
-    background: linear-gradient(166deg, rgba(16, 24, 42, 0.72) 0%, rgba(8, 12, 22, 0.54) 55%, rgba(12, 18, 32, 0.68) 100%);
-    border-bottom: 1px solid rgba(237, 247, 255, 0.08);
-  }
-  :root:not(.dark) .obs-strata-cleaved {
-    background: linear-gradient(166deg, rgba(248, 250, 253, 0.90) 0%, rgba(238, 243, 250, 0.82) 55%, rgba(245, 248, 252, 0.90) 100%);
-    border-bottom-color: rgba(15, 23, 42, 0.10);
-  }
-
-  .obs-console-pad { padding: var(--sp-pad); gap: var(--sp-pad); }
-  .obs-group-pad { padding: var(--sp-group); gap: var(--sp-group); }
+  /* 4px Gestalt Spacing Utilities (shared across marketing routes) */
   .obs-stack-micro { gap: var(--sp-micro); }
   .obs-stack-tight { gap: var(--sp-tight); }
   .obs-stack-group { gap: var(--sp-group); }
-  .obs-stack-pad { gap: var(--sp-pad); }
-  .obs-stack-module { gap: var(--sp-module); }
 
   .obs-page { background: var(--obs-l0); }
   .obs-page p, .obs-page li, .obs-page dd, .obs-page dt { letter-spacing: 0.005em; }
-  .obs-monolith-stage { aspect-ratio: 460 / 420; }
   .obs-route-backdrop {
     background: radial-gradient(ellipse 68% 54% at 16% 12%, rgba(29, 107, 255, 0.12), transparent 60%), var(--obs-l0);
   }
@@ -3186,105 +3134,6 @@ html[data-hud-intensity='minimal'] .vossan-wave-echo {
     opacity: 0.72;
   }
 
-  .obs-well {
-    background: var(--obs-l1);
-    box-shadow: inset 0 4px 12px rgba(6, 8, 13, 0.12);
-  }
-  .dark .obs-well {
-    box-shadow: inset 0 6px 18px rgba(0, 0, 0, 0.92), inset 0 -1px 0 rgba(237, 247, 255, 0.06);
-  }
-
-  /* Primitive A: Cleaved Obsidian Architectural Plane (18px 2-corner chamfer, single key-light) */
-  .obs-monolith {
-    display: block;
-    position: relative;
-    filter: var(--obs-plate-shadow);
-  }
-  .obs-monolith-bevel {
-    position: relative;
-    width: 100%;
-    height: 100%;
-    padding: 1px;
-    clip-path: var(--obs-c18);
-    background-image: var(--obs-bevel-key);
-  }
-  .obs-monolith-lead > .obs-monolith-bevel {
-    background-image: linear-gradient(135deg, #EDF7FF 0%, #38BDF8 20%, #1D6BFF 44%, rgba(237, 247, 255, 0.06) 76%, rgba(0, 0, 0, 0.76) 100%);
-  }
-  :root:not(.dark) .obs-monolith-lead > .obs-monolith-bevel {
-    background-image: linear-gradient(135deg, #0F52E8 0%, #38BDF8 24%, rgba(15, 82, 232, 0.28) 54%, rgba(6, 8, 13, 0.16) 100%);
-  }
-  .obs-monolith-face {
-    position: relative;
-    width: 100%;
-    height: 100%;
-    clip-path: var(--obs-c16);
-    background: var(--obs-l2-bg);
-    color: var(--obs-ink);
-    box-shadow: var(--obs-bevel-in);
-  }
-
-  /* CommandCore Blade Switchgear (kept intact for Hero Monolith) */
-  .obs-blade-wrap {
-    display: block;
-    position: relative;
-    filter: var(--obs-blade-shadow);
-    transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1);
-  }
-  .obs-blade-wrap:hover { transform: translateY(-1px); }
-  .obs-blade-wrap:active { transform: translateY(1px); }
-  .obs-blade-bevel {
-    display: block;
-    width: 100%;
-    height: 100%;
-    padding: 1.5px;
-    clip-path: var(--obs-c8);
-    background-image: var(--obs-bevel-key);
-  }
-  .obs-blade-wrap[data-locked='true'] > .obs-blade-bevel {
-    background-image: linear-gradient(135deg, #EDF7FF 0%, #38BDF8 36%, #1D6BFF 76%, #081A45 100%);
-  }
-  :root:not(.dark) .obs-blade-wrap[data-locked='true'] > .obs-blade-bevel {
-    background-image: linear-gradient(135deg, #38BDF8 0%, #0F52E8 50%, #06216B 100%);
-  }
-  .obs-blade-face {
-    display: block;
-    width: 100%;
-    height: 100%;
-    clip-path: var(--obs-c6);
-    background: var(--obs-l2-bg);
-    color: var(--obs-ink);
-    box-shadow: var(--obs-bevel-in);
-  }
-  .obs-blade-wrap[data-locked='true'] .obs-blade-face {
-    background: linear-gradient(155deg, #132A5C 0%, #091530 58%, #050914 100%);
-    color: #F4FAFF;
-    box-shadow: inset 0 1px 0 rgba(237, 247, 255, 0.45);
-  }
-  :root:not(.dark) .obs-blade-wrap[data-locked='true'] .obs-blade-face {
-    background: linear-gradient(155deg, #0F52E8 0%, #0A37A8 100%);
-    color: #FFFFFF;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
-  }
-
-  /* Live Pointer-Tracked Rim Fresnel (Dark + Light, 0fps idle) */
-  @media (hover: hover) and (pointer: fine) {
-    .obs-monolith-bevel.obs-pointer-reactive,
-    .obs-blade-bevel.obs-pointer-reactive { --mx: -999px; --my: -999px; }
-    .obs-monolith-bevel.obs-pointer-reactive[data-pointer-lit='true'],
-    .obs-blade-bevel.obs-pointer-reactive[data-pointer-lit='true'] {
-      background-image:
-        radial-gradient(240px circle at var(--mx) var(--my), #EDF7FF 0%, #38BDF8 24%, #1D6BFF 50%, transparent 74%),
-        var(--obs-bevel-key);
-    }
-    :root:not(.dark) .obs-monolith-bevel.obs-pointer-reactive[data-pointer-lit='true'],
-    :root:not(.dark) .obs-blade-bevel.obs-pointer-reactive[data-pointer-lit='true'] {
-      background-image:
-        radial-gradient(240px circle at var(--mx) var(--my), #0F52E8 0%, #38BDF8 28%, rgba(15, 82, 232, 0.24) 54%, transparent 74%),
-        var(--obs-bevel-key);
-    }
-  }
-
   .obs-switch {
     position: relative;
     overflow: hidden;
@@ -3297,250 +3146,8 @@ html[data-hud-intensity='minimal'] .vossan-wave-echo {
   }
   .obs-switch:hover { border-color: var(--obs-cryo); }
 
-  /* Focal 2: Smoked-Obsidian #demo Deck (ZERO filter on self/ancestors -> unblocked backdrop-filter!) */
-  .obs-demo-deck {
-    position: relative;
-    isolation: isolate;
-    background: linear-gradient(156deg, rgba(244, 248, 253, 0.68) 0%, rgba(230, 237, 247, 0.74) 55%, rgba(222, 230, 242, 0.78) 100%);
-    -webkit-backdrop-filter: blur(20px) saturate(135%);
-    backdrop-filter: blur(20px) saturate(135%);
-    border-top: 1px solid rgba(15, 82, 232, 0.34);
-    border-bottom: 1px solid rgba(15, 23, 42, 0.14);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), inset 0 -18px 36px -24px rgba(15, 23, 42, 0.14);
-    color: var(--obs-ink);
-  }
-  .dark .obs-demo-deck {
-    background: linear-gradient(156deg, rgba(11, 17, 30, 0.56) 0%, rgba(5, 9, 18, 0.64) 54%, rgba(3, 5, 10, 0.70) 100%);
-    border-top-color: rgba(56, 189, 248, 0.34);
-    border-bottom-color: rgba(237, 247, 255, 0.10);
-    box-shadow: inset 0 1px 0 rgba(237, 247, 255, 0.24), inset 0 24px 48px -28px rgba(0, 0, 0, 0.85), inset 0 -24px 48px -28px rgba(0, 0, 0, 0.88);
-  }
-
-  @media (hover: hover) and (pointer: fine) {
-    .obs-demo-deck.obs-pointer-reactive { --mx: -999px; --my: -999px; }
-    .obs-demo-deck.obs-pointer-reactive::before {
-      content: '';
-      position: absolute;
-      inset: -1px;
-      padding: 1.5px;
-      pointer-events: none;
-      z-index: 25;
-      opacity: 0;
-      transition: opacity 160ms ease;
-      background: radial-gradient(240px circle at var(--mx) var(--my), #EDF7FF 0%, #38BDF8 26%, #1D6BFF 54%, transparent 76%);
-      -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-      mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-      -webkit-mask-composite: xor;
-      mask-composite: exclude;
-    }
-    :root:not(.dark) .obs-demo-deck.obs-pointer-reactive::before {
-      background: radial-gradient(240px circle at var(--mx) var(--my), #0F52E8 0%, #38BDF8 30%, rgba(15, 82, 232, 0.22) 56%, transparent 76%);
-    }
-    .obs-demo-deck.obs-pointer-reactive[data-pointer-lit='true']::before { opacity: 1; }
-  }
-
-  .obs-flush-tab { color: var(--obs-ink-muted); }
-  .obs-flush-tab:hover, .obs-flush-tab[aria-selected='true'] { color: var(--obs-ink); }
-
-  /* 10px Optical XP Conduit */
-  .obs-xp-conduit {
-    background: rgba(6, 8, 13, 0.12);
-    border: 1px solid rgba(6, 8, 13, 0.18);
-    box-shadow: inset 0 2px 5px rgba(6, 8, 13, 0.16);
-  }
-  .dark .obs-xp-conduit {
-    background: rgba(2, 4, 8, 0.92);
-    border-color: rgba(148, 179, 219, 0.22);
-    box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.94);
-  }
-  .obs-xp-ticks {
-    background-image: repeating-linear-gradient(90deg, transparent 0, transparent calc(10% - 1px), rgba(6, 8, 13, 0.22) calc(10% - 1px), rgba(6, 8, 13, 0.22) 10%);
-  }
-  .dark .obs-xp-ticks {
-    background-image: repeating-linear-gradient(90deg, transparent 0, transparent calc(10% - 1px), rgba(3, 5, 9, 0.56) calc(10% - 1px), rgba(3, 5, 9, 0.56) 10%);
-  }
-  .obs-xp-trail { background: linear-gradient(90deg, #EA580C, #F97316); }
-  .dark .obs-xp-trail {
-    background: linear-gradient(90deg, #FF5A1F, #EDF7FF);
-    box-shadow: 0 0 10px rgba(255, 90, 31, 0.55);
-  }
-
-  /* Machined Square Lock Latch */
-  .obs-latch {
-    background: rgba(6, 8, 13, 0.06);
-    border: 1px solid rgba(15, 82, 232, 0.34);
-    box-shadow: inset 0 2px 4px rgba(6, 8, 13, 0.14);
-    transition: background-color 140ms ease, border-color 140ms ease;
-  }
-  .dark .obs-latch {
-    background: #030407;
-    border-color: rgba(148, 179, 219, 0.28);
-    box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.92);
-  }
-  .obs-latch[data-checked='true'] {
-    background: linear-gradient(145deg, #2563EB 0%, #1D6BFF 100%);
-    border-color: #38BDF8;
-    box-shadow: 0 0 10px rgba(29, 107, 255, 0.42), inset 0 1px 0 rgba(237, 247, 255, 0.50);
-  }
-
-  /* Aerospace Chrono Runway */
-  .obs-runway-spine { position: relative; }
-  .obs-runway-spine::before {
-    content: '';
-    position: absolute;
-    left: 7px;
-    top: 10px;
-    bottom: 10px;
-    width: 6px;
-    background-image:
-      linear-gradient(180deg, var(--obs-cobalt) 0%, var(--obs-hairline) 100%),
-      repeating-linear-gradient(180deg, var(--obs-rim-muted) 0 1px, transparent 1px 8px);
-    background-size: 1px 100%, 5px 100%;
-    background-position: left top, 1px top;
-    background-repeat: no-repeat;
-    pointer-events: none;
-  }
-  .obs-runway-row { position: relative; border-bottom: 1px solid var(--obs-hairline); transition: background-color 140ms ease; }
-  .obs-runway-row:last-child { border-bottom-color: transparent; }
-  .obs-runway-row::before {
-    content: '';
-    position: absolute;
-    left: 0;
-    top: 4px;
-    bottom: 4px;
-    width: 3px;
-    background: var(--obs-cobalt);
-    opacity: 0;
-    transform: scaleY(0.35);
-    transition: opacity 140ms ease, transform 140ms cubic-bezier(0.16, 1, 0.3, 1);
-  }
-  .obs-runway-row[data-done='true']::before { background: var(--obs-emerald); }
-  .obs-runway-inner { transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1); }
-  .obs-runway-focus { opacity: 0.72; transition: opacity 140ms ease, color 140ms ease; }
-  @media (hover: hover) {
-    .obs-runway-row:hover { background: rgba(29, 107, 255, 0.06); }
-    .obs-runway-row:hover::before { opacity: 1; transform: scaleY(1); }
-    .obs-runway-row:hover .obs-runway-inner { transform: translateX(4px); }
-    .obs-runway-row:hover .obs-runway-focus { opacity: 1; color: var(--obs-cryo); }
-  }
-
-  .obs-focus-stage { position: relative; min-height: 252px; }
-  .obs-focus-dim { transition: opacity 240ms ease; }
-  [data-focus-engaged='true'] .obs-focus-dim { opacity: 0.56; }
-
-  /* Armored Cleaved-Obsidian Module Selector Blades */
-  .obs-module-row {
-    position: relative;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    width: 100%;
-    padding: 12px 14px;
-    border: 1px solid var(--obs-hairline);
-    border-left: 3px solid rgba(56, 189, 248, 0.22);
-    background: var(--obs-l1);
-    clip-path: var(--obs-c8);
-    color: var(--obs-ink-secondary);
-    transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease, transform 140ms ease;
-  }
-  .obs-module-row:hover { color: var(--obs-ink); border-color: rgba(56, 189, 248, 0.45); background: rgba(29, 107, 255, 0.08); }
-  .obs-module-row[data-active='true'] {
-    border-color: rgba(56, 189, 248, 0.65);
-    border-left-color: var(--obs-cryo);
-    background: linear-gradient(90deg, rgba(29, 107, 255, 0.20) 0%, var(--obs-l1) 82%);
-    color: var(--obs-ink);
-    transform: translateX(4px);
-  }
-
-  .obs-mode-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    min-height: 36px;
-    padding: 0 14px;
-    background: var(--obs-l1);
-    border: 1px solid var(--obs-hairline);
-    clip-path: var(--obs-c8);
-    color: var(--obs-ink-secondary);
-    transition: border-color 140ms ease, color 140ms ease;
-  }
-  .obs-mode-btn[aria-pressed='true'] {
-    background: linear-gradient(135deg, #101A30, #070B14);
-    color: #F4FAFF;
-    border-color: var(--obs-cryo);
-  }
-  .obs-mode-btn[data-tone='emerald'][aria-pressed='true'] { border-color: #00E599; color: #00E599; }
-
-
-  /* Stage 4 Lower Architectural Strata Primitives */
-  .obs-plinth {
-    position: relative;
-    background: linear-gradient(160deg, rgba(13, 19, 32, 0.86) 0%, rgba(6, 9, 16, 0.94) 100%);
-    border-top: 1.5px solid rgba(56, 189, 248, 0.44);
-    border-left: 2px solid var(--obs-cobalt);
-    border-right: 1px solid rgba(237, 247, 255, 0.07);
-    border-bottom: 1px solid rgba(237, 247, 255, 0.06);
-    box-shadow: 0 22px 38px -18px rgba(0, 0, 0, 0.90), inset 0 1px 0 rgba(237, 247, 255, 0.22);
-    clip-path: var(--obs-c10);
-  }
-  :root:not(.dark) .obs-plinth {
-    background: linear-gradient(160deg, rgba(255, 255, 255, 0.95) 0%, rgba(236, 242, 250, 0.94) 100%);
-    border-top-color: rgba(15, 82, 232, 0.45);
-    border-left-color: #0F52E8;
-    border-right-color: rgba(15, 23, 42, 0.12);
-    border-bottom-color: rgba(15, 23, 42, 0.10);
-    box-shadow: 0 16px 32px -18px rgba(15, 23, 42, 0.22), inset 0 1px 0 #FFFFFF;
-  }
-  .obs-faq-blade {
-    background: rgba(8, 13, 24, 0.62);
-    border: 1px solid rgba(237, 247, 255, 0.08);
-    border-left: 2.5px solid rgba(56, 189, 248, 0.28);
-    clip-path: var(--obs-c10);
-    transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), border-color 160ms ease, background 160ms ease;
-  }
-  :root:not(.dark) .obs-faq-blade {
-    background: rgba(255, 255, 255, 0.78);
-    border-color: rgba(15, 23, 42, 0.12);
-    border-left-color: rgba(15, 82, 232, 0.32);
-  }
-  .obs-faq-blade[data-open='true'] {
-    border-left-color: var(--obs-cryo);
-    background: linear-gradient(155deg, rgba(14, 24, 44, 0.88) 0%, rgba(6, 10, 18, 0.92) 100%);
-  }
-  :root:not(.dark) .obs-faq-blade[data-open='true'] {
-    border-left-color: #0F52E8;
-    background: linear-gradient(155deg, #FFFFFF 0%, #EDF3FC 100%);
-  }
-  @media (min-width: 640px) {
-    .obs-faq-blade[data-open='true'] { transform: translateX(8px); }
-  }
-  .obs-launch-horizon {
-    background:
-      radial-gradient(ellipse 64% 90% at 20% 50%, rgba(29, 107, 255, 0.18), transparent 68%),
-      linear-gradient(180deg, rgba(4, 7, 13, 0.94) 0%, rgba(2, 4, 8, 0.98) 100%);
-  }
-  :root:not(.dark) .obs-launch-horizon {
-    background:
-      radial-gradient(ellipse 64% 90% at 20% 50%, rgba(15, 82, 232, 0.10), transparent 68%),
-      linear-gradient(180deg, rgba(224, 232, 244, 0.92) 0%, rgba(214, 224, 238, 0.96) 100%);
-  }
-
-  .obs-actuator {
-    width: 28px;
-    height: 28px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    border: 1px solid var(--obs-hairline);
-    clip-path: var(--obs-c6);
-    transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), border-color 160ms ease;
-  }
-  [data-open='true'] > h3 .obs-actuator { transform: rotate(45deg); border-color: var(--obs-cryo); color: var(--obs-cryo); }
-
-  /* Sealed Asymmetric-Chamfer Ignition Triggers (10px chamfer) */
-  .obs-chamfer-sm, .obs-cta-header, .obs-cta { position: relative; transition: transform 120ms ease, filter 160ms ease; clip-path: var(--obs-c10); }
-  .obs-chamfer-sm { padding: 1px; background: var(--obs-rim-grad); }
-  .obs-chamfer-sm-face { background: var(--obs-l2-bg); clip-path: var(--obs-c9); }
+  /* Sealed Asymmetric-Chamfer Ignition Triggers (shared across marketing routes) */
+  .obs-cta-header, .obs-cta { position: relative; transition: transform 120ms ease, filter 160ms ease; clip-path: var(--obs-c10); }
   .obs-cta { padding: 1.5px; background: linear-gradient(135deg, #EDF7FF, #38BDF8 34%, #1D6BFF 74%, #081A45); filter: drop-shadow(0 12px 24px rgba(29, 107, 255, 0.32)); }
   .obs-cta-focal { overflow: hidden; padding: 2px; filter: drop-shadow(0 14px 28px rgba(56, 189, 248, 0.40)); }
   .obs-focal-beam {
@@ -3549,16 +3156,11 @@ html[data-hud-intensity='minimal'] .vossan-wave-echo {
     animation: obs-beam-spin 3.2s linear infinite;
   }
   .obs-cta-header { padding: 1px; background: linear-gradient(135deg, rgba(237, 247, 255, 0.60), rgba(29, 107, 255, 0.52) 60%, rgba(6, 8, 13, 0.35)); }
-  .obs-cta-header:hover, .obs-cta-sm:hover { filter: brightness(1.08); }
+  .obs-cta-header:hover { filter: brightness(1.08); }
   .obs-cta:hover { filter: drop-shadow(0 16px 30px rgba(56, 189, 248, 0.46)); }
-  .obs-chamfer-sm:active, .obs-cta-header:active, .obs-cta:active, .obs-cta-sm:active, .obs-switch:active { transform: translateY(2px); }
+  .obs-cta-header:active, .obs-cta:active, .obs-switch:active { transform: translateY(2px); }
   .obs-cta-face { background: linear-gradient(155deg, #132A5C, #091530 52%, #050914); color: #F4FAFF; clip-path: var(--obs-c9); }
   .obs-cta-header > .obs-cta-face { background: linear-gradient(155deg, #0E1F45, #070C18); }
-  .obs-cta-sm {
-    background: linear-gradient(155deg, #1D6BFF, #1042B5); color: #F4FAFF; clip-path: var(--obs-c10);
-    box-shadow: inset 0 1px 0 rgba(237, 247, 255, 0.55), 0 8px 18px -6px rgba(29, 107, 255, 0.44);
-    transition: transform 120ms ease, filter 150ms ease;
-  }
 
   .obs-vfx-badge {
     position: fixed; z-index: 96; pointer-events: none; padding: var(--sp-micro) var(--sp-tight);
@@ -3568,9 +3170,14 @@ html[data-hud-intensity='minimal'] .vossan-wave-echo {
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .obs-runway-inner, .obs-runway-row::before, .obs-focus-dim, .obs-latch, .obs-actuator { transition: none !important; }
-    .obs-blade-wrap, .obs-switch, .obs-cta, .obs-cta-header, .obs-chamfer-sm, .obs-module-row { transition: none !important; transform: none !important; }
+    .obs-switch, .obs-cta, .obs-cta-header { transition: none !important; transform: none !important; }
     .obs-focal-beam { animation: none !important; transform: translate(-50%, -50%) rotate(42deg); }
     .obs-vfx-badge { animation: none !important; }
   }
 }
+
+@layer wx-fallback, wx;
+@layer wx-fallback {
+  .wx-root { opacity: 0; }
+}
+html[data-wx-css="failed"] .wx-root { opacity: 1; }

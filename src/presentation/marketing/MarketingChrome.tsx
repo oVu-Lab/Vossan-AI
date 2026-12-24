@@ -510,7 +510,8 @@ export const MarketingLayout: React.FC<{
   spotlight?: boolean;
   backdrop?: React.ReactNode;
   mainClassName?: string;
-}> = ({ children, onLaunch, spotlight = true, backdrop, mainClassName = '' }) => {
+  rootClassName?: string;
+}> = ({ children, onLaunch, spotlight = true, backdrop, mainClassName = '', rootClassName = '' }) => {
   const reducedMotion = useReducedMotionSafe();
 
   useEffect(() => {
@@ -565,7 +566,7 @@ export const MarketingLayout: React.FC<{
   }, [reducedMotion]);
 
   return (
-    <div className="obs-page relative min-h-screen flex flex-col text-[var(--obs-ink)] overflow-x-clip">
+    <div className={`obs-page relative min-h-screen flex flex-col text-[var(--obs-ink)] overflow-x-clip ${rootClassName}`.trim()}>
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[70] focus:px-4 focus:py-2 focus:bg-[var(--obs-l2-bg)] focus:text-[var(--obs-ink)]"

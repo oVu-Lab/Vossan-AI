@@ -123,3 +123,55 @@ test('WelcomePage renders cleanly under SSR renderToString', () => {
   assert.ok(html.includes('welcome-launch'), 'Expected SSR output to include welcome-launch');
   assert.ok(html.includes('<h1'), 'Expected SSR output to include an <h1> element');
 });
+
+test('welcome.css starts with @layer wx-fallback, wx; and scopes all style rules under .wx-root', () => {
+  const cssPath = path.join(WELCOME_SUBTREE_DIR, 'welcome.css');
+  const raw = fs.readFileSync(cssPath, 'utf8');
+  const stripped = raw.replace(/\/\*[\s\S]*?\*\//g, '').trim();
+  assert.ok(
+    stripped.startsWith('@layer wx-fallback, wx;'),
+    'welcome.css must start with @layer wx-fallback, wx;',
+  );
+  assert.ok(stripped.includes('@layer wx {'), 'welcome.css must wrap style rules in @layer wx { ... }');
+
+  // Verify every style selector (excluding @font-face, @keyframes, @property, @media, @layer) contains .wx-root
+  const violations: string[] = [];
+  let inLayerWx = false;
+  let depth = 0;
+  let skipBlockDepth = 0;
+  const body = stripped.replace(/^@layer\s+wx-fallback,\s*wx;\s*/, '');
+  const tokens = body.match(/([^{}]+)\{|\}/g) ?? [];
+  for (const tok of tokens) {
+    if (tok === '}') {
+      if (skipBlockDepth > 0 && depth === skipBlockDepth) skipBlockDepth = 0;
+      depth -= 1;
+      if (inLayerWx && depth === 0) inLayerWx = false;
+      continue;
+    }
+    const header = tok.slice(0, -1).trim();
+    depth += 1;
+    if (skipBlockDepth > 0) continue;
+    if (header === '@layer wx') {
+      inLayerWx = true;
+      continue;
+    }
+    if (/^@(?:font-face|keyframes|property)\b/.test(header)) {
+      skipBlockDepth = depth;
+      continue;
+    }
+    if (/^@(?:media|supports|container)\b/.test(header)) {
+      continue;
+    }
+    if (!inLayerWx) {
+      violations.push(`Unlayered rule outside @layer wx: ${header}`);
+      continue;
+    }
+    const selectors = header.split(',').map((s) => s.trim()).filter(Boolean);
+    for (const sel of selectors) {
+      if (!/(?:^|\s)\.wx-root(?=$|[\s.:#\[>+~])/.test(sel)) {
+        violations.push(`Unscoped selector in welcome.css: ${sel}`);
+      }
+    }
+  }
+  assert.deepEqual(violations, [], `welcome.css scope violations:\n${violations.join('\n')}`);
+});

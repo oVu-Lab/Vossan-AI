@@ -263,6 +263,10 @@ export default defineConfig(({ command, mode }) => {
     build: {
       manifest: true,
       rolldownOptions: {
+        input: {
+          main: path.resolve(import.meta.dirname, 'index.html'),
+          'welcome-css': path.resolve(import.meta.dirname, 'src/presentation/marketing/welcome/welcome.css'),
+        },
         output: {
           // Split stable third-party libraries into their own chunks so app-only
           // releases do not force users to re-download unchanged vendor code.

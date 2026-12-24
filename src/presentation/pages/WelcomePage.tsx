@@ -8,6 +8,7 @@ import { Seo } from '../seo/Seo';
 import { buildOrganizationJsonLd, buildSoftwareApplicationJsonLd, buildFaqJsonLd } from '../seo/structuredData';
 import { useMagnetic } from '../marketing/WelcomeHeroParts';
 import { trackMarketingEvent } from '../marketing/analytics';
+import { ensureWelcomeStylesheet } from '../marketing/welcome/routeStyles';
 import {
   FaqSection,
   FinalCtaSection,
@@ -38,6 +39,10 @@ export const WelcomePage: React.FC = () => {
     window.dispatchEvent(new Event('vossan:launch'));
   }, []);
 
+  useEffect(() => {
+    void ensureWelcomeStylesheet();
+  }, []);
+
   // Hash navigation (#faq, #modules, #demo) + deep link #launch from other public pages.
   useEffect(() => {
     const hash = location.hash.replace('#', '');
@@ -56,6 +61,7 @@ export const WelcomePage: React.FC = () => {
   return (
     <MarketingLayout
       onLaunch={handleLaunch}
+      rootClassName="wx-root"
       backdrop={
         <Suspense fallback={<div aria-hidden="true" className="obs-route-backdrop fixed inset-0 z-0" />}>
           <ObsidianPrismBackdrop />

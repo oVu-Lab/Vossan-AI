@@ -32,6 +32,27 @@ const routeElements = [
 ];
 
 const baseHtml = fs.readFileSync(path.join(dist, 'index.html'), 'utf8');
+const manifestPath = path.join(dist, '.vite/manifest.json');
+if (!fs.existsSync(manifestPath)) throw new Error('Vite manifest missing; build the app before prerendering.');
+const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+const welcomeCssEntry = Object.values(manifest).find(
+  (item) => item.src?.endsWith('presentation/marketing/welcome/welcome.css') || item.name === 'welcome-css',
+);
+const welcomeCssFile = welcomeCssEntry?.file?.endsWith('.css')
+  ? welcomeCssEntry.file
+  : welcomeCssEntry?.css?.[0];
+if (!welcomeCssFile) {
+  throw new Error('Could not resolve emitted welcome.css asset from dist/.vite/manifest.json');
+}
+const welcomeCssHref = `/${welcomeCssFile.replace(/^\/+/, '')}`;
+const wxMetaTag = `<meta name="wx-route-css" content="${welcomeCssHref}">`;
+const welcomeRouteCssLink = `<link rel="stylesheet" href="${welcomeCssHref}" data-route-css="welcome">`;
+
+// Update dist/index.html (SPA shell) with wx-route-css meta (never data-prerender)
+if (!baseHtml.includes('name="wx-route-css"')) {
+  fs.writeFileSync(path.join(dist, 'index.html'), baseHtml.replace('</head>', `    ${wxMetaTag}\n  </head>`));
+}
+
 const assetNames = fs.readdirSync(path.join(dist, 'assets'));
 const fontNames = [
   assetNames.find((name) => name.startsWith('plus-jakarta-sans-latin-wght-normal-') && name.endsWith('.woff2')),
@@ -41,7 +62,7 @@ if (fontNames.some((name) => !name)) throw new Error('Expected self-hosted Latin
 const fontPreloads = fontNames
   .map((name) => `<link rel="preload" href="/assets/${name}" as="font" type="font/woff2" crossorigin />`)
   .join('\n    ');
-const htmlTemplate = baseHtml.replace('</head>', `    ${fontPreloads}\n  </head>`);
+const htmlTemplate = baseHtml.replace('</head>', `    ${fontPreloads}\n    ${wxMetaTag}\n  </head>`);
 
 function extractPrerenderHead(markup) {
   const tags = [];
@@ -69,11 +90,15 @@ for (const route of PUBLIC_MARKETING_ROUTES) {
   );
   const { body, head } = extractPrerenderHead(rendered);
   if (!head.includes('data-prerender')) throw new Error(`No prerendered SEO head generated for ${route}`);
+  const routeSpecificHead = route === '/welcome' ? `${welcomeRouteCssLink}\n${head}` : head;
   const routeHtml = htmlTemplate
     .replace(/<title data-default-seo>[\s\S]*?<\/title>\s*/, '')
     .replace(/<meta data-default-seo[^>]*\/>\s*/g, '')
-    .replace('</head>', `${head}\n  </head>`)
+    .replace('</head>', `${routeSpecificHead}\n  </head>`)
     .replace('<div id="root"></div>', `<div id="root">${body}</div>`);
+  if (route !== '/welcome' && routeHtml.includes('data-route-css="welcome"')) {
+    throw new Error(`Unexpected welcome route stylesheet injected on ${route}`);
+  }
   const destination = path.join(dist, route.slice(1), 'index.html');
   fs.mkdirSync(path.dirname(destination), { recursive: true });
   fs.writeFileSync(destination, routeHtml);
