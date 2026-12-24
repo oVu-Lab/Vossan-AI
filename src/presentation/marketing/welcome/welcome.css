@@ -459,6 +459,29 @@
   .wx-root .obs-cta-sm:hover { filter: brightness(1.08); }
   .wx-root .obs-chamfer-sm:active, .wx-root .obs-cta-sm:active { transform: translateY(2px); }
 
+  /* Three-layer Hangar Stage & Impact Overlay (z=1 / z=35) */
+  .wx-root .wx-stage-canvas {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 400ms ease;
+  }
+  .wx-root .wx-stage-canvas[data-stage-ready='true'] {
+    opacity: 1;
+  }
+  .wx-root .wx-impact-canvas {
+    position: fixed;
+    inset: 0;
+    z-index: 35;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .wx-root .obs-runway-inner, .wx-root .obs-runway-row::before, .wx-root .obs-focus-dim, .wx-root .obs-latch, .wx-root .obs-actuator { transition: none !important; }
     .wx-root .obs-blade-wrap, .wx-root .obs-chamfer-sm, .wx-root .obs-module-row { transition: none !important; transform: none !important; }

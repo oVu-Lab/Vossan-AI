@@ -20,7 +20,7 @@ import {
   SocialProofSection,
 } from '../marketing/WelcomeSections';
 
-const ObsidianPrismBackdrop = React.lazy(() => import('../marketing/ObsidianPrismBackdrop'));
+const WelcomeStageHost = React.lazy(() => import('../marketing/welcome/stage/welcome-stage'));
 const MechaVfxLayer = React.lazy(() => import('../design-system/MechaVfxLayer'));
 
 const HERO_OUTCOMES = [
@@ -64,7 +64,7 @@ export const WelcomePage: React.FC = () => {
       rootClassName="wx-root"
       backdrop={
         <Suspense fallback={<div aria-hidden="true" className="obs-route-backdrop fixed inset-0 z-0" />}>
-          <ObsidianPrismBackdrop />
+          <WelcomeStageHost />
         </Suspense>
       }
     >
@@ -86,7 +86,7 @@ export const WelcomePage: React.FC = () => {
         className="obs-section obs-strata-void relative min-h-[88svh] flex items-center"
       >
         <div className="obs-strata-inner obs-stack-module grid lg:grid-cols-12 items-center">
-          <div className="obs-stack-pad lg:col-span-6 min-w-0 flex flex-col">
+          <div data-wx-contrast="true" className="obs-stack-pad lg:col-span-6 min-w-0 flex flex-col">
             <div className="obs-stack-group flex flex-wrap items-center">
               <span
                 data-testid="hero-anchor-slab"
