@@ -17,6 +17,7 @@ import { createPostChain, type PostChain } from './gl/postChain';
 import { createImpactOverlayController, type ImpactOverlayHandle } from './ImpactOverlay';
 import { QualityGovernor, resolveInitialQuality, type ResolvedQuality } from './qualityGovernor';
 import { createShaftBackdrop, type ShaftBackdropScene } from './scenes/shaftBackdrop';
+import { createVxCoreScene, type VxCoreScene } from './scenes/vxCore';
 import { installVerifyDriver, isVerifyMode, type WxVerifyStats } from './verifyDriver';
 import { ViewRegistry } from './viewRegistry';
 
@@ -115,6 +116,7 @@ export function startStageScheduler(opts: StageSchedulerOptions): StageScheduler
   let gl: OGLRenderingContext | null = null;
   let postChain: PostChain | null = null;
   let shaft: ShaftBackdropScene | null = null;
+  let vxCore: VxCoreScene | null = null;
   let impact: ImpactOverlayHandle | null = null;
   let governor: QualityGovernor | null = null;
   let resolved: ResolvedQuality = readQuality('');
@@ -195,6 +197,10 @@ export function startStageScheduler(opts: StageSchedulerOptions): StageScheduler
   };
 
   const disposeGl = () => {
+    if (vxCore) {
+      vxCore.dispose();
+      vxCore = null;
+    }
     if (shaft) {
       shaft.dispose();
       shaft = null;
@@ -248,6 +254,7 @@ export function startStageScheduler(opts: StageSchedulerOptions): StageScheduler
     stageCanvas.style.height = `${s.cssH}px`;
 
     shaft = createShaftBackdrop(gl);
+    vxCore = createVxCoreScene(gl, s.isMobile);
     postChain = createPostChain(gl, {
       width: s.bufW,
       height: s.bufH,
@@ -297,7 +304,7 @@ export function startStageScheduler(opts: StageSchedulerOptions): StageScheduler
     const pulseElapsed = timeSec - pulseStartSec;
     const pulseProgress = pulseElapsed >= 0 && pulseElapsed < 0.58 ? pulseElapsed / 0.58 : 0;
 
-    const igniteElapsed = timeSec - igniteStartSec;
+    const igniteElapsed = core.igniteAt !== null ? timeSec - core.igniteAt : timeSec - igniteStartSec;
     const kicker = igniteElapsed >= 0 && igniteElapsed < 1.2
       ? Math.sin(Math.min(1, igniteElapsed / 1.2) * Math.PI)
       : 0;
@@ -325,6 +332,31 @@ export function startStageScheduler(opts: StageSchedulerOptions): StageScheduler
     });
     shaft.mesh.draw({ camera: undefined });
 
+    // 1b. Render sculpted vxCore inside hero-core physical-pixel aligned scissor rect
+    const coreVp = viewRegistry.getViewport('hero-core', s.cssW, s.cssH, s.dpr * s.scale);
+    if (vxCore && coreVp) {
+      // Rebuild mobile/desktop LOD if viewport crosses 640px breakpoint
+      if (vxCore.isMobileLod !== s.isMobile) {
+        vxCore.dispose();
+        vxCore = createVxCoreScene(gl, s.isMobile);
+      }
+      vxCore.render({
+        viewport: coreVp,
+        bufferWidth: postChain.sceneTarget.width,
+        bufferHeight: postChain.sceneTarget.height,
+        dprScale: s.dpr * s.scale,
+        cssWidth: s.cssW,
+        timeSec,
+        dtSec,
+        darkMix,
+        core,
+        kickerIntensity: kicker,
+        igniteMix: kicker,
+        reducedMotion: isReducedMotion(),
+        verifyMode,
+      });
+    }
+
     // 2. Post-processing pyramid + ACES + Contrast Guard
     const contrast = viewRegistry.getContrastUniforms(s.cssW, s.cssH);
     postChain.render({
@@ -333,7 +365,7 @@ export function startStageScheduler(opts: StageSchedulerOptions): StageScheduler
       time: timeSec,
       contrastRects: contrast.data,
       contrastCount: contrast.count,
-      bloomBoost: 1 + kicker * 0.65 + core.charge * 0.35,
+      bloomBoost: 1 + kicker * 0.22 + core.charge * 0.14,
     });
 
     // 3. Impact Overlay (z=35)
@@ -495,10 +527,10 @@ export function startStageScheduler(opts: StageSchedulerOptions): StageScheduler
   }
 
   const getStats = (): WxVerifyStats => ({
-    triangles: 0,
+    triangles: vxCore?.triangles ?? 0,
     hdrFormat: postChain?.caps.format ?? 'rgba8',
     bloomPasses: postChain?.bloomPasses ?? 0,
-    coreAngleDeg: 18,
+    coreAngleDeg: vxCore?.currentOpenAngleDeg ?? 18,
     lastTime: lastRenderTimeSec,
   });
 
@@ -515,6 +547,9 @@ export function startStageScheduler(opts: StageSchedulerOptions): StageScheduler
     },
     setState: (patch) => {
       setCoreState(patch);
+    },
+    emitImpact: (event, atSeconds) => {
+      impact?.pushEvent(event, atSeconds ?? lastRenderTimeSec);
     },
     getStats,
   });

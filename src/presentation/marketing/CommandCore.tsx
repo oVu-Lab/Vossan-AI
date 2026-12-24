@@ -1,8 +1,14 @@
-import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { triggerMicroHaptic } from '../design-system/interactionCraft';
 import { useReducedMotionSafe } from '../design-system/motion';
 import { playInterfaceSound } from '../design-system/sound';
-
-const ObsidianCoreWebGL = lazy(() => import('./ObsidianCoreWebGL'));
+import { emitObsidianPulse } from './obsidianPulse';
+import {
+  emitStageImpact,
+  setCoreState,
+  subscribeFastScrolling,
+  useStageView,
+} from './welcome/stageBridge';
 
 export type VaultChannelId = 'habits' | 'focus' | 'level';
 
@@ -19,7 +25,7 @@ interface VaultChannel {
   detail: string;
   accent: string;
   accentLight: string;
-  coreTint: [number, number, number];
+  tone: 'cobalt' | 'ice' | 'ignite';
 }
 
 const CHANNELS: readonly VaultChannel[] = [
@@ -30,9 +36,9 @@ const CHANNELS: readonly VaultChannel[] = [
     value: '87%',
     subtitle: '21-day streak',
     detail: '5 of 5 daily anchors',
-    accent: '#38BDF8',
-    accentLight: '#0F52E8',
-    coreTint: [56, 189, 248],
+    accent: '#7FE8FF',
+    accentLight: '#0B6E8A',
+    tone: 'ice',
   },
   {
     id: 'focus',
@@ -41,9 +47,9 @@ const CHANNELS: readonly VaultChannel[] = [
     value: '2h 14m',
     subtitle: '4 deep sessions',
     detail: 'Zero distractions',
-    accent: '#00E599',
-    accentLight: '#047857',
-    coreTint: [0, 229, 153],
+    accent: '#4D82FF',
+    accentLight: '#1D4FE0',
+    tone: 'cobalt',
   },
   {
     id: 'level',
@@ -52,9 +58,9 @@ const CHANNELS: readonly VaultChannel[] = [
     value: 'LV 12',
     subtitle: 'Wayfinder · 68%',
     detail: '+320 XP this week',
-    accent: '#1D6BFF',
-    accentLight: '#0F52E8',
-    coreTint: [29, 107, 255],
+    accent: '#FF6A1A',
+    accentLight: '#C84306',
+    tone: 'ignite',
   },
 ];
 
@@ -66,16 +72,22 @@ const VERNIER_MARKS = Array.from({ length: 11 }, (_, idx) => ({
 export const CommandCore: React.FC<CommandCoreProps> = ({ poweredOn = true }) => {
   const reducedMotion = useReducedMotionSafe();
   const stageRef = useRef<HTMLDivElement>(null);
-  const pointerRef = useRef({ x: 0, y: 0, active: false });
+  const anchorRef = useRef<HTMLCanvasElement>(null);
+  const reticleRef = useRef<HTMLDivElement>(null);
 
   const [isOpen, setIsOpen] = useState(false);
   const [activeId, setActiveId] = useState<VaultChannelId>('habits');
-  const [pulseNonce, setPulseNonce] = useState(0);
+  const [fastScroll, setFastScroll] = useState(false);
   const [isDark, setIsDark] = useState(() =>
     typeof document !== 'undefined' ? document.documentElement.classList.contains('dark') : true,
   );
 
+  // Register transparent anchor canvas with lazy StageCanvas (zero static GL imports)
+  useStageView(anchorRef, 'hero-core', 'vxCore');
+
   const activeChannel = CHANNELS.find((c) => c.id === activeId) ?? CHANNELS[0];
+
+  useEffect(() => subscribeFastScrolling(setFastScroll), []);
 
   useEffect(() => {
     if (typeof document === 'undefined') return;
@@ -86,20 +98,31 @@ export const CommandCore: React.FC<CommandCoreProps> = ({ poweredOn = true }) =>
     return () => obs.disconnect();
   }, []);
 
+  // Sync core channel/cleave state to StageCanvas
+  useEffect(() => {
+    setCoreState({ channel: activeId, isOpen });
+  }, [activeId, isOpen]);
+
+  // Track fine pointers for vxCore yaw/pitch & delayed 160ms HUD lock-on bracket
   useEffect(() => {
     const el = stageRef.current;
     if (!el || reducedMotion || typeof window === 'undefined') return;
+    if (typeof window.matchMedia === 'function' && !window.matchMedia('(pointer: fine)').matches) return;
 
     const onMove = (e: PointerEvent) => {
       const r = el.getBoundingClientRect();
-      const nx = ((e.clientX - r.left) / Math.max(1, r.width)) * 2 - 1;
-      const ny = ((e.clientY - r.top) / Math.max(1, r.height)) * 2 - 1;
-      pointerRef.current.x = Math.max(-1, Math.min(1, nx));
-      pointerRef.current.y = Math.max(-1, Math.min(1, ny));
-      pointerRef.current.active = true;
+      const nx = Math.max(-1, Math.min(1, ((e.clientX - r.left) / Math.max(1, r.width)) * 2 - 1));
+      const ny = Math.max(-1, Math.min(1, ((e.clientY - r.top) / Math.max(1, r.height)) * 2 - 1));
+      setCoreState({ pointer: { x: nx, y: ny, active: true } });
+      if (reticleRef.current) {
+        reticleRef.current.style.transform = `translate3d(${(nx * 10).toFixed(1)}px, ${(ny * 8).toFixed(1)}px, 0)`;
+      }
     };
     const onLeave = () => {
-      pointerRef.current.active = false;
+      setCoreState({ pointer: { x: 0, y: 0, active: false } });
+      if (reticleRef.current) {
+        reticleRef.current.style.transform = 'translate3d(0, 0, 0)';
+      }
     };
 
     window.addEventListener('pointermove', onMove, { passive: true });
@@ -110,34 +133,56 @@ export const CommandCore: React.FC<CommandCoreProps> = ({ poweredOn = true }) =>
     };
   }, [reducedMotion]);
 
-  const fireVaultVfx = useCallback((el: HTMLElement | null, tier: 'routine' | 'ceremony', color: string) => {
-    const rect = el?.getBoundingClientRect() ?? stageRef.current?.getBoundingClientRect();
-    if (!rect) return;
-    const cx = rect.left + rect.width * 0.5;
-    const cy = rect.top + rect.height * 0.5;
-    window.dispatchEvent(new CustomEvent('vossan:obsidian-pulse', { detail: { clientX: cx, clientY: cy } }));
-    window.dispatchEvent(
-      new CustomEvent('vossan:mecha-vfx', {
-        detail: { x: cx, y: cy, color, tier },
-      }),
-    );
-  }, []);
+  const fireVaultVfx = useCallback(
+    (el: HTMLElement | null, tier: 'routine' | 'ceremony', ch: VaultChannel) => {
+      const rect = el?.getBoundingClientRect() ?? stageRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      const cx = rect.left + rect.width * 0.5;
+      const cy = rect.top + rect.height * 0.5;
+      const nx = cx / Math.max(1, window.innerWidth);
+      const ny = 1 - cy / Math.max(1, window.innerHeight);
+
+      emitObsidianPulse({ clientX: cx, clientY: cy });
+      emitStageImpact({
+        kind: tier === 'ceremony' ? 'shockwave' : 'slash',
+        originX: nx,
+        originY: ny,
+        targetX: 0.72,
+        targetY: 0.52,
+        tone: ch.tone,
+        intensity: tier === 'ceremony' ? 1 : 0.8,
+      });
+      if (tier === 'ceremony') {
+        emitStageImpact({ kind: 'impact', originX: nx, originY: ny, tone: ch.tone });
+      }
+      // Anchor click VFX burst at top edge of clicked blade so it never covers readout text
+      const burstY = rect.top + Math.min(8, rect.height * 0.12);
+      window.dispatchEvent(
+        new CustomEvent('vossan:mecha-vfx', {
+          detail: { x: cx, y: burstY, color: isDark ? ch.accent : ch.accentLight, tier },
+        }),
+      );
+    },
+    [isDark],
+  );
 
   const handleToggleMonolith = (e: React.MouseEvent<HTMLButtonElement>) => {
     const nextOpen = !isOpen;
     setIsOpen(nextOpen);
-    setPulseNonce((n) => n + 1);
+    setCoreState({ isOpen: nextOpen, channelNonce: Date.now() });
     playInterfaceSound(nextOpen ? 'burst' : 'toggle');
-    fireVaultVfx(e.currentTarget, nextOpen ? 'ceremony' : 'routine', isDark ? '#38BDF8' : '#0F52E8');
+    triggerMicroHaptic(nextOpen ? 'confirm' : 'detent', { reducedMotion });
+    fireVaultVfx(e.currentTarget, nextOpen ? 'ceremony' : 'routine', activeChannel);
   };
 
   const handleSelectChannel = (ch: VaultChannel, e: React.MouseEvent<HTMLButtonElement>) => {
     const wasClosed = !isOpen;
     setActiveId(ch.id);
     setIsOpen(true);
-    setPulseNonce((n) => n + 1);
+    setCoreState({ channel: ch.id, isOpen: true, channelNonce: Date.now() });
     playInterfaceSound(wasClosed ? 'burst' : 'confirm');
-    fireVaultVfx(e.currentTarget, wasClosed ? 'ceremony' : 'routine', isDark ? ch.accent : ch.accentLight);
+    triggerMicroHaptic('detent', { reducedMotion });
+    fireVaultVfx(e.currentTarget, wasClosed ? 'ceremony' : 'routine', ch);
   };
 
   const activeIdx = CHANNELS.findIndex((c) => c.id === activeId);
@@ -149,71 +194,65 @@ export const CommandCore: React.FC<CommandCoreProps> = ({ poweredOn = true }) =>
       ref={stageRef}
       data-testid="welcome-command-core"
       data-vault-open={isOpen ? 'true' : 'false'}
-      className={`relative mx-auto w-full max-w-md lg:max-w-[540px] select-none transition-opacity duration-300 ${
-        poweredOn ? 'opacity-100' : 'opacity-0'
-      }`}
+      data-wx-fast-scroll={fastScroll ? 'true' : 'false'}
+      className={`wx-core-wrap ${poweredOn ? 'opacity-100' : 'opacity-0'}`}
     >
-      {/* Top Optical Telemetry Bar (Cleanly above monolith silhouette — zero text collision!) */}
-      <div
-        data-testid="armor-vault-readout"
-        className="mb-1 flex items-end justify-between border-b border-[var(--obs-hairline)] pb-2.5"
-      >
-        <div className="flex flex-col">
-          <span className="obs-stack-tight inline-flex items-center font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--obs-accent)]">
+      {/* Top Optical Telemetry Readout */}
+      <div data-testid="armor-vault-readout" className="wx-core-readout">
+        <div className="wx-core-readout-left">
+          <span className="wx-mono-label">
             <span
               aria-hidden="true"
-              className="h-2 w-2 rounded-full"
-              style={{
-                backgroundColor: isOpen ? activeStroke : 'var(--obs-cobalt)',
-                boxShadow: `0 0 10px ${isOpen ? activeStroke : 'var(--obs-cobalt)'}`,
-              }}
+              className="wx-status-pip"
+              style={{ backgroundColor: isOpen ? activeStroke : 'var(--wx-cobalt)' }}
             />
-            <span>{isOpen ? `${activeChannel.label} · CLEAVED` : 'OBSIDIAN CORE · STANDBY'}</span>
+            <span>{isOpen ? `${activeChannel.label} · CLEAVED` : 'VX CORE · STANDBY'}</span>
           </span>
-          <span className="mt-0.5 font-mono text-[11px] font-medium text-[var(--obs-ink-secondary)]">
-            {isOpen ? `${activeChannel.subtitle} · ${activeChannel.detail}` : (
-              <>
-                <span className="sm:hidden">Tap monolith to cleave</span>
-                <span className="hidden sm:inline">Click monolith or channel latch to cleave core</span>
-              </>
-            )}
+          <span className="wx-core-sub">
+            {isOpen ? `${activeChannel.subtitle} · ${activeChannel.detail}` : 'Select core or channel blade'}
           </span>
         </div>
-        <span className="font-display text-2xl sm:text-3xl font-extrabold tabular-nums tracking-tight text-[var(--obs-ink)] leading-none">
-          {activeChannel.value}
-        </span>
+        <span className="wx-core-value">{activeChannel.value}</span>
       </div>
 
-      {/* Z-Plane 0: Open-Air Precision Optical Reticle & GPU Raymarched Cut-Obsidian Monolith */}
-      <div className="relative w-full obs-monolith-stage">
+      {/* Transparent 3D Viewport Anchor + Aspect-Safe CSS Corner Brackets & SVG Reticle */}
+      <div className="wx-monolith-bay">
+        {/* Crisp 90-degree CSS corner lock-on brackets (zero SVG squishing at any aspect ratio) */}
+        <div
+          ref={reticleRef}
+          aria-hidden="true"
+          className={`wx-reticle-brackets ${fastScroll ? 'wx-hud-dim' : ''}`}
+          style={{ ['--wx-reticle-col' as string]: activeStroke }}
+        >
+          <span className="wx-corner wx-corner-tl" />
+          <span className="wx-corner wx-corner-tr" />
+          <span className="wx-corner wx-corner-bl" />
+          <span className="wx-corner wx-corner-br" />
+        </div>
+
         <svg
           aria-hidden="true"
           viewBox="0 0 460 420"
-          className="pointer-events-none absolute inset-0 z-0 h-full w-full"
+          preserveAspectRatio="xMidYMid meet"
+          className={`wx-core-hud ${fastScroll ? 'wx-hud-dim' : ''}`}
         >
           <circle
             cx="230"
             cy="210"
             r="168"
             fill="none"
-            stroke="var(--obs-hairline)"
+            stroke="var(--wx-seam)"
+            strokeOpacity="0.38"
             strokeWidth="1"
             strokeDasharray="4 8"
+            vectorEffect="non-scaling-stroke"
           />
-          <line x1="20" y1="210" x2="430" y2="210" stroke="var(--obs-hairline)" strokeWidth="1" strokeDasharray="3 7" />
-          <line x1="230" y1="22" x2="230" y2="398" stroke="var(--obs-hairline)" strokeWidth="1" strokeDasharray="3 7" />
+          <line x1="20" y1="210" x2="430" y2="210" stroke="var(--wx-seam)" strokeOpacity="0.28" strokeWidth="1" strokeDasharray="3 7" vectorEffect="non-scaling-stroke" />
+          <line x1="230" y1="22" x2="230" y2="398" stroke="var(--wx-seam)" strokeOpacity="0.28" strokeWidth="1" strokeDasharray="3 7" vectorEffect="non-scaling-stroke" />
 
-          {/* Corner optical calibration brackets */}
-          <g stroke={activeStroke} strokeOpacity="0.58" strokeWidth="1.4" fill="none">
-            <polyline points="16,36 16,16 36,16" />
-            <polyline points="444,36 444,16 424,16" />
-            <polyline points="16,384 16,404 36,404" />
-            <polyline points="444,384 444,404 424,404" />
-          </g>
-
-          {/* Right-edge precision vernier scale */}
-          <g>
-            <line x1="444" y1="88" x2="444" y2="338" stroke="var(--obs-hairline)" strokeWidth="1" />
+          {/* Right-edge precision vernier graduation scale */}
+          <g className="wx-hud-vernier">
+            <line x1="444" y1="88" x2="444" y2="338" stroke="var(--wx-seam)" strokeOpacity="0.45" strokeWidth="1" vectorEffect="non-scaling-stroke" />
             {VERNIER_MARKS.map((m, idx) => (
               <line
                 key={idx}
@@ -221,62 +260,55 @@ export const CommandCore: React.FC<CommandCoreProps> = ({ poweredOn = true }) =>
                 y1={m.y}
                 x2="444"
                 y2={m.y}
-                stroke={m.major ? activeStroke : 'var(--obs-rim-muted)'}
-                strokeOpacity={m.major ? '0.82' : '0.40'}
-                strokeWidth={m.major ? '1.35' : '0.9'}
+                stroke={m.major ? activeStroke : 'var(--wx-seam)'}
+                strokeOpacity={m.major ? '0.82' : '0.42'}
+                strokeWidth={m.major ? '1.3' : '0.9'}
+                vectorEffect="non-scaling-stroke"
               />
             ))}
           </g>
         </svg>
 
-        {/* Z-Plane 1: Interactive GPU WebGL2 Raymarched Cut-Obsidian Monolith */}
         <button
           type="button"
           data-testid="armor-vault-trigger"
           aria-expanded={isOpen}
-          aria-label={isOpen ? 'Seal 3D obsidian monolith' : 'Unlock 3D obsidian monolith'}
+          aria-label={isOpen ? 'Seal 3D vxCore armor' : 'Cleave open 3D vxCore armor'}
           onClick={handleToggleMonolith}
-          className="relative z-10 block h-full w-full cursor-pointer bg-transparent focus-visible:outline-2 focus-visible:outline-[var(--obs-cryo)]"
+          className="wx-core-trigger"
         >
-          <Suspense fallback={<div className="h-full w-full" aria-hidden="true" />}>
-            <ObsidianCoreWebGL
-              isOpen={isOpen}
-              isDark={isDark}
-              coreTint={activeChannel.coreTint}
-              pulseNonce={pulseNonce}
-              reducedMotion={reducedMotion}
-              pointerRef={pointerRef}
-            />
-          </Suspense>
+          <canvas
+            ref={anchorRef}
+            data-testid="monolith-canvas"
+            data-webgl-core="true"
+            aria-hidden="true"
+            className="wx-core-anchor"
+          />
         </button>
       </div>
 
-      {/* Illuminated Optical Power Bus Connecting Core to Switchgear Dock */}
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 460 28"
-        className="pointer-events-none block h-7 w-full"
-      >
-        <path d="M 230 0 L 230 12 L 78 12 L 78 28" fill="none" stroke="var(--obs-hairline)" strokeWidth="1.2" />
-        <path d="M 230 0 L 230 28" fill="none" stroke="var(--obs-hairline)" strokeWidth="1.2" />
-        <path d="M 230 0 L 230 12 L 382 12 L 382 28" fill="none" stroke="var(--obs-hairline)" strokeWidth="1.2" />
+      {/* Optical Conduit Bus */}
+      <svg aria-hidden="true" viewBox="0 0 460 24" className="wx-core-bus">
+        <path d="M 230 0 L 230 10 L 78 10 L 78 24" fill="none" stroke="var(--wx-seam)" strokeOpacity="0.55" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+        <path d="M 230 0 L 230 24" fill="none" stroke="var(--wx-seam)" strokeOpacity="0.55" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+        <path d="M 230 0 L 230 10 L 382 10 L 382 24" fill="none" stroke="var(--wx-seam)" strokeOpacity="0.55" strokeWidth="1" vectorEffect="non-scaling-stroke" />
         <path
-          d={activeConduitX === 230 ? 'M 230 0 L 230 28' : `M 230 0 L 230 12 L ${activeConduitX} 12 L ${activeConduitX} 28`}
+          d={activeConduitX === 230 ? 'M 230 0 L 230 24' : `M 230 0 L 230 10 L ${activeConduitX} 10 L ${activeConduitX} 24`}
           fill="none"
           stroke={activeStroke}
-          strokeWidth={isOpen ? '2.2' : '1.5'}
-          strokeOpacity={isOpen ? '0.95' : '0.62'}
+          strokeWidth={isOpen ? '2' : '1.4'}
+          strokeOpacity={isOpen ? '0.95' : '0.68'}
+          vectorEffect="non-scaling-stroke"
         />
-        <circle cx="230" cy="12" r="2.8" fill={activeStroke} />
-        <circle cx={activeConduitX} cy="25" r="2.5" fill={activeStroke} />
+        <circle cx="230" cy="10" r="2.6" fill={activeStroke} />
+        <circle cx={activeConduitX} cy="21" r="2.4" fill={activeStroke} />
       </svg>
 
-      {/* Dedicated Illuminated Cleaved-Obsidian Switchgear Blade Dock */}
-      <div className="obs-stack-tight relative z-30 grid grid-cols-3 w-full">
+      {/* Channel Switchgear Blade Dock (3 segments, >= 44px touch targets) */}
+      <div className="wx-blade-dock">
         {CHANNELS.map((ch) => {
           const locked = isOpen && activeId === ch.id;
           const chColor = isDark ? ch.accent : ch.accentLight;
-          const indicatorColor = locked ? '#F4FAFF' : chColor;
           return (
             <button
               key={ch.id}
@@ -286,45 +318,24 @@ export const CommandCore: React.FC<CommandCoreProps> = ({ poweredOn = true }) =>
               data-active={locked ? 'true' : 'false'}
               aria-pressed={locked}
               onClick={(e) => handleSelectChannel(ch, e)}
-              className="obs-blade-wrap text-left cursor-pointer"
+              className={`wx-channel-blade ${locked ? 'is-locked' : ''}`}
             >
-              <span className="obs-blade-bevel obs-pointer-reactive">
-                <span className="obs-blade-face p-3">
-                  <span className="obs-stack-micro flex items-center justify-between">
-                    <span className="font-mono text-[9px] font-bold tracking-[0.16em] uppercase opacity-75">
-                      {ch.code}
-                    </span>
-                    <span
-                      aria-hidden="true"
-                      data-testid={`core-switch-led-${ch.id}`}
-                      className="h-2 w-2 shrink-0"
-                      style={{
-                        backgroundColor: indicatorColor,
-                        boxShadow: locked ? '0 0 10px #F4FAFF' : `0 0 6px ${indicatorColor}`,
-                      }}
-                    />
-                  </span>
-                  <span
-                    className="block mt-1 font-mono text-[10px] font-bold tracking-[0.14em] uppercase text-[var(--obs-accent)]"
-                    style={locked ? { color: '#F4FAFF' } : undefined}
-                  >
-                    {ch.label}
-                  </span>
-                  <span className="block mt-1.5 font-display text-base sm:text-lg font-extrabold tabular-nums leading-none">
-                    {ch.value}
-                  </span>
-                  <span
-                    aria-hidden="true"
-                    className="mt-2 block h-[2px] w-full"
-                    style={{
-                      background: locked
-                        ? 'linear-gradient(90deg, #EDF7FF, #38BDF8)'
-                        : `linear-gradient(90deg, ${chColor} 0%, transparent 85%)`,
-                      opacity: locked ? 1 : 0.48,
-                    }}
-                  />
-                </span>
+              <span className="wx-channel-top">
+                <span className="wx-channel-code">{ch.code}</span>
+                <span
+                  aria-hidden="true"
+                  data-testid={`core-switch-led-${ch.id}`}
+                  className="wx-channel-led"
+                  style={{ backgroundColor: locked ? '#FFFFFF' : chColor }}
+                />
               </span>
+              <span className="wx-channel-label">{ch.label}</span>
+              <span className="wx-channel-val">{ch.value}</span>
+              <span
+                aria-hidden="true"
+                className="wx-channel-bar"
+                style={{ backgroundColor: locked ? '#FFFFFF' : chColor, opacity: locked ? 0.95 : 0.45 }}
+              />
             </button>
           );
         })}

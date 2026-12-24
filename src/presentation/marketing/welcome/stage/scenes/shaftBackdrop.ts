@@ -106,16 +106,17 @@ void main() {
   float girderBand = smoothstep(0.24, 0.245, abs(girderCoord)) * (1.0 - smoothstep(0.42, 0.425, abs(girderCoord)));
   float girderEdge = aaLine(abs(girderCoord) - 0.242, 1.2) + aaLine(abs(girderCoord) - 0.422, 0.9) * 0.7;
 
-  // Vertical hangar elevator guide rails on right shaft wall
-  float railX1 = coreAnchor.x - mix(0.22, 0.34, u_isMobile);
-  float railX2 = coreAnchor.x + mix(0.21, 0.28, u_isMobile);
+  // Vertical hangar elevator guide rails on far right shaft wall (never collides with "87%" readout)
+  float railX1 = coreAnchor.x - mix(0.22, 0.36, u_isMobile);
+  float railX2 = mix(0.968, 0.962, u_isMobile);
   float railLine = aaLine(uv.x - railX1, 1.1) * 0.55 + aaLine(uv.x - railX2, 1.1) * 0.75;
 
-  // Stepped metric graduations along the primary right rail (one-in-two feel)
+  // Razor-crisp metric graduations along the primary right rail (engineering ruler ticks)
   float tickCell = fract(shaftY * 24.0);
-  float tickMajor = step(0.86, fract(shaftY * 6.0));
-  float tickBand = smoothstep(0.0, 0.08, tickCell) * (1.0 - smoothstep(0.18, 0.26, tickCell));
-  float railTick = tickBand * smoothstep(mix(0.014, 0.022, tickMajor), 0.002, abs(uv.x - railX2));
+  float tickMajor = step(0.84, fract(shaftY * 6.0));
+  float tickBand = aaLine(tickCell - 0.12, 1.05);
+  float tickHalfW = mix(0.0085, 0.0155, tickMajor);
+  float railTick = tickBand * (1.0 - smoothstep(tickHalfW - 0.0012, tickHalfW + 0.0008, abs(uv.x - railX2)));
 
   // Horizontal precision deck seam lines
   float colGrid = aaLine(fract(uv.x * 6.0) - 0.5, 0.6) * 0.16;
@@ -160,9 +161,9 @@ void main() {
   // Tight core depth cavity rim (no wide wash)
   float coreCavity = exp(-coreDist * coreDist * 9.5) * intensity;
   colDark += darkCobalt * coreCavity * (0.095 + 0.08 * u_charge);
-  // Kicker orange underglow (ignite only, <= 1.2s)
-  float lowerGlow = exp(-pow(uv.y - 0.05, 2.0) * 14.0) * exp(-pow(qa.x, 2.0) * 4.5);
-  colDark += darkIgnite * lowerGlow * (u_kicker * 0.72 + u_charge * 0.18);
+  // Tight kicker orange underglow (ignite only, <= 1.2s, strictly <= 1.5% orange area)
+  float lowerGlow = exp(-pow(uv.y - 0.14, 2.0) * 48.0) * exp(-pow(qa.x, 2.0) * 24.0);
+  colDark += darkIgnite * lowerGlow * (u_kicker * 0.07 + u_charge * 0.04);
 
   // Ceramic Light Composition (high-craft industrial ceramic, NOT inverted dark)
   vec3 colLight = mix(lightBase, lightPlate1, (1.0 - panelBand * 0.45) * 0.65 + verticalFalloff * 0.18);

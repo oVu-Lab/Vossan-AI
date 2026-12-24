@@ -1,4 +1,4 @@
-import type { CoreVisualState, WxTierCode } from '../stageBridge';
+import type { CoreVisualState, StageImpactEvent, WxTierCode } from '../stageBridge';
 
 export interface WxVerifyStats {
   triangles: number;
@@ -14,6 +14,7 @@ export interface WxVerifyHandle {
   tier: WxTierCode;
   contexts: number;
   setState: (patch: Partial<CoreVisualState>) => void;
+  emitImpact?: (event: StageImpactEvent, atSeconds?: number) => void;
   getStats: () => WxVerifyStats;
 }
 
@@ -24,6 +25,7 @@ export interface InstallVerifyDriverConfig {
   getContexts: () => number;
   renderAt: (seconds: number) => void;
   setState: (patch: Partial<CoreVisualState>) => void;
+  emitImpact?: (event: StageImpactEvent, atSeconds?: number) => void;
   getStats: () => WxVerifyStats;
 }
 
@@ -85,6 +87,7 @@ export function installVerifyDriver(config: InstallVerifyDriverConfig): () => vo
       return config.getContexts();
     },
     setState: config.setState,
+    emitImpact: config.emitImpact,
     getStats: config.getStats,
     stepTo: async (seconds: number): Promise<void> => {
       await config.ready;
