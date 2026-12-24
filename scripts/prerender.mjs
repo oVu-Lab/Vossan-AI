@@ -53,16 +53,38 @@ if (!baseHtml.includes('name="wx-route-css"')) {
   fs.writeFileSync(path.join(dist, 'index.html'), baseHtml.replace('</head>', `    ${wxMetaTag}\n  </head>`));
 }
 
-const assetNames = fs.readdirSync(path.join(dist, 'assets'));
-const fontNames = [
-  assetNames.find((name) => name.startsWith('plus-jakarta-sans-latin-wght-normal-') && name.endsWith('.woff2')),
-  assetNames.find((name) => name.startsWith('jetbrains-mono-latin-wght-normal-') && name.endsWith('.woff2')),
-];
-if (fontNames.some((name) => !name)) throw new Error('Expected self-hosted Latin font assets were not emitted.');
-const fontPreloads = fontNames
-  .map((name) => `<link rel="preload" href="/assets/${name}" as="font" type="font/woff2" crossorigin />`)
-  .join('\n    ');
-const htmlTemplate = baseHtml.replace('</head>', `    ${fontPreloads}\n    ${wxMetaTag}\n  </head>`);
+// Primary font preloads are owned exclusively by vite.config.ts preload-primary-fonts plugin.
+if (!baseHtml.includes('plus-jakarta-sans-latin-wght-normal-') || !baseHtml.includes('jetbrains-mono-latin-wght-normal-')) {
+  throw new Error('Expected primary font preloads from Vite preload-primary-fonts plugin in dist/index.html.');
+}
+const displayFontRel = 'fonts/saira-condensed-latin-700-normal.woff2';
+const displayFontAbs = path.join(dist, displayFontRel);
+if (!fs.existsSync(displayFontAbs)) {
+  throw new Error(`Expected self-hosted display font at dist/${displayFontRel}`);
+}
+if (fs.statSync(displayFontAbs).size > 25 * 1024) {
+  throw new Error(`Display font dist/${displayFontRel} exceeds 25 KB budget.`);
+}
+const displayFontPreload = `<link rel="preload" as="font" type="font/woff2" crossorigin href="/${displayFontRel}">`;
+const htmlTemplate = baseHtml.includes('name="wx-route-css"')
+  ? baseHtml
+  : baseHtml.replace('</head>', `    ${wxMetaTag}\n  </head>`);
+
+function assertUniqueFontPreloads(html, routeLabel) {
+  const hrefs = [...html.matchAll(/<link\b[^>]*rel="preload"[^>]*as="font"[^>]*href="([^"]+)"/g)].map((m) => m[1]);
+  const seen = new Set();
+  for (const href of hrefs) {
+    if (seen.has(href)) throw new Error(`Duplicate font preload ${href} on ${routeLabel}`);
+    seen.add(href);
+  }
+  const hasDisplay = hrefs.some((h) => h.includes('saira-condensed-latin-700-normal'));
+  if (routeLabel === '/welcome' && !hasDisplay) {
+    throw new Error('Missing Saira Condensed display font preload on /welcome');
+  }
+  if (routeLabel !== '/welcome' && hasDisplay) {
+    throw new Error(`Unexpected Saira Condensed display font preload on ${routeLabel}`);
+  }
+}
 
 function extractPrerenderHead(markup) {
   const tags = [];
@@ -90,7 +112,7 @@ for (const route of PUBLIC_MARKETING_ROUTES) {
   );
   const { body, head } = extractPrerenderHead(rendered);
   if (!head.includes('data-prerender')) throw new Error(`No prerendered SEO head generated for ${route}`);
-  const routeSpecificHead = route === '/welcome' ? `${welcomeRouteCssLink}\n${head}` : head;
+  const routeSpecificHead = route === '/welcome' ? `${welcomeRouteCssLink}\n${displayFontPreload}\n${head}` : head;
   const routeHtml = htmlTemplate
     .replace(/<title data-default-seo>[\s\S]*?<\/title>\s*/, '')
     .replace(/<meta data-default-seo[^>]*\/>\s*/g, '')
@@ -99,6 +121,7 @@ for (const route of PUBLIC_MARKETING_ROUTES) {
   if (route !== '/welcome' && routeHtml.includes('data-route-css="welcome"')) {
     throw new Error(`Unexpected welcome route stylesheet injected on ${route}`);
   }
+  assertUniqueFontPreloads(routeHtml, route);
   const destination = path.join(dist, route.slice(1), 'index.html');
   fs.mkdirSync(path.dirname(destination), { recursive: true });
   fs.writeFileSync(destination, routeHtml);
@@ -118,5 +141,6 @@ const notFoundHtml = htmlTemplate
   .replace('</head>', `${notFoundHead}\n  </head>`)
   .replace('<div id="root"></div>', `<div id="root">${notFoundBody}</div>`);
 fs.writeFileSync(path.join(dist, '404.html'), notFoundHtml);
+assertUniqueFontPreloads(notFoundHtml, '/404');
 
 console.log(`Prerendered ${PUBLIC_MARKETING_ROUTES.length} public routes and 404.html`);

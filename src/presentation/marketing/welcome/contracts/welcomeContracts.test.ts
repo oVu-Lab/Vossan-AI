@@ -10,6 +10,7 @@ import WelcomePage from '../../../pages/WelcomePage';
 import {
   ALL_BASELINE_TEST_IDS,
   ALL_BASELINE_TEST_ID_PREFIXES,
+  MARKETING_CHROME_PHASE2_TEST_IDS,
 } from './welcomeTestIds';
 
 const CURRENT_DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -61,7 +62,7 @@ test('all baseline data-testid contracts and data-vfx-xp-target exist in source 
   ];
   const corpus = readCorpus(files);
 
-  const missingIds = ALL_BASELINE_TEST_IDS.filter((id) => !corpus.includes(id));
+  const missingIds = [...ALL_BASELINE_TEST_IDS, ...MARKETING_CHROME_PHASE2_TEST_IDS].filter((id) => !corpus.includes(id));
   assert.deepEqual(missingIds, [], `Missing baseline data-testid values: ${missingIds.join(', ')}`);
 
   const missingPrefixes = ALL_BASELINE_TEST_ID_PREFIXES.filter((prefix) => !corpus.includes(prefix));
