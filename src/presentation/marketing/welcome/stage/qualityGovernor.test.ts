@@ -143,7 +143,7 @@ describe('resolveInitialQuality', () => {
     });
     assert.equal(mobileT2.tier, 't2');
     assert.equal(mobileT2.bloomLevels, 3);
-    assert.equal(mobileT2.renderScale, 0.75);
+    assert.equal(mobileT2.renderScale, 1);
     assert.equal(mobileT2.useAnamorphicStreak, false);
 
     const desktopT2 = resolveInitialQuality({

@@ -367,7 +367,10 @@ export class ViewRegistry {
       const el = sections[i];
       const rect = el.getBoundingClientRect();
       nextContrast.push({
-        id: el.getAttribute('data-wx-section') || el.id || `section-${i}`,
+        id:
+          el.getAttribute('data-wx-section') ||
+          el.id ||
+          (el.hasAttribute('data-wx-contrast') ? `contrast-${i}` : `section-${i}`),
         docLeft: rect.left + scrollX,
         docTop: rect.top + scrollY,
         width: rect.width,
@@ -474,14 +477,22 @@ export class ViewRegistry {
 
   private collectContrastElements(): HTMLElement[] {
     const found = new Set<HTMLElement>();
-    const marked = this.root.querySelectorAll<HTMLElement>('[data-wx-section]');
-    for (let i = 0; i < marked.length; i++) {
-      found.add(marked[i]);
+    const markedSections = this.root.querySelectorAll<HTMLElement>('[data-wx-section]');
+    for (let i = 0; i < markedSections.length; i++) {
+      found.add(markedSections[i]);
+    }
+    const contrastZones = this.root.querySelectorAll<HTMLElement>('[data-wx-contrast]');
+    for (let i = 0; i < contrastZones.length; i++) {
+      found.add(contrastZones[i]);
     }
     const children = this.root.children;
     for (let i = 0; i < children.length; i++) {
       const child = children[i];
-      if (child instanceof HTMLElement && child.tagName === 'SECTION') {
+      if (
+        child instanceof HTMLElement &&
+        child.tagName === 'SECTION' &&
+        !child.querySelector('[data-wx-contrast]')
+      ) {
         found.add(child);
       }
     }

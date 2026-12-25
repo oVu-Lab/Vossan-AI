@@ -17,11 +17,11 @@ export interface HeroHangarProps {
 }
 
 /**
- * Deck 0 — Launch Deck Hero Hangar.
- * Desktop (1440px): open sculptural layout over StageCanvas with D0 Saira Condensed 700
- * (>= 10x scale ratio vs 11px JetBrains Mono label), attached telemetry datum, and -12° slash horizon.
- * Mobile (390px): dedicated top vxCore bay (svh-bounded, zero 2.39:1 letterbox) + lower-third
- * solid ceramic/obsidian armor plate keeping H1 and primary CTA visible above the fold.
+ * Open Cyber-OS Lobby Hero.
+ * Desktop (1440px): asymmetric 2-column open layout over StageCanvas with zero wrapper
+ * boxes, Saira Condensed 700 display type (>= 10x vs 11px mono label), and thin oblique vein divider.
+ * Mobile (390px / 360px): compact top 3D prism + 3 mode wings + frameless gradient-scrimmed
+ * copy keeping H1, actions, and outcomes cleanly above the fold.
  */
 export const HeroHangar: React.FC<HeroHangarProps> = ({ onLaunch }) => {
   const magneticRef = useMagnetic<HTMLButtonElement>(6);
@@ -55,29 +55,31 @@ export const HeroHangar: React.FC<HeroHangarProps> = ({ onLaunch }) => {
 
   return (
     <section aria-labelledby="hero-title" className="wx-hero-deck">
-      <div data-wx-ghost-numeral="true" aria-hidden="true" className="wx-hero-ghost-num">
-        00
-      </div>
-
       <div className="wx-hero-grid">
-        {/* Left Reading Column (Protected by StageCanvas Contrast Guard) */}
+        {/* Left Reading Column (Open frameless layout, protected by StageCanvas Contrast Guard) */}
         <div data-wx-contrast="true" className="wx-hero-copy">
           <div className="wx-hero-datum-row">
             <span data-testid="hero-anchor-slab" className="wx-hero-badge">
               FREE · NO ACCOUNT
             </span>
-            <span className="wx-hero-sortie">
-              <span aria-hidden="true" className="wx-hero-sortie-tick" />
-              <span>SORTIE 00 · HANGAR DECK</span>
+            <span className="wx-hero-os-tag">
+              <span aria-hidden="true" className="wx-hero-os-pip" />
+              GAMIFIED PERSONAL OS
             </span>
           </div>
 
           <h1 id="hero-title" className="wx-hero-h1">
             {beforeHighlight}
-            <span className="wx-hero-accent">heads-up{afterHighlight}</span>
+            <span className="wx-hero-accent">
+              <span className="wx-hero-nowrap">heads-up</span>
+              {afterHighlight}
+            </span>
           </h1>
 
-          <p className="wx-hero-sub">{POSITIONING.sub}</p>
+          <p className="wx-hero-sub">
+            <span className="wx-hero-sub-full">{POSITIONING.sub}</span>
+            <span className="wx-hero-sub-short">Free, local-first OS for habits, focus, goals &amp; growth.</span>
+          </p>
 
           <div ref={launchWrapRef} className="wx-hero-actions">
             <LaunchCta
@@ -109,13 +111,13 @@ export const HeroHangar: React.FC<HeroHangarProps> = ({ onLaunch }) => {
           </ul>
         </div>
 
-        {/* Right Hangar Bay: Transparent Anchor for Sculpted vxCore + SVG HUD */}
+        {/* Right Open Stage: Transparent Anchor for 3D Energy Prism + Mode Wings */}
         <div data-command-core="true" className="wx-hero-core-slot">
           <CommandCore poweredOn />
         </div>
       </div>
 
-      {/* -12° Slash Horizon separating Deck 0 Launch Bay from Deck 1 Ops Room */}
+      {/* Ultra-thin glowing oblique optical vein separating lobby from #demo */}
       <div aria-hidden="true" className="wx-slash-horizon">
         <div className="wx-slash-horizon-line" />
       </div>

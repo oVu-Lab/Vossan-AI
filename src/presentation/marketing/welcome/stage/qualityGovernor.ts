@@ -85,7 +85,7 @@ export function resolveInitialQuality(env: InitialQualityEnv): ResolvedQuality {
     verifyMode = true;
     governorEnabled = false;
     if (tier === 't2' && isMobile) {
-      renderScale = 0.75;
+      renderScale = 1;
     }
   } else if (params.get('vfx') === 'off' || env.reducedMotion) {
     tier = 't0s';
@@ -111,7 +111,7 @@ export function resolveInitialQuality(env: InitialQualityEnv): ResolvedQuality {
     } else {
       dpr = clampDpr(env.devicePixelRatio);
       if (tier === 't2' && isMobile) {
-        renderScale = 0.75;
+        renderScale = 1;
       }
     }
 

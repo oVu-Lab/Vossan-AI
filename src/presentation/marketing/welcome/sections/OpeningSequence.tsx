@@ -1,10 +1,10 @@
 import React, { useEffect, useRef } from 'react';
 
 /**
- * z-index: 36 cinematic Hangar Bay opening shutter frame.
- * SSR outputs the fully retracted, transparent end-state so the Hero H1 is
- * immediately visible at opacity: 1 on frame 0 with zero occlusion.
- * Client lazily imports `../fx/welcome-fx` to play the <= 1.6s WAAPI opening.
+ * z-index: 36 Cyber-OS optical ignition layer.
+ * SSR outputs the transparent end-state so the Hero H1 is immediately
+ * visible at opacity: 1 on frame 0 with zero covering shutters.
+ * Client lazily imports `../fx/welcome-fx` to play the <= 700ms WAAPI ignition.
  */
 export const OpeningSequence: React.FC = () => {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -33,8 +33,6 @@ export const OpeningSequence: React.FC = () => {
 
   return (
     <div ref={rootRef} data-wx-opening="true" aria-hidden="true" className="wx-opening-layer">
-      <div data-wx-shutter="top" className="wx-opening-shutter wx-opening-shutter-top" />
-      <div data-wx-shutter="bottom" className="wx-opening-shutter wx-opening-shutter-bottom" />
       <div data-wx-scanline="true" className="wx-opening-scanline" />
       <div data-wx-sweep="true" className="wx-opening-sweep" />
     </div>

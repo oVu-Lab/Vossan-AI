@@ -5,10 +5,7 @@ const FULLSCREEN_VERT = `#version 300 es
 in vec2 position;
 in vec2 uv;
 out vec2 vUv;
-void main() {
-  vUv = uv;
-  gl_Position = vec4(position, 0.0, 1.0);
-}
+void main(){vUv=uv;gl_Position=vec4(position,0.0,1.0);}
 `;
 
 const BRIGHT_PASS_FRAG = `#version 300 es
@@ -18,14 +15,13 @@ out vec4 fragColor;
 uniform sampler2D tMap;
 uniform float u_threshold;
 uniform float u_knee;
-
-void main() {
-  vec3 c = texture(tMap, vUv).rgb;
-  float lum = max(c.r, max(c.g, c.b));
-  float soft = clamp(lum - u_threshold + u_knee, 0.0, 2.0 * u_knee);
-  soft = soft * soft / max(4.0 * u_knee, 1e-4);
-  float contrib = max(soft, lum - u_threshold) / max(lum, 1e-4);
-  fragColor = vec4(c * max(contrib, 0.0), 1.0);
+void main(){
+vec3 c=texture(tMap,vUv).rgb;
+float lum=max(c.r,max(c.g,c.b));
+float soft=clamp(lum-u_threshold+u_knee,0.0,2.0*u_knee);
+soft=soft*soft/max(4.0*u_knee,1e-4);
+float contrib=max(soft,lum-u_threshold)/max(lum,1e-4);
+fragColor=vec4(c*max(contrib,0.0),1.0);
 }
 `;
 
@@ -36,15 +32,14 @@ out vec4 fragColor;
 uniform sampler2D tMap;
 uniform vec2 u_texelSize;
 uniform float u_offset;
-
-void main() {
-  vec2 o = u_texelSize * u_offset;
-  vec3 sum = texture(tMap, vUv).rgb * 4.0;
-  sum += texture(tMap, vUv - o).rgb;
-  sum += texture(tMap, vUv + o).rgb;
-  sum += texture(tMap, vUv + vec2(o.x, -o.y)).rgb;
-  sum += texture(tMap, vUv + vec2(-o.x, o.y)).rgb;
-  fragColor = vec4(sum * 0.125, 1.0);
+void main(){
+vec2 o=u_texelSize*u_offset;
+vec3 sum=texture(tMap,vUv).rgb*4.0;
+sum+=texture(tMap,vUv-o).rgb;
+sum+=texture(tMap,vUv+o).rgb;
+sum+=texture(tMap,vUv+vec2(o.x,-o.y)).rgb;
+sum+=texture(tMap,vUv+vec2(-o.x,o.y)).rgb;
+fragColor=vec4(sum*0.125,1.0);
 }
 `;
 
@@ -55,18 +50,17 @@ out vec4 fragColor;
 uniform sampler2D tMap;
 uniform vec2 u_texelSize;
 uniform float u_offset;
-
-void main() {
-  vec2 o = u_texelSize * u_offset;
-  vec3 sum = texture(tMap, vUv + vec2(-o.x * 2.0, 0.0)).rgb;
-  sum += texture(tMap, vUv + vec2(-o.x, o.y)).rgb * 2.0;
-  sum += texture(tMap, vUv + vec2(0.0, o.y * 2.0)).rgb;
-  sum += texture(tMap, vUv + vec2(o.x, o.y)).rgb * 2.0;
-  sum += texture(tMap, vUv + vec2(o.x * 2.0, 0.0)).rgb;
-  sum += texture(tMap, vUv + vec2(o.x, -o.y)).rgb * 2.0;
-  sum += texture(tMap, vUv + vec2(0.0, -o.y * 2.0)).rgb;
-  sum += texture(tMap, vUv + vec2(-o.x, -o.y)).rgb * 2.0;
-  fragColor = vec4(sum / 12.0, 1.0);
+void main(){
+vec2 o=u_texelSize*u_offset;
+vec3 sum=texture(tMap,vUv+vec2(-o.x*2.0,0.0)).rgb;
+sum+=texture(tMap,vUv+vec2(-o.x,o.y)).rgb*2.0;
+sum+=texture(tMap,vUv+vec2(0.0,o.y*2.0)).rgb;
+sum+=texture(tMap,vUv+vec2(o.x,o.y)).rgb*2.0;
+sum+=texture(tMap,vUv+vec2(o.x*2.0,0.0)).rgb;
+sum+=texture(tMap,vUv+vec2(o.x,-o.y)).rgb*2.0;
+sum+=texture(tMap,vUv+vec2(0.0,-o.y*2.0)).rgb;
+sum+=texture(tMap,vUv+vec2(-o.x,-o.y)).rgb*2.0;
+fragColor=vec4(sum/12.0,1.0);
 }
 `;
 
@@ -76,112 +70,18 @@ in vec2 vUv;
 out vec4 fragColor;
 uniform sampler2D tMap;
 uniform vec2 u_texelSize;
-
-void main() {
-  vec2 stepX = vec2(u_texelSize.x * 2.5, 0.0);
-  vec3 sum = texture(tMap, vUv).rgb * 0.28;
-  sum += (texture(tMap, vUv + stepX).rgb + texture(tMap, vUv - stepX).rgb) * 0.20;
-  sum += (texture(tMap, vUv + stepX * 2.0).rgb + texture(tMap, vUv - stepX * 2.0).rgb) * 0.11;
-  sum += (texture(tMap, vUv + stepX * 3.5).rgb + texture(tMap, vUv - stepX * 3.5).rgb) * 0.05;
-  // Subtle cobalt-ice anamorphic tint
-  fragColor = vec4(sum * vec3(0.68, 0.86, 1.15), 1.0);
+void main(){
+vec2 stepX=vec2(u_texelSize.x*2.5,0.0);
+vec3 sum=texture(tMap,vUv).rgb*0.28;
+sum+=(texture(tMap,vUv+stepX).rgb+texture(tMap,vUv-stepX).rgb)*0.20;
+sum+=(texture(tMap,vUv+stepX*2.0).rgb+texture(tMap,vUv-stepX*2.0).rgb)*0.11;
+sum+=(texture(tMap,vUv+stepX*3.5).rgb+texture(tMap,vUv-stepX*3.5).rgb)*0.05;
+fragColor=vec4(sum*vec3(0.68,0.86,1.15),1.0);
 }
 `;
 
 const COMPOSITE_FRAG = `#version 300 es
-precision highp float;
-in vec2 vUv;
-out vec4 fragColor;
-
-uniform sampler2D tScene;
-uniform sampler2D tBloom;
-uniform sampler2D tStreak;
-uniform vec2 u_resolution;
-uniform float u_bloomStrength;
-uniform float u_streakStrength;
-uniform float u_useChromatic;
-uniform float u_darkMix;
-uniform float u_highContrast;
-uniform float u_time;
-uniform vec4 u_contrastRects[8];
-uniform int u_contrastCount;
-
-vec3 acesFilm(vec3 x) {
-  const float a = 2.51;
-  const float b = 0.03;
-  const float c = 2.43;
-  const float d = 0.59;
-  const float e = 0.14;
-  return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
-}
-
-float grain(vec2 coord) {
-  return fract(sin(dot(coord, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
-}
-
-float contrastMask(vec2 uv) {
-  vec2 feather = 28.0 / max(u_resolution, vec2(1.0));
-  float m = 0.0;
-  for (int i = 0; i < 8; i++) {
-    if (i >= u_contrastCount) break;
-    vec4 r = u_contrastRects[i];
-    float insideX = smoothstep(r.x - feather.x, r.x + feather.x * 0.25, uv.x)
-                  * (1.0 - smoothstep(r.z - feather.x * 0.25, r.z + feather.x, uv.x));
-    float insideY = smoothstep(r.y - feather.y, r.y + feather.y * 0.25, uv.y)
-                  * (1.0 - smoothstep(r.w - feather.y * 0.25, r.w + feather.y, uv.y));
-    m = max(m, insideX * insideY);
-  }
-  return m;
-}
-
-void main() {
-  vec2 centered = vUv - 0.5;
-  float edge = dot(centered, centered);
-
-  // Subtle edge-only chromatic aberration (<= 1.5px), disabled on T1
-  vec2 caOffset = centered * (1.25 / max(u_resolution.x, 1.0)) * (edge * 3.2) * u_useChromatic;
-  vec3 sceneCol;
-  if (u_useChromatic > 0.5) {
-    sceneCol.r = texture(tScene, vUv + caOffset).r;
-    sceneCol.g = texture(tScene, vUv).g;
-    sceneCol.b = texture(tScene, vUv - caOffset).b;
-  } else {
-    sceneCol = texture(tScene, vUv).rgb;
-  }
-
-  float guard = contrastMask(vUv);
-  float bloomAtten = (1.0 - guard) * (1.0 - u_highContrast * 0.85);
-
-  vec3 bloom = texture(tBloom, vUv).rgb * u_bloomStrength * bloomAtten;
-  vec3 streak = texture(tStreak, vUv).rgb * u_streakStrength * bloomAtten;
-  vec3 hdr = sceneCol + bloom + streak;
-
-  // Tone-map dark obsidian with ACES filmic; keep ceramic light mode true to palette
-  vec3 mappedDark = acesFilm(hdr * 1.12);
-  vec3 mappedLight = mix(hdr, acesFilm(hdr), 0.22);
-  vec3 color = mix(mappedLight, mappedDark, u_darkMix);
-
-  // Contrast Guard: clamp luminance & remove blue haze behind [data-wx-contrast] reading zones
-  float darkGuardStrength = guard * (0.72 + 0.28 * u_highContrast);
-  vec3 darkClampTarget = vec3(0.0196, 0.0275, 0.0431); // #05070B
-  float lightGuardStrength = guard * (0.58 + 0.36 * u_highContrast);
-  vec3 lightClampTarget = vec3(0.9333, 0.9412, 0.9255); // #EEF0EC
-
-  vec3 guardedDark = mix(color, min(color, darkClampTarget * 1.45), darkGuardStrength);
-  vec3 guardedLight = mix(color, mix(color, lightClampTarget, 0.65), lightGuardStrength);
-  color = mix(guardedLight, guardedDark, u_darkMix);
-
-  // Subtle architectural vignette (stronger in dark mode)
-  float vig = 1.0 - smoothstep(0.32, 0.96, edge * 1.55);
-  color *= mix(mix(0.96, 1.0, vig), mix(0.76, 1.0, vig), u_darkMix);
-
-  // Fine deterministic grain (negligible on light ceramic)
-  float gAmt = mix(0.004, 0.014, u_darkMix);
-  color += grain(gl_FragCoord.xy + fract(u_time) * 17.0) * gAmt;
-
-  fragColor = vec4(clamp(color, 0.0, 1.0), 1.0);
-}
-`;
+precision highp float;in vec2 vUv;out vec4 fragColor;uniform sampler2D tScene,tBloom,tStreak;uniform vec2 u_resolution;uniform float u_bloomStrength,u_streakStrength,u_useChromatic,u_darkMix,u_highContrast,u_time;uniform vec4 u_contrastRects[8];uniform int u_contrastCount;vec3 acesFilm(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}float grain(vec2 c){return fract(sin(dot(c,vec2(12.9898,78.233)))*43758.5453)-.5;}float contrastMask(vec2 uv){vec2 f=28./max(u_resolution,vec2(1.));float m=0.;for(int i=0;i<8;i++){if(i>=u_contrastCount)break;vec4 r=u_contrastRects[i];float x=smoothstep(r.x-f.x,r.x+f.x*.25,uv.x)*(1.-smoothstep(r.z-f.x*.25,r.z+f.x,uv.x));float y=smoothstep(r.y-f.y,r.y+f.y*.25,uv.y)*(1.-smoothstep(r.w-f.y*.25,r.w+f.y,uv.y));m=max(m,x*y);}return m;}vec3 fxaa(vec2 uv){vec2 t=1./max(u_resolution,vec2(1.));vec3 c=texture(tScene,uv).rgb,n=texture(tScene,uv+vec2(0.,t.y)).rgb,s=texture(tScene,uv-vec2(0.,t.y)).rgb,e=texture(tScene,uv+vec2(t.x,0.)).rgb,w=texture(tScene,uv-vec2(t.x,0.)).rgb,lw=vec3(.299,.587,.114);float lc=dot(c,lw),ln=dot(n,lw),ls=dot(s,lw),le=dot(e,lw),ll=dot(w,lw),r=max(lc,max(max(ln,ls),max(le,ll)))-min(lc,min(min(ln,ls),min(le,ll)));if(r<.055)return c;vec2 g=vec2(abs(ln-ls)+abs(ln+ls-2.*lc),abs(le-ll)+abs(le+ll-2.*lc));vec3 o=g.x>g.y?(e+w)*.5:(g.y>g.x?(n+s)*.5:(n+s+e+w)*.25);return mix(c,o,clamp((r-.055)/max(r,.055),0.,1.)*.62);}void main(){vec2 ct=vUv-.5;float ed=dot(ct,ct);vec2 ca=ct*(1.25/max(u_resolution.x,1.))*(ed*3.2)*u_useChromatic;vec3 sc=fxaa(vUv);if(u_useChromatic>.5){float cm=smoothstep(.02,.25,ed);sc.r=mix(sc.r,texture(tScene,vUv+ca).r,cm);sc.b=mix(sc.b,texture(tScene,vUv-ca).b,cm);}float gd=contrastMask(vUv),ba=(1.-gd)*(1.-u_highContrast*.85);vec3 hdr=sc+texture(tBloom,vUv).rgb*u_bloomStrength*ba+texture(tStreak,vUv).rgb*u_streakStrength*ba;vec3 col=mix(mix(hdr,acesFilm(hdr),.22),acesFilm(hdr*1.12),u_darkMix);float dg=gd*(.72+.28*u_highContrast),lg=gd*(.58+.36*u_highContrast);col=mix(mix(col,mix(col,vec3(.9333,.9412,.9255),.65),lg),mix(col,min(col,vec3(.0196,.0275,.0431)*1.45),dg),u_darkMix);float vg=1.-smoothstep(.32,.96,ed*1.55);col*=mix(mix(.96,1.,vg),mix(.76,1.,vg),u_darkMix);col+=grain(gl_FragCoord.xy+fract(u_time)*17.)*mix(.004,.014,u_darkMix);fragColor=vec4(clamp(col,0.,1.),1.);}`;
 
 export interface PostChainOptions {
   width: number;

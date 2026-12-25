@@ -31,7 +31,7 @@ interface VaultChannel {
 const CHANNELS: readonly VaultChannel[] = [
   {
     id: 'habits',
-    code: 'CH-01',
+    code: '01',
     label: 'HABITS',
     value: '87%',
     subtitle: '21-day streak',
@@ -42,7 +42,7 @@ const CHANNELS: readonly VaultChannel[] = [
   },
   {
     id: 'focus',
-    code: 'CH-02',
+    code: '02',
     label: 'FOCUS',
     value: '2h 14m',
     subtitle: '4 deep sessions',
@@ -53,7 +53,7 @@ const CHANNELS: readonly VaultChannel[] = [
   },
   {
     id: 'level',
-    code: 'CH-03',
+    code: '03',
     label: 'LEVEL',
     value: 'LV 12',
     subtitle: 'Wayfinder · 68%',
@@ -64,16 +64,10 @@ const CHANNELS: readonly VaultChannel[] = [
   },
 ];
 
-const VERNIER_MARKS = Array.from({ length: 11 }, (_, idx) => ({
-  y: 92 + idx * 24,
-  major: idx % 2 === 0,
-}));
-
 export const CommandCore: React.FC<CommandCoreProps> = ({ poweredOn = true }) => {
   const reducedMotion = useReducedMotionSafe();
   const stageRef = useRef<HTMLDivElement>(null);
   const anchorRef = useRef<HTMLCanvasElement>(null);
-  const reticleRef = useRef<HTMLDivElement>(null);
 
   const [isOpen, setIsOpen] = useState(false);
   const [activeId, setActiveId] = useState<VaultChannelId>('habits');
@@ -98,12 +92,12 @@ export const CommandCore: React.FC<CommandCoreProps> = ({ poweredOn = true }) =>
     return () => obs.disconnect();
   }, []);
 
-  // Sync core channel/cleave state to StageCanvas
+  // Sync active channel and prism state to StageCanvas
   useEffect(() => {
     setCoreState({ channel: activeId, isOpen });
   }, [activeId, isOpen]);
 
-  // Track fine pointers for vxCore yaw/pitch & delayed 160ms HUD lock-on bracket
+  // Track fine pointers for prism yaw/pitch response on desktop
   useEffect(() => {
     const el = stageRef.current;
     if (!el || reducedMotion || typeof window === 'undefined') return;
@@ -114,15 +108,9 @@ export const CommandCore: React.FC<CommandCoreProps> = ({ poweredOn = true }) =>
       const nx = Math.max(-1, Math.min(1, ((e.clientX - r.left) / Math.max(1, r.width)) * 2 - 1));
       const ny = Math.max(-1, Math.min(1, ((e.clientY - r.top) / Math.max(1, r.height)) * 2 - 1));
       setCoreState({ pointer: { x: nx, y: ny, active: true } });
-      if (reticleRef.current) {
-        reticleRef.current.style.transform = `translate3d(${(nx * 10).toFixed(1)}px, ${(ny * 8).toFixed(1)}px, 0)`;
-      }
     };
     const onLeave = () => {
       setCoreState({ pointer: { x: 0, y: 0, active: false } });
-      if (reticleRef.current) {
-        reticleRef.current.style.transform = 'translate3d(0, 0, 0)';
-      }
     };
 
     window.addEventListener('pointermove', onMove, { passive: true });
@@ -133,37 +121,44 @@ export const CommandCore: React.FC<CommandCoreProps> = ({ poweredOn = true }) =>
     };
   }, [reducedMotion]);
 
-  const fireVaultVfx = useCallback(
+  const fireChannelVfx = useCallback(
     (el: HTMLElement | null, tier: 'routine' | 'ceremony', ch: VaultChannel) => {
-      const rect = el?.getBoundingClientRect() ?? stageRef.current?.getBoundingClientRect();
-      if (!rect) return;
-      const cx = rect.left + rect.width * 0.5;
-      const cy = rect.top + rect.height * 0.5;
-      const nx = cx / Math.max(1, window.innerWidth);
-      const ny = 1 - cy / Math.max(1, window.innerHeight);
+      if (typeof window === 'undefined') return;
+      const vw = Math.max(1, window.innerWidth);
+      const vh = Math.max(1, window.innerHeight);
+      const isMobile = vw < 640;
 
-      emitObsidianPulse({ clientX: cx, clientY: cy });
+      const anchorRect = anchorRef.current?.getBoundingClientRect();
+      const hasAnchor = anchorRect && anchorRect.width > 0 && anchorRect.height > 0;
+      const fallbackTargetX = isMobile ? 0.5 : 0.7;
+      const fallbackTargetY = isMobile ? 0.3 : 0.5;
+      const targetCx = hasAnchor ? anchorRect.left + anchorRect.width * 0.5 : fallbackTargetX * vw;
+      const targetCy = hasAnchor ? anchorRect.top + anchorRect.height * 0.5 : (1 - fallbackTargetY) * vh;
+      const targetX = hasAnchor ? targetCx / vw : fallbackTargetX;
+      const targetY = hasAnchor ? 1 - targetCy / vh : fallbackTargetY;
+
+      const originRect = el?.getBoundingClientRect() ?? stageRef.current?.getBoundingClientRect();
+      const originCx = originRect ? originRect.left + originRect.width * 0.74 : targetCx;
+      const originCy = originRect ? originRect.top + 3 : targetCy;
+      const originX = originCx / vw;
+      const originY = 1 - originCy / vh;
+
+      emitObsidianPulse({ clientX: targetCx, clientY: targetCy });
       emitStageImpact({
-        kind: tier === 'ceremony' ? 'shockwave' : 'slash',
-        originX: nx,
-        originY: ny,
-        targetX: 0.72,
-        targetY: 0.52,
+        kind: 'slash',
+        originX,
+        originY,
+        targetX,
+        targetY,
         tone: ch.tone,
-        intensity: tier === 'ceremony' ? 1 : 0.8,
+        intensity: tier === 'ceremony' ? 1 : 0.85,
       });
       if (tier === 'ceremony') {
-        emitStageImpact({ kind: 'impact', originX: nx, originY: ny, tone: ch.tone });
+        emitStageImpact({ kind: 'shockwave', originX: targetX, originY: targetY, tone: ch.tone });
+        emitStageImpact({ kind: 'impact', originX: targetX, originY: targetY, tone: ch.tone });
       }
-      // Anchor click VFX burst at top edge of clicked blade so it never covers readout text
-      const burstY = rect.top + Math.min(8, rect.height * 0.12);
-      window.dispatchEvent(
-        new CustomEvent('vossan:mecha-vfx', {
-          detail: { x: cx, y: burstY, color: isDark ? ch.accent : ch.accentLight, tier },
-        }),
-      );
     },
-    [isDark],
+    [],
   );
 
   const handleToggleMonolith = (e: React.MouseEvent<HTMLButtonElement>) => {
@@ -172,7 +167,7 @@ export const CommandCore: React.FC<CommandCoreProps> = ({ poweredOn = true }) =>
     setCoreState({ isOpen: nextOpen, channelNonce: Date.now() });
     playInterfaceSound(nextOpen ? 'burst' : 'toggle');
     triggerMicroHaptic(nextOpen ? 'confirm' : 'detent', { reducedMotion });
-    fireVaultVfx(e.currentTarget, nextOpen ? 'ceremony' : 'routine', activeChannel);
+    fireChannelVfx(e.currentTarget, nextOpen ? 'ceremony' : 'routine', activeChannel);
   };
 
   const handleSelectChannel = (ch: VaultChannel, e: React.MouseEvent<HTMLButtonElement>) => {
@@ -182,11 +177,9 @@ export const CommandCore: React.FC<CommandCoreProps> = ({ poweredOn = true }) =>
     setCoreState({ channel: ch.id, isOpen: true, channelNonce: Date.now() });
     playInterfaceSound(wasClosed ? 'burst' : 'confirm');
     triggerMicroHaptic('detent', { reducedMotion });
-    fireVaultVfx(e.currentTarget, wasClosed ? 'ceremony' : 'routine', ch);
+    fireChannelVfx(e.currentTarget, wasClosed || ch.id === 'level' ? 'ceremony' : 'routine', ch);
   };
 
-  const activeIdx = CHANNELS.findIndex((c) => c.id === activeId);
-  const activeConduitX = activeIdx === 0 ? 78 : activeIdx === 1 ? 230 : 382;
   const activeStroke = isDark ? activeChannel.accent : activeChannel.accentLight;
 
   return (
@@ -197,8 +190,12 @@ export const CommandCore: React.FC<CommandCoreProps> = ({ poweredOn = true }) =>
       data-wx-fast-scroll={fastScroll ? 'true' : 'false'}
       className={`wx-core-wrap ${poweredOn ? 'opacity-100' : 'opacity-0'}`}
     >
-      {/* Top Optical Telemetry Readout */}
-      <div data-testid="armor-vault-readout" className="wx-core-readout">
+      {/* Frameless floating Cyber-OS telemetry strip */}
+      <div
+        data-testid="armor-vault-readout"
+        className="wx-core-readout"
+        style={{ ['--wx-readout-accent' as string]: activeStroke }}
+      >
         <div className="wx-core-readout-left">
           <span className="wx-mono-label">
             <span
@@ -206,74 +203,22 @@ export const CommandCore: React.FC<CommandCoreProps> = ({ poweredOn = true }) =>
               className="wx-status-pip"
               style={{ backgroundColor: isOpen ? activeStroke : 'var(--wx-cobalt)' }}
             />
-            <span>{isOpen ? `${activeChannel.label} · CLEAVED` : 'VX CORE · STANDBY'}</span>
+            <span>{isOpen ? `LIVE OS · ${activeChannel.label} ACTIVE` : 'LIVE OS · READY'}</span>
           </span>
           <span className="wx-core-sub">
-            {isOpen ? `${activeChannel.subtitle} · ${activeChannel.detail}` : 'Select core or channel blade'}
+            {isOpen ? `${activeChannel.subtitle} · ${activeChannel.detail}` : 'Click prism or switch mode'}
           </span>
         </div>
         <span className="wx-core-value">{activeChannel.value}</span>
       </div>
 
-      {/* Transparent 3D Viewport Anchor + Aspect-Safe CSS Corner Brackets & SVG Reticle */}
+      {/* Pure transparent 3D energy prism stage — zero overlays */}
       <div className="wx-monolith-bay">
-        {/* Crisp 90-degree CSS corner lock-on brackets (zero SVG squishing at any aspect ratio) */}
-        <div
-          ref={reticleRef}
-          aria-hidden="true"
-          className={`wx-reticle-brackets ${fastScroll ? 'wx-hud-dim' : ''}`}
-          style={{ ['--wx-reticle-col' as string]: activeStroke }}
-        >
-          <span className="wx-corner wx-corner-tl" />
-          <span className="wx-corner wx-corner-tr" />
-          <span className="wx-corner wx-corner-bl" />
-          <span className="wx-corner wx-corner-br" />
-        </div>
-
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 460 420"
-          preserveAspectRatio="xMidYMid meet"
-          className={`wx-core-hud ${fastScroll ? 'wx-hud-dim' : ''}`}
-        >
-          <circle
-            cx="230"
-            cy="210"
-            r="168"
-            fill="none"
-            stroke="var(--wx-seam)"
-            strokeOpacity="0.38"
-            strokeWidth="1"
-            strokeDasharray="4 8"
-            vectorEffect="non-scaling-stroke"
-          />
-          <line x1="20" y1="210" x2="430" y2="210" stroke="var(--wx-seam)" strokeOpacity="0.28" strokeWidth="1" strokeDasharray="3 7" vectorEffect="non-scaling-stroke" />
-          <line x1="230" y1="22" x2="230" y2="398" stroke="var(--wx-seam)" strokeOpacity="0.28" strokeWidth="1" strokeDasharray="3 7" vectorEffect="non-scaling-stroke" />
-
-          {/* Right-edge precision vernier graduation scale */}
-          <g className="wx-hud-vernier">
-            <line x1="444" y1="88" x2="444" y2="338" stroke="var(--wx-seam)" strokeOpacity="0.45" strokeWidth="1" vectorEffect="non-scaling-stroke" />
-            {VERNIER_MARKS.map((m, idx) => (
-              <line
-                key={idx}
-                x1={m.major ? '434' : '439'}
-                y1={m.y}
-                x2="444"
-                y2={m.y}
-                stroke={m.major ? activeStroke : 'var(--wx-seam)'}
-                strokeOpacity={m.major ? '0.82' : '0.42'}
-                strokeWidth={m.major ? '1.3' : '0.9'}
-                vectorEffect="non-scaling-stroke"
-              />
-            ))}
-          </g>
-        </svg>
-
         <button
           type="button"
           data-testid="armor-vault-trigger"
           aria-expanded={isOpen}
-          aria-label={isOpen ? 'Seal 3D vxCore armor' : 'Cleave open 3D vxCore armor'}
+          aria-label={isOpen ? 'Collapse 3D energy prism' : 'Expand 3D energy prism'}
           onClick={handleToggleMonolith}
           className="wx-core-trigger"
         >
@@ -287,25 +232,8 @@ export const CommandCore: React.FC<CommandCoreProps> = ({ poweredOn = true }) =>
         </button>
       </div>
 
-      {/* Optical Conduit Bus */}
-      <svg aria-hidden="true" viewBox="0 0 460 24" className="wx-core-bus">
-        <path d="M 230 0 L 230 10 L 78 10 L 78 24" fill="none" stroke="var(--wx-seam)" strokeOpacity="0.55" strokeWidth="1" vectorEffect="non-scaling-stroke" />
-        <path d="M 230 0 L 230 24" fill="none" stroke="var(--wx-seam)" strokeOpacity="0.55" strokeWidth="1" vectorEffect="non-scaling-stroke" />
-        <path d="M 230 0 L 230 10 L 382 10 L 382 24" fill="none" stroke="var(--wx-seam)" strokeOpacity="0.55" strokeWidth="1" vectorEffect="non-scaling-stroke" />
-        <path
-          d={activeConduitX === 230 ? 'M 230 0 L 230 24' : `M 230 0 L 230 10 L ${activeConduitX} 10 L ${activeConduitX} 24`}
-          fill="none"
-          stroke={activeStroke}
-          strokeWidth={isOpen ? '2' : '1.4'}
-          strokeOpacity={isOpen ? '0.95' : '0.68'}
-          vectorEffect="non-scaling-stroke"
-        />
-        <circle cx="230" cy="10" r="2.6" fill={activeStroke} />
-        <circle cx={activeConduitX} cy="21" r="2.4" fill={activeStroke} />
-      </svg>
-
-      {/* Channel Switchgear Blade Dock (3 segments, >= 44px touch targets) */}
-      <div className="wx-blade-dock">
+      {/* 3 translucent chamfered optical glass channel wings */}
+      <div className="wx-wing-dock">
         {CHANNELS.map((ch) => {
           const locked = isOpen && activeId === ch.id;
           const chColor = isDark ? ch.accent : ch.accentLight;
@@ -316,9 +244,11 @@ export const CommandCore: React.FC<CommandCoreProps> = ({ poweredOn = true }) =>
               data-testid={`core-satellite-${ch.id}`}
               data-locked={locked ? 'true' : 'false'}
               data-active={locked ? 'true' : 'false'}
+              data-tone={ch.tone}
               aria-pressed={locked}
               onClick={(e) => handleSelectChannel(ch, e)}
-              className={`wx-channel-blade ${locked ? 'is-locked' : ''}`}
+              className={`wx-channel-wing ${locked ? 'is-locked' : ''}`}
+              style={{ ['--wx-wing-accent' as string]: chColor }}
             >
               <span className="wx-channel-top">
                 <span className="wx-channel-code">{ch.code}</span>
@@ -334,7 +264,7 @@ export const CommandCore: React.FC<CommandCoreProps> = ({ poweredOn = true }) =>
               <span
                 aria-hidden="true"
                 className="wx-channel-bar"
-                style={{ backgroundColor: locked ? '#FFFFFF' : chColor, opacity: locked ? 0.95 : 0.45 }}
+                style={{ backgroundColor: locked ? '#FFFFFF' : chColor, opacity: locked ? 0.96 : 0.45 }}
               />
             </button>
           );

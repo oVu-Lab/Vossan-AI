@@ -2,16 +2,17 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   type GeometryBuffers,
-  createArmorPetal,
-  createBicone,
-  createCoreCollar,
-  createGimbalRing,
-  createHydraulicStruts,
-  createInnerCore,
+  createInnerCrystalCore,
+  createMicroCrystalShard,
+  createOpticalOrbitArc,
+  createOuterCrystalShell,
+  createPrismShard,
   estimateVxCoreTriangles,
   mergeBuffers,
   triangleCount,
 } from './primitives';
+
+const ALLOWED_MATERIAL_IDS = new Set([0, 3, 4]);
 
 function assertValidGeometry(buf: GeometryBuffers, label: string): void {
   const vertCount = buf.position.length / 3;
@@ -29,52 +30,68 @@ function assertValidGeometry(buf: GeometryBuffers, label: string): void {
   }
   for (let i = 0; i < buf.uv.length; i++) {
     assert.ok(Number.isFinite(buf.uv[i]), `${label}: non-finite uv[${i}]`);
+    assert.ok(buf.uv[i] >= 0 && buf.uv[i] <= 1, `${label}: uv[${i}]=${buf.uv[i]} out of [0,1]`);
   }
   for (let i = 0; i < buf.aMaterialId.length; i++) {
-    assert.ok(Number.isFinite(buf.aMaterialId[i]), `${label}: non-finite aMaterialId[${i}]`);
+    const id = buf.aMaterialId[i];
+    assert.ok(Number.isFinite(id), `${label}: non-finite aMaterialId[${i}]`);
+    assert.ok(ALLOWED_MATERIAL_IDS.has(id), `${label}: disallowed materialId ${id}`);
   }
 
-  // Non-zero unit-length normals
+  // Unit-length flat normals
   for (let v = 0; v < vertCount; v++) {
-    const nx = buf.normal[v * 3];
-    const ny = buf.normal[v * 3 + 1];
-    const nz = buf.normal[v * 3 + 2];
-    const len = Math.hypot(nx, ny, nz);
-    assert.ok(
-      Math.abs(len - 1) < 1e-4,
-      `${label}: vertex ${v} normal length ${len} is not unit`,
-    );
+    const len = Math.hypot(buf.normal[v * 3], buf.normal[v * 3 + 1], buf.normal[v * 3 + 2]);
+    assert.ok(Math.abs(len - 1) < 1e-4, `${label}: vertex ${v} normal length ${len} is not unit`);
   }
 
-  // In-range Uint16 indices and non-degenerate triangles
+  // Valid Uint16 indices and non-degenerate triangles
   for (let i = 0; i < buf.index.length; i += 3) {
     const i0 = buf.index[i];
     const i1 = buf.index[i + 1];
     const i2 = buf.index[i + 2];
     assert.ok(i0 < vertCount && i1 < vertCount && i2 < vertCount, `${label}: index out of bounds`);
     assert.ok(i0 !== i1 && i1 !== i2 && i0 !== i2, `${label}: degenerate triangle index`);
+
+    const ax = buf.position[i1 * 3] - buf.position[i0 * 3];
+    const ay = buf.position[i1 * 3 + 1] - buf.position[i0 * 3 + 1];
+    const az = buf.position[i1 * 3 + 2] - buf.position[i0 * 3 + 2];
+    const bx = buf.position[i2 * 3] - buf.position[i0 * 3];
+    const by = buf.position[i2 * 3 + 1] - buf.position[i0 * 3 + 1];
+    const bz = buf.position[i2 * 3 + 2] - buf.position[i0 * 3 + 2];
+    const cx = ay * bz - az * by;
+    const cy = az * bx - ax * bz;
+    const cz = ax * by - ay * bx;
+    assert.ok(Math.hypot(cx, cy, cz) > 1e-8, `${label}: zero-area triangle ${i / 3}`);
   }
 }
 
-function collectMaterialIds(buf: GeometryBuffers): Set<number> {
+function collectMaterialIds(buf: GeometryBuffers): number[] {
   const ids = new Set<number>();
   for (let i = 0; i < buf.aMaterialId.length; i++) {
     ids.add(buf.aMaterialId[i]);
   }
-  return ids;
+  return [...ids].sort((a, b) => a - b);
 }
 
-describe('vxCore procedural geometry primitives', () => {
-  it('generates valid buffers for all generators', () => {
+describe('vxCore suspended obsidian prism geometry primitives', () => {
+  it('generates valid buffers with only material IDs 0, 3, and 4', () => {
     const parts: Array<[string, GeometryBuffers]> = [
-      ['bicone', createBicone()],
-      ['innerCore', createInnerCore()],
-      ['coreCollar(desktop)', createCoreCollar(false)],
-      ['coreCollar(mobile)', createCoreCollar(true)],
-      ['armorPetal', createArmorPetal()],
-      ['gimbalRing(desktop)', createGimbalRing(1.9, 0.045, 72, false)],
-      ['gimbalRing(mobile)', createGimbalRing(1.9, 0.045, 36, true)],
-      ['hydraulicStruts', createHydraulicStruts()],
+      ['prismShard(desktop,v0)', createPrismShard(false, 0)],
+      ['prismShard(desktop,v1)', createPrismShard(false, 1)],
+      ['prismShard(desktop,v2)', createPrismShard(false, 2)],
+      ['prismShard(desktop,v3)', createPrismShard(false, 3)],
+      ['prismShard(mobile,v0)', createPrismShard(true, 0)],
+      ['prismShard(mobile,v1)', createPrismShard(true, 1)],
+      ['prismShard(mobile,v2)', createPrismShard(true, 2)],
+      ['prismShard(mobile,v3)', createPrismShard(true, 3)],
+      ['innerCrystalCore(desktop)', createInnerCrystalCore(0.30, false)],
+      ['innerCrystalCore(mobile)', createInnerCrystalCore(0.30, true)],
+      ['outerCrystalShell(desktop)', createOuterCrystalShell(0.46, false)],
+      ['outerCrystalShell(mobile)', createOuterCrystalShell(0.46, true)],
+      ['opticalOrbitArc(desktop)', createOpticalOrbitArc(1.66, 0.014, 250, false)],
+      ['opticalOrbitArc(mobile)', createOpticalOrbitArc(1.66, 0.014, 250, true)],
+      ['microCrystalShard(desktop)', createMicroCrystalShard(0.14, false)],
+      ['microCrystalShard(mobile)', createMicroCrystalShard(0.14, true)],
     ];
 
     for (const [name, buf] of parts) {
@@ -83,38 +100,37 @@ describe('vxCore procedural geometry primitives', () => {
   });
 
   it('merges buffers cleanly with offset indices and exact triangle count', () => {
-    const a = createBicone();
-    const b = createInnerCore();
+    const a = createPrismShard(false, 0);
+    const b = createInnerCrystalCore(0.30, false);
     const merged = mergeBuffers([a, b]);
     assertValidGeometry(merged, 'merged');
     assert.equal(triangleCount(merged), triangleCount(a) + triangleCount(b));
     assert.equal(mergeBuffers([]).index.length, 0);
   });
 
-  it('stays within desktop (1000..18000) and mobile (<=9000, <desktop) triangle budgets', (t) => {
+  it('stays within desktop [2200..4200] and mobile (<=2800, <desktop) triangle budgets', (t) => {
     const desktopTris = estimateVxCoreTriangles(false);
     const mobileTris = estimateVxCoreTriangles(true);
 
     t.diagnostic(
-      `vxCore triangles -> desktop: ${desktopTris}, mobile: ${mobileTris} (` +
-        `bicone=${triangleCount(createBicone())}, ` +
-        `innerCore=${triangleCount(createInnerCore())}, ` +
-        `collar=${triangleCount(createCoreCollar(false))}/${triangleCount(createCoreCollar(true))}, ` +
-        `petal=${triangleCount(createArmorPetal())}x6, ` +
-        `gimbal=${triangleCount(createGimbalRing(1.9, 0.045, 72, false))}/${triangleCount(createGimbalRing(1.9, 0.045, 36, true))}, ` +
-        `struts=${triangleCount(createHydraulicStruts())})`,
+      `vxCore prism triangles -> desktop: ${desktopTris}, mobile: ${mobileTris} (` +
+        `shard=${triangleCount(createPrismShard(false, 0))}/${triangleCount(createPrismShard(true, 0))}x4, ` +
+        `innerCore=${triangleCount(createInnerCrystalCore(0.30, false))}/${triangleCount(createInnerCrystalCore(0.30, true))}, ` +
+        `outerShell=${triangleCount(createOuterCrystalShell(0.46, false))}/${triangleCount(createOuterCrystalShell(0.46, true))}, ` +
+        `arcOuter=${triangleCount(createOpticalOrbitArc(1.66, 0.014, 250, false))}/${triangleCount(createOpticalOrbitArc(1.66, 0.014, 250, true))}, ` +
+        `arcInner=${triangleCount(createOpticalOrbitArc(1.38, 0.014, 242, false))}/${triangleCount(createOpticalOrbitArc(1.38, 0.014, 242, true))}, ` +
+        `micro=${triangleCount(createMicroCrystalShard(0.14, false))}/${triangleCount(createMicroCrystalShard(0.14, true))}x8)`,
     );
 
-    assert.ok(desktopTris >= 1000, `desktop tris (${desktopTris}) must be >= 1000`);
-    assert.ok(desktopTris <= 18000, `desktop tris (${desktopTris}) must be <= 18000`);
-    assert.ok(mobileTris <= 9000, `mobile tris (${mobileTris}) must be <= 9000`);
+    assert.ok(desktopTris >= 2200 && desktopTris <= 4200, `desktop tris (${desktopTris}) must be in [2200, 4200]`);
+    assert.ok(mobileTris <= 2800, `mobile tris (${mobileTris}) must be <= 2800`);
     assert.ok(mobileTris < desktopTris, `mobile tris (${mobileTris}) must be < desktop (${desktopTris})`);
   });
 
-  it('produces outward-facing normals on closed convex cores', () => {
-    for (const [name, buf] of [
-      ['bicone', createBicone()],
-      ['innerCore', createInnerCore()],
+  it('produces outward-facing normals on convex inner crystal core (desktop & mobile)', () => {
+    for (const [label, buf] of [
+      ['innerCrystalCore(desktop)', createInnerCrystalCore(0.30, false)],
+      ['innerCrystalCore(mobile)', createInnerCrystalCore(0.30, true)],
     ] as const) {
       for (let i = 0; i < buf.index.length; i += 3) {
         const i0 = buf.index[i];
@@ -126,101 +142,75 @@ describe('vxCore procedural geometry primitives', () => {
         const nx = buf.normal[i0 * 3];
         const ny = buf.normal[i0 * 3 + 1];
         const nz = buf.normal[i0 * 3 + 2];
-        assert.ok(cx * nx + cy * ny + cz * nz > 0, `${name}: triangle ${i / 3} normal faces inward`);
+        assert.ok(cx * nx + cy * ny + cz * nz > 0, `${label}: triangle ${i / 3} normal faces inward`);
       }
     }
   });
 
-  it('createBicone spans height [-1.1, 1.1] and equatorial radius 0.85 with materialId 0', () => {
-    const bicone = createBicone(16, 2.2, 0.85, 0.18);
-    let minY = Infinity;
-    let maxY = -Infinity;
-    let maxRadial = 0;
-
-    for (let i = 0; i < bicone.position.length; i += 3) {
-      const x = bicone.position[i];
-      const y = bicone.position[i + 1];
-      const z = bicone.position[i + 2];
-      minY = Math.min(minY, y);
-      maxY = Math.max(maxY, y);
-      maxRadial = Math.max(maxRadial, Math.hypot(x, z));
-    }
-
-    assert.ok(Math.abs(minY + 1.1) < 1e-5, `expected minY -1.1, got ${minY}`);
-    assert.ok(Math.abs(maxY - 1.1) < 1e-5, `expected maxY 1.1, got ${maxY}`);
-    assert.ok(Math.abs(maxRadial - 0.85) < 1e-5, `expected equatorial radius 0.85, got ${maxRadial}`);
-    assert.deepEqual([...collectMaterialIds(bicone)], [0]);
+  it('assigns exact allowed materials to each generator', () => {
+    assert.deepEqual(collectMaterialIds(createPrismShard(false, 0)), [0, 4]);
+    assert.deepEqual(collectMaterialIds(createPrismShard(true, 2)), [0, 4]);
+    assert.deepEqual(collectMaterialIds(createInnerCrystalCore(0.30, false)), [3]);
+    assert.deepEqual(collectMaterialIds(createInnerCrystalCore(0.30, true)), [3]);
+    assert.deepEqual(collectMaterialIds(createOuterCrystalShell(0.46, false)), [3]);
+    assert.deepEqual(collectMaterialIds(createOuterCrystalShell(0.46, true)), [3]);
+    assert.deepEqual(collectMaterialIds(createOpticalOrbitArc(1.66, 0.014, 250, false)), [4]);
+    assert.deepEqual(collectMaterialIds(createOpticalOrbitArc(1.66, 0.014, 250, true)), [4]);
+    assert.deepEqual(collectMaterialIds(createMicroCrystalShard(0.14, false)), [0, 4]);
+    assert.deepEqual(collectMaterialIds(createMicroCrystalShard(0.14, true)), [0, 4]);
   });
 
-  it('createInnerCore uses materialId 3 and radius 0.22', () => {
-    const core = createInnerCore(0.22, 8, 12);
-    let maxR = 0;
-    for (let i = 0; i < core.position.length; i += 3) {
-      maxR = Math.max(
-        maxR,
-        Math.hypot(core.position[i], core.position[i + 1], core.position[i + 2]),
-      );
-    }
-    assert.ok(Math.abs(maxR - 0.22) < 1e-5, `expected radius 0.22, got ${maxR}`);
-    assert.deepEqual([...collectMaterialIds(core)], [3]);
-  });
-
-  it('createCoreCollar includes graphite (2) and glowing ice conduits (4)', () => {
-    const collar = createCoreCollar(false);
-    const mats = collectMaterialIds(collar);
-    assert.ok(mats.has(2), 'collar should have materialId 2');
-    assert.ok(mats.has(4), 'collar should have materialId 4');
-  });
-
-  it('createArmorPetal has solid thickness, clean 0..1 UVs, and materials 1, 2, 4', () => {
-    const petal = createArmorPetal();
-    const mats = collectMaterialIds(petal);
-    assert.ok(mats.has(1), 'petal outer shell should have materialId 1');
-    assert.ok(mats.has(2), 'petal backing/trim should have materialId 2');
-    assert.ok(mats.has(4), 'petal emissive vent strip should have materialId 4');
-
-    let minZ = Infinity;
-    let maxZ = -Infinity;
-    for (let i = 0; i < petal.position.length; i += 3) {
-      minZ = Math.min(minZ, petal.position[i + 2]);
-      maxZ = Math.max(maxZ, petal.position[i + 2]);
-    }
-    assert.ok(maxZ - minZ > 0.12, `petal should be solid sculpted armor, thickness was ${maxZ - minZ}`);
-
-    for (let i = 0; i < petal.uv.length; i++) {
-      assert.ok(petal.uv[i] >= 0 && petal.uv[i] <= 1, `petal uv[${i}]=${petal.uv[i]} out of [0,1]`);
-    }
-  });
-
-  it('createGimbalRing spans radius ~1.9 and uses materials 2 and 4', () => {
-    const gimbal = createGimbalRing(1.9, 0.045, 72, false);
-    const mats = collectMaterialIds(gimbal);
-    assert.ok(mats.has(2), 'gimbal should have materialId 2');
-    assert.ok(mats.has(4), 'gimbal cardinal pips should have materialId 4');
-
-    let minR = Infinity;
-    let maxR = -Infinity;
-    for (let i = 0; i < gimbal.position.length; i += 3) {
-      const r = Math.hypot(gimbal.position[i], gimbal.position[i + 1]);
-      minR = Math.min(minR, r);
-      maxR = Math.max(maxR, r);
-    }
-    assert.ok(minR > 1.75 && minR < 1.9, `gimbal minR (${minR}) out of expected range`);
-    assert.ok(maxR > 1.9 && maxR < 2.08, `gimbal maxR (${maxR}) out of expected range`);
-  });
-
-  it('createHydraulicStruts places 4 diagonal pistons using materials 2 and 4', () => {
-    const struts = createHydraulicStruts();
-    assert.deepEqual([...collectMaterialIds(struts)], [2, 4]);
-
-    const quadrants = new Set<string>();
-    for (let i = 0; i < struts.position.length; i += 3) {
-      const x = struts.position[i];
-      const y = struts.position[i + 1];
-      if (Math.hypot(x, y) > 2.2) {
-        quadrants.add(`${x >= 0 ? '+' : '-'}${y >= 0 ? '+' : '-'}`);
+  it('createPrismShard spans [-1.19, +1.19] vertically and ~1.08 outer radius', () => {
+    for (let variant = 0; variant < 4; variant++) {
+      const shard = createPrismShard(false, variant);
+      let minY = Infinity;
+      let maxY = -Infinity;
+      let maxR = 0;
+      for (let i = 0; i < shard.position.length; i += 3) {
+        minY = Math.min(minY, shard.position[i + 1]);
+        maxY = Math.max(maxY, shard.position[i + 1]);
+        maxR = Math.max(maxR, Math.hypot(shard.position[i], shard.position[i + 2]));
       }
+      assert.ok(Math.abs(minY + 1.19) < 1e-4, `variant ${variant}: minY ${minY} != -1.19`);
+      assert.ok(Math.abs(maxY - 1.19) < 1e-4, `variant ${variant}: maxY ${maxY} != +1.19`);
+      assert.ok(maxR >= 1.0 && maxR <= 1.15, `variant ${variant}: maxR ${maxR} out of expected ~1.08`);
     }
-    assert.deepEqual([...quadrants].sort(), ['++', '+-', '-+', '--']);
+  });
+
+  it('createOpticalOrbitArc is non-closed (<300 deg) with tapered tips thinner than mid-arc', () => {
+    const radius = 1.66;
+    for (const isMobile of [false, true]) {
+      const arc = createOpticalOrbitArc(radius, 0.014, 250, isMobile);
+      const angles: number[] = [];
+      let maxTipThickness = 0;
+      let maxMidThickness = 0;
+
+      const vertCount = arc.position.length / 3;
+      for (let v = 0; v < vertCount; v++) {
+        const x = arc.position[v * 3];
+        const y = arc.position[v * 3 + 1];
+        const z = arc.position[v * 3 + 2];
+        const u = arc.uv[v * 2];
+        const theta = Math.atan2(x, z);
+        angles.push(theta);
+
+        const rOffset = Math.hypot(Math.hypot(x, z) - radius, y);
+        if (u < 0.01 || u > 0.99) {
+          maxTipThickness = Math.max(maxTipThickness, rOffset);
+        } else if (u > 0.4 && u < 0.6) {
+          maxMidThickness = Math.max(maxMidThickness, rOffset);
+        }
+      }
+
+      angles.sort((a, b) => a - b);
+      let maxGap = angles[0] + Math.PI * 2 - angles[angles.length - 1];
+      for (let i = 1; i < angles.length; i++) {
+        maxGap = Math.max(maxGap, angles[i] - angles[i - 1]);
+      }
+      const spanDeg = (Math.PI * 2 - maxGap) * (180 / Math.PI);
+
+      assert.ok(spanDeg < 300, `arc span (${spanDeg.toFixed(1)} deg) must be < 300 deg`);
+      assert.ok(maxTipThickness < maxMidThickness * 0.25, `tip (${maxTipThickness}) should be much thinner than mid (${maxMidThickness})`);
+    }
   });
 });

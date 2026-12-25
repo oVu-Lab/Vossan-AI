@@ -505,9 +505,6 @@ export function startStageScheduler(opts: StageSchedulerOptions): StageScheduler
   });
   const unsubImpact = subscribeStageImpact((evt: StageImpactEvent) => {
     impact?.pushEvent(evt, verifyMode ? lastRenderTimeSec : elapsedSec);
-    if (evt.kind === 'impact' || evt.kind === 'shockwave') {
-      igniteStartSec = verifyMode ? lastRenderTimeSec : elapsedSec;
-    }
     dirty = true;
   });
 
