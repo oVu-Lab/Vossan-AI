@@ -76,8 +76,10 @@ export function isPublicMarketingPath(pathname: string): boolean {
   return !appRoutePatterns.some((pattern) => pattern.test(pathname));
 }
 
+import { ensureWelcomeStylesheet } from './presentation/marketing/welcome/routeStyles';
+
 export function preloadRouteForPath(pathname: string): Promise<void> {
-  if (pathname === '/welcome') return WelcomePage.preload();
+  if (pathname === '/welcome') return Promise.all([WelcomePage.preload(), ensureWelcomeStylesheet()]).then(() => undefined);
   if (pathname === '/about') return AboutPage.preload();
   if (pathname === '/contact') return ContactPage.preload();
   if (pathname === '/pricing') return PricingPage.preload();
