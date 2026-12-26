@@ -1,40 +1,11 @@
 import { emitObsidianPulse } from '../../obsidianPulse';
-import { emitStageImpact, setCoreState } from '../stageBridge';
+import { emitStageImpact, measureMonolithCenterUv, setCoreState } from '../stageBridge';
 
 const HOLD_DURATION_MS = 650;
 const HOLD_START_THRESHOLD_MS = 110;
 
 function clamp01(value: number): number {
   return Math.max(0, Math.min(1, value));
-}
-
-function measurePrismTarget(): { targetX: number; targetY: number; targetCx: number; targetCy: number } {
-  const vw = Math.max(1, window.innerWidth);
-  const vh = Math.max(1, window.innerHeight);
-  const canvasRect = document
-    .querySelector('[data-testid="monolith-canvas"]')
-    ?.getBoundingClientRect();
-
-  if (canvasRect && canvasRect.width > 0 && canvasRect.height > 0) {
-    const targetCx = canvasRect.left + canvasRect.width / 2;
-    const targetCy = canvasRect.top + canvasRect.height / 2;
-    return {
-      targetX: clamp01(targetCx / vw),
-      targetY: clamp01(1 - targetCy / vh),
-      targetCx,
-      targetCy,
-    };
-  }
-
-  const isMobile = vw < 640;
-  const targetX = isMobile ? 0.50 : 0.70;
-  const targetY = isMobile ? 0.30 : 0.50;
-  return {
-    targetX,
-    targetY,
-    targetCx: targetX * vw,
-    targetCy: (1 - targetY) * vh,
-  };
 }
 
 function measureButtonOrigin(button: HTMLElement): { originX: number; originY: number } {
@@ -93,7 +64,7 @@ export function attachHoldCharge(button: HTMLElement, onIgnite: () => void): () 
       if (progress >= 1) {
         completedByHold = true;
         resetVisual();
-        const { targetX, targetY, targetCx, targetCy } = measurePrismTarget();
+        const { targetX, targetY, targetCx, targetCy } = measureMonolithCenterUv();
         const { originX, originY } = measureButtonOrigin(button);
         setCoreState({ isOpen: true, igniteNonce: Date.now(), charge: 0 });
         emitObsidianPulse({ clientX: targetCx, clientY: targetCy });

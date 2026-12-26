@@ -103,6 +103,7 @@ export function startStageScheduler(opts: StageSchedulerOptions): StageScheduler
   let themeDarkTarget = isDarkMode() ? 1 : 0;
   let darkMix = themeDarkTarget;
   let lastRenderTimeSec = 0;
+  let lastContrastCount = 0;
   let pulseStartSec = -10;
   let pulsePos: [number, number] = [0.72, 0.52];
   let igniteStartSec = -10;
@@ -359,6 +360,7 @@ export function startStageScheduler(opts: StageSchedulerOptions): StageScheduler
 
     // 2. Post-processing pyramid + ACES + Contrast Guard
     const contrast = viewRegistry.getContrastUniforms(s.cssW, s.cssH);
+    lastContrastCount = contrast.count;
     postChain.render({
       darkMix,
       highContrast: isHighContrast(),
@@ -528,6 +530,7 @@ export function startStageScheduler(opts: StageSchedulerOptions): StageScheduler
     hdrFormat: postChain?.caps.format ?? 'rgba8',
     bloomPasses: postChain?.bloomPasses ?? 0,
     coreAngleDeg: vxCore?.currentOpenAngleDeg ?? 18,
+    contrastCount: lastContrastCount,
     lastTime: lastRenderTimeSec,
   });
 

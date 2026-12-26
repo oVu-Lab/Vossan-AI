@@ -5,6 +5,7 @@ import { playInterfaceSound } from '../design-system/sound';
 import { emitObsidianPulse } from './obsidianPulse';
 import {
   emitStageImpact,
+  measureMonolithCenterUv,
   setCoreState,
   subscribeFastScrolling,
   useStageView,
@@ -36,8 +37,8 @@ const CHANNELS: readonly VaultChannel[] = [
     value: '87%',
     subtitle: '21-day streak',
     detail: '5 of 5 daily anchors',
-    accent: '#7FE8FF',
-    accentLight: '#0B6E8A',
+    accent: '#48F0C8',
+    accentLight: '#0B7A75',
     tone: 'ice',
   },
   {
@@ -126,30 +127,28 @@ export const CommandCore: React.FC<CommandCoreProps> = ({ poweredOn = true }) =>
       if (typeof window === 'undefined') return;
       const vw = Math.max(1, window.innerWidth);
       const vh = Math.max(1, window.innerHeight);
-      const isMobile = vw < 640;
 
-      const anchorRect = anchorRef.current?.getBoundingClientRect();
-      const hasAnchor = anchorRect && anchorRect.width > 0 && anchorRect.height > 0;
-      const fallbackTargetX = isMobile ? 0.5 : 0.7;
-      const fallbackTargetY = isMobile ? 0.3 : 0.5;
-      const targetCx = hasAnchor ? anchorRect.left + anchorRect.width * 0.5 : fallbackTargetX * vw;
-      const targetCy = hasAnchor ? anchorRect.top + anchorRect.height * 0.5 : (1 - fallbackTargetY) * vh;
-      const targetX = hasAnchor ? targetCx / vw : fallbackTargetX;
-      const targetY = hasAnchor ? 1 - targetCy / vh : fallbackTargetY;
+      const { targetX, targetY, targetCx, targetCy } = measureMonolithCenterUv();
 
       const originRect = el?.getBoundingClientRect() ?? stageRef.current?.getBoundingClientRect();
-      const originCx = originRect ? originRect.left + originRect.width * 0.74 : targetCx;
-      const originCy = originRect ? originRect.top + 3 : targetCy;
+      const originCx = originRect
+        ? originRect.left + originRect.width * (ch.id === 'level' ? 0.82 : 0.72)
+        : targetCx;
+      const originCy = originRect ? originRect.top + 4 : targetCy;
       const originX = originCx / vw;
       const originY = 1 - originCy / vh;
+      const slashDx = targetX - originX;
+      const slashDy = targetY - originY;
+      const slashEndX = Math.max(0.46, Math.min(0.96, targetX + slashDx * 0.78));
+      const slashEndY = Math.max(0.12, Math.min(0.90, targetY + slashDy * 0.78));
 
       emitObsidianPulse({ clientX: targetCx, clientY: targetCy });
       emitStageImpact({
         kind: 'slash',
         originX,
         originY,
-        targetX,
-        targetY,
+        targetX: slashEndX,
+        targetY: slashEndY,
         tone: ch.tone,
         intensity: tier === 'ceremony' ? 1 : 0.85,
       });
@@ -256,7 +255,7 @@ export const CommandCore: React.FC<CommandCoreProps> = ({ poweredOn = true }) =>
                   aria-hidden="true"
                   data-testid={`core-switch-led-${ch.id}`}
                   className="wx-channel-led"
-                  style={{ backgroundColor: locked ? '#FFFFFF' : chColor }}
+                  style={{ backgroundColor: locked && ch.tone === 'cobalt' ? '#FFFFFF' : chColor }}
                 />
               </span>
               <span className="wx-channel-label">{ch.label}</span>
@@ -264,7 +263,7 @@ export const CommandCore: React.FC<CommandCoreProps> = ({ poweredOn = true }) =>
               <span
                 aria-hidden="true"
                 className="wx-channel-bar"
-                style={{ backgroundColor: locked ? '#FFFFFF' : chColor, opacity: locked ? 0.96 : 0.45 }}
+                style={{ backgroundColor: locked && ch.tone === 'cobalt' ? '#FFFFFF' : chColor, opacity: locked ? 0.96 : 0.45 }}
               />
             </button>
           );

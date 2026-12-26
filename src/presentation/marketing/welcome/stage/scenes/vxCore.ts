@@ -38,14 +38,12 @@ type RGB = readonly [number, number, number];
 // [split, flareDeg, staggerY, liftY, twistDeg, arcScale, spinRate, splitGlow, igniteGlint, darkRGB, lightRGB]
 type Preset = readonly [number, number, number, number, number, number, number, number, number, RGB, RGB];
 
-const D_BLUE: RGB = [0.302, 0.51, 1];
-const L_BLUE: RGB = [0.114, 0.31, 0.878];
 const PRESETS: Record<'standby' | CoreChannelId | 'ignite', Preset> = {
-  standby: [0.08, 8, 0, 0, 0, 1, 1, 0.36, 0, [0.38, 0.72, 1], [0.12, 0.42, 0.88]],
-  habits: [0.3, 22, 0, 0, 8, 1.12, 1.25, 0.8, 0, [0.498, 0.91, 1], [0.043, 0.431, 0.541]],
-  focus: [0.14, 12, 0.16, 0, -6, 0.86, 2.8, 0.65, 0, D_BLUE, L_BLUE],
-  level: [0.44, 34, 0.08, 0.1, 18, 1.18, 1.9, 1, 0.34, D_BLUE, L_BLUE],
-  ignite: [0.56, 52, 0, 0.14, 22, 1.28, 4, 1, 0.65, D_BLUE, L_BLUE],
+  standby: [0.08, 8, 0, 0, 0, 1, 1, 0.36, 0, [0.302, 0.569, 1], [0.114, 0.31, 0.878]],
+  habits: [0.3, 22, 0, 0, 8, 1.12, 1.25, 0.82, 0, [0.282, 0.941, 0.784], [0.043, 0.478, 0.459]],
+  focus: [0.14, 12, 0.16, 0, -6, 0.86, 2.8, 0.68, 0, [0.302, 0.51, 1], [0.114, 0.31, 0.878]],
+  level: [0.42, 34, 0.16, 0.1, 32, 1.22, 2.1, 1, 0.84, [0.52, 0.78, 1], [0.06, 0.36, 0.84]],
+  ignite: [0.56, 52, 0, 0.14, 22, 1.28, 4, 1, 0.68, [0.498, 0.91, 1], [0.114, 0.31, 0.878]],
 };
 
 // [rx, rz, yAmp, inclX, inclZ, phase0, speed, tilt]
@@ -123,7 +121,7 @@ export function createVxCoreScene(gl: OGLRenderingContext, isMobileLod: boolean)
   const innerCore = mk(createInnerCrystalCore(0.3, isMobileLod), pivot, 0);
   const outerShell = mk(createOuterCrystalShell(0.46, isMobileLod), pivot, 1);
 
-  const arcR = isMobileLod ? 0.026 : 0.02;
+  const arcR = isMobileLod ? 0.022 : 0.018;
   const arcOuterP = mkPivot(pivot, 28, 0, -18);
   const arcOuter = mk(createOpticalOrbitArc(1.66, arcR, 250, isMobileLod), arcOuterP, 2);
   const arcInnerP = mkPivot(pivot, -32, 0, 24);

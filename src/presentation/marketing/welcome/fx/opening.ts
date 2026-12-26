@@ -1,4 +1,4 @@
-import { emitStageImpact } from '../stageBridge';
+import { emitStageImpact, measureMonolithCenterUv } from '../stageBridge';
 
 const OPENING_SESSION_KEY = 'vossan.welcome.opening.v1';
 
@@ -99,7 +99,8 @@ export function initOpeningSequence(root: HTMLElement): () => void {
   if (!verifyMode) {
     impactTimer = window.setTimeout(() => {
       if (!finished) {
-        emitStageImpact({ kind: 'impact', originX: 0.72, originY: 0.5, tone: 'cobalt', intensity: 0.48 });
+        const { targetX, targetY } = measureMonolithCenterUv();
+        emitStageImpact({ kind: 'impact', originX: targetX, originY: targetY, tone: 'cobalt', intensity: 0.48 });
       }
     }, 180);
 

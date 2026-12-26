@@ -5,6 +5,7 @@ import {
   FAST_SCROLL_THRESHOLD,
   FastScrollTracker,
   SETTLE_DELAY_MS,
+  collectContrastElementsFromRoot,
   computeContrastRects,
   computeContrastRectsWithCount,
   computePhysicalScissor,
@@ -210,5 +211,48 @@ describe('FastScrollTracker', () => {
     assert.equal(tracker.onScroll(102, 200), true);
     assert.equal(tracker.tick(300), true); // 100ms after move
     assert.equal(tracker.tick(350), false); // 150ms after move
+  });
+});
+
+describe('collectContrastElementsFromRoot', () => {
+  it('collects [data-wx-contrast="true"], [data-wx-section], and unmasked direct SECTION children without duplicates', () => {
+    const heroCopy = { tagName: 'DIV', id: 'hero-copy', querySelector: () => null } as unknown as HTMLElement;
+    const heroSection = {
+      tagName: 'SECTION',
+      id: 'hero-section',
+      querySelector: (sel: string) => (sel === '[data-wx-contrast]' ? heroCopy : null),
+    } as unknown as HTMLElement;
+    const markedAndContrast = {
+      tagName: 'SECTION',
+      id: 'dual-marked',
+      querySelector: () => null,
+    } as unknown as HTMLElement;
+    const plainSection = {
+      tagName: 'SECTION',
+      id: 'plain-section',
+      querySelector: () => null,
+    } as unknown as HTMLElement;
+    const plainDiv = {
+      tagName: 'DIV',
+      id: 'plain-div',
+      querySelector: () => null,
+    } as unknown as HTMLElement;
+
+    const mockRoot = {
+      children: [heroSection, markedAndContrast, plainSection, plainDiv],
+      querySelectorAll: (sel: string) => {
+        if (sel === '[data-wx-section]') return [markedAndContrast];
+        if (sel === '[data-wx-contrast]') return [heroCopy, markedAndContrast];
+        return [];
+      },
+    } as unknown as ParentNode;
+
+    const collected = collectContrastElementsFromRoot(mockRoot);
+    assert.equal(collected.length, 3);
+    assert.equal(collected.includes(markedAndContrast), true);
+    assert.equal(collected.includes(heroCopy), true);
+    assert.equal(collected.includes(plainSection), true);
+    assert.equal(collected.includes(heroSection), false);
+    assert.equal(collected.includes(plainDiv), false);
   });
 });

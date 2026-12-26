@@ -77,8 +77,10 @@ export const HeroHangar: React.FC<HeroHangarProps> = ({ onLaunch }) => {
           </h1>
 
           <p className="wx-hero-sub">
-            <span className="wx-hero-sub-full">{POSITIONING.sub}</span>
-            <span className="wx-hero-sub-short">Free, local-first OS for habits, focus, goals &amp; growth.</span>
+            <span className="wx-hero-sub-full">
+              Vossan AI is a free, local-first personal OS for learning, focus, habits, and leveling up — stays on your device unless you opt into Cloud Sync or BYOK AI.
+            </span>
+            <span className="wx-hero-sub-short">Free, local-first OS for learning, focus, habits &amp; growth.</span>
           </p>
 
           <div ref={launchWrapRef} className="wx-hero-actions">

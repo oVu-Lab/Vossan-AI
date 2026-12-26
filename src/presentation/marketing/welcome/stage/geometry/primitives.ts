@@ -260,7 +260,7 @@ export function createOuterCrystalShell(radius = 0.46, isMobile = false): Geomet
 
 export function createOpticalOrbitArc(
   radius = 1.66,
-  tubeRadius = 0.020,
+  tubeRadius = 0.014,
   arcDeg = 250,
   isMobile = false,
 ): GeometryBuffers {
@@ -268,7 +268,7 @@ export function createOpticalOrbitArc(
   const rs = isMobile ? 4 : 6;
   const arcRad = arcDeg * D2R;
   const t0 = -arcRad * 0.5;
-  const minR = 0.0015;
+  const minR = 0.0012;
   const stride = rs + 1;
   const p: number[] = [], n: number[] = [], uv: number[] = [], m: number[] = [], idx: number[] = [];
 
@@ -284,7 +284,7 @@ export function createOpticalOrbitArc(
   const rings: V3[][] = [];
   for (let i = 0; i <= seg; i++) {
     const u = i / seg;
-    const e = c01(Math.min(u / 0.2, (1 - u) / 0.2));
+    const e = c01(Math.min(u / 0.26, (1 - u) / 0.26));
     const lr = minR + (tubeRadius - minR) * e * e * (3 - 2 * e);
     const th = t0 + u * arcRad;
     const st = Math.sin(th), ct = Math.cos(th);
@@ -364,7 +364,7 @@ export function createMicroCrystalShard(scale = 0.14, isMobile = false): Geometr
 }
 
 export function estimateVxCoreTriangles(isMobile = false): number {
-  const ar = isMobile ? 0.026 : 0.020;
+  const ar = isMobile ? 0.022 : 0.018;
   return (
     [0, 1, 2, 3].reduce((acc, v) => acc + triangleCount(createPrismShard(isMobile, v)), 0) +
     triangleCount(createInnerCrystalCore(0.30, isMobile)) +

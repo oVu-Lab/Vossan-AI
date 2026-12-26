@@ -178,6 +178,52 @@ export function setActiveTier(tier: WxTierCode): void {
   for (const fn of tierListeners) fn(tier);
 }
 
+export interface MonolithTargetCoords {
+  targetX: number;
+  targetY: number;
+  targetCx: number;
+  targetCy: number;
+}
+
+function clamp01(value: number): number {
+  return Math.max(0, Math.min(1, value));
+}
+
+/**
+ * Measures the live normalized GL UV center (bottom-left origin) and CSS pixel center
+ * of `[data-testid="monolith-canvas"]`, falling back to viewport-appropriate coordinates
+ * only when the element is missing or zero-sized.
+ */
+export function measureMonolithCenterUv(): MonolithTargetCoords {
+  const vw = Math.max(1, typeof window !== 'undefined' ? window.innerWidth : 1);
+  const vh = Math.max(1, typeof window !== 'undefined' ? window.innerHeight : 1);
+  const canvasRect =
+    typeof document !== 'undefined'
+      ? document.querySelector('[data-testid="monolith-canvas"]')?.getBoundingClientRect()
+      : null;
+
+  if (canvasRect && canvasRect.width > 0 && canvasRect.height > 0) {
+    const targetCx = canvasRect.left + canvasRect.width * 0.5;
+    const targetCy = canvasRect.top + canvasRect.height * 0.5;
+    return {
+      targetX: clamp01(targetCx / vw),
+      targetY: clamp01(1 - targetCy / vh),
+      targetCx,
+      targetCy,
+    };
+  }
+
+  const isMobile = vw < 640;
+  const targetX = isMobile ? 0.5 : 0.7;
+  const targetY = isMobile ? 0.3 : 0.5;
+  return {
+    targetX,
+    targetY,
+    targetCx: targetX * vw,
+    targetCy: (1 - targetY) * vh,
+  };
+}
+
 export function subscribeActiveTier(listener: TierListener): () => void {
   tierListeners.add(listener);
   return () => {

@@ -15,27 +15,27 @@ vec2 qb(vec2 a,vec2 c,vec2 b,float t){float i=1.-t;return i*i*a+2.*i*t*c+t*t*b;}
 float g(float d,float w){float q=d/w;return exp(-q*q);}
 void main(){vec2 A=vec2(u_resolution.x/max(u_resolution.y,1.),1.),p=vUv*A;float al=0.;vec3 co=vec3(0.);
 if(uSP>.001&&uSP<.999){vec2 a=uSO*A,b=uST*A,dl=b-a;float sp=max(length(dl),1e-4);
-vec2 cp=vec2(-dl.y,dl.x)/sp,c=mix(a,b,.46)+cp*(cp.y>=-.05?1.:-1.)*min(.24,sp*.34),pv=a;float dC=1e6,tC=0.,pT=0.;
+vec2 cp=vec2(-dl.y,dl.x)/sp;float bendSign=(dl.x<0.&&dl.y>0.)?1.:(cp.y>=0.?1.:-1.);vec2 c=mix(a,b,.46)+cp*bendSign*min(.022,sp*.038),pv=a;float dC=1e6,tC=0.,pT=0.;
 for(int i=1;i<=12;i++){float cT=float(i)/12.;vec2 cu=qb(a,c,b,cT),ba=cu-pv,pa=p-pv;float h=clamp(dot(pa,ba)/max(dot(ba,ba),1e-6),0.,1.),d=length(pa-ba*h);if(d<dC){dC=d;tC=mix(pT,cT,h);}pv=cu;pT=cT;}
-vec2 tg=2.*(1.-tC)*(c-a)+2.*tC*(b-c),nm=vec2(-tg.y,tg.x)/max(length(tg),1e-5),bp=qb(a,c,b,tC),no=nm*.0052*(1.-.45*uSP);
-float hd=smoothstep(0.,.48,uSP),tl=smoothstep(.22,.98,uSP),ev=smoothstep(tl-.14,tl+.04,tC)*(1.-smoothstep(hd-.015,hd+.055,tC))*mix(.28,1.,sin(clamp((tC-tl)/max(hd-tl,.06),0.,1.)*3.14159265))*(1.-smoothstep(.62,1.,uSP)),hc=exp(-dC*220.)*ev*mix(.75,1.25,smoothstep(tl,hd,tC)),wg=exp(-dC*52.)*ev*.48,rC=exp(-length(p-bp-no)*145.)*ev*.72,rY=exp(-length(p-bp+no)*155.)*ev*.78,lP=smoothstep(0.,.08,uSP)*(1.-smoothstep(.18,.68,uSP)),aP=smoothstep(.38,.62,uSP)*(1.-smoothstep(.62,1.,uSP));
-bool ig=uSC.r>.8&&uSC.b<.3;vec3 sC=IC*hc*1.45+mix(ig?mix(CB,uSC,.35):uSC,IC,.25)*wg+mix(CB,uSC,ig?.18:.35)*rC+CY*rY;
-if(lP>.001){float rA=length(p-a),l1=exp(-rA*56.)*lP,l2=exp(-rA*24.)*lP*.3;sC+=(ig?mix(vec3(1.,.92,.74),uSC,.28):mix(vec3(.96,.995,1.),CY,.22))*(l1*1.05+l2);al=max(al,clamp((l1+l2)*.82,0.,.92));}
-if(aP>.001){vec2 tb=p-b,ab=abs(tb);float rB=length(tb),fl=(exp(-rB*42.)*.95+(exp(-ab.y*260.-ab.x*22.)+exp(-ab.x*260.-ab.y*22.))*.65)*aP;sC+=mix(CY,vec3(1.),.72)*fl;if(ig)sC+=uSC*g(rB-.022,.005)*aP*.45;al=max(al,clamp(fl*.85,0.,.95));}
+vec2 tg=2.*(1.-tC)*(c-a)+2.*tC*(b-c),nm=vec2(-tg.y,tg.x)/max(length(tg),1e-5),bp=qb(a,c,b,tC),no=nm*.0048*(1.-.42*uSP);
+float hd=smoothstep(0.,.44,uSP),tl=smoothstep(.30,.98,uSP),wt=.38+.62*sin(tC*3.14159265),ef=smoothstep(0.,.18,tC)*(1.-smoothstep(.80,1.,tC)),ev=smoothstep(tl-.14,tl+.04,tC)*(1.-smoothstep(hd-.015,hd+.055,tC))*mix(.34,1.,sin(clamp((tC-tl)/max(hd-tl,.06),0.,1.)*3.14159265))*ef*(1.-smoothstep(.72,1.,uSP)),hc=exp(-(dC/wt)*420.)*ev*mix(.95,1.95,smoothstep(tl,hd,tC)),wg=exp(-(dC/wt)*72.)*ev*.38,rC=exp(-length(p-bp-no)*185.)*ev*.68,rY=exp(-length(p-bp+no)*195.)*ev*.72,lP=smoothstep(0.,.06,uSP)*(1.-smoothstep(.16,.52,uSP)),aP=smoothstep(.32,.58,uSP)*(1.-smoothstep(.66,1.,uSP));
+bool ig=uSC.r>.8&&uSC.b<.3;vec3 sC=IC*hc*1.45+mix(ig?mix(CB,uSC,.28):uSC,IC,.22)*wg+mix(CB,uSC,ig?.18:.32)*rC+CY*rY;if(ig)sC+=uSC*exp(-length(p-bp-no*1.3)*235.)*ev*.92;
+if(lP>.001){float rA=length(p-a),l1=exp(-rA*110.)*lP,l2=exp(-rA*48.)*lP*.18;sC+=(ig?mix(vec3(1.,.92,.74),uSC,.24):mix(vec3(.96,.995,1.),CY,.22))*(l1*.62+l2);al=max(al,clamp((l1+l2)*.6,0.,.72));}
+if(aP>.001){vec2 corePt=mix(a,b,.562),tb=p-corePt,ab=abs(tb);float rB=length(tb),fl=(exp(-rB*88.)*.72+(exp(-ab.y*420.-ab.x*26.)+exp(-ab.x*420.-ab.y*26.))*.85)*aP;sC+=mix(CY,vec3(1.),.68)*fl;if(ig)sC+=uSC*g(rB-.034,.004)*aP*.5;al=max(al,clamp(fl*.82,0.,.88));}
 co+=sC;al=max(al,clamp(hc*1.35+wg+max(rC,rY)*.55,0.,1.));}
-if(uKP>.001&&uKP<.999){float ds=length(p-uKO*A),rd=mix(.04,.26,1.-pow(1.-uKP,2.35)),rw=mix(.0028,.001,uKP),fd=(1.-uKP)*smoothstep(0.,.07,uKP),fr=.0022*(1.-.55*uKP),rO=g(ds-rd-fr,max(rw*.82,.0008)),rM=g(ds-rd,max(rw,.0009)),rI=g(ds-rd+fr,max(rw*.85,.0008)),vB=g(ds-rd*.97,max(rw*3.2,.003))*.085,iE=g(ds-rd*.82,max(rw*.58,.0007))*.52;
+if(uKP>.001&&uKP<.999){float ds=length(p-uKO*A),rd=mix(.10,.36,1.-pow(1.-uKP,2.2)),rw=mix(.0024,.0009,uKP),fd=(1.-uKP)*smoothstep(0.,.07,uKP),fr=.0022*(1.-.55*uKP),rO=g(ds-rd-fr,max(rw*.82,.0008)),rM=g(ds-rd,max(rw,.0009)),rI=g(ds-rd+fr,max(rw*.85,.0008)),vB=g(ds-rd*.97,max(rw*3.2,.003))*.075,iE=g(ds-rd*.84,max(rw*.56,.0007))*.48;
 bool ig=uKC.r>.8&&uKC.b<.3;co+=(ig?uKC*g(ds-rd-fr*1.4,max(rw*.55,.0007))*.92+mix(CB,IC,.72)*rM*.92+CY*rI*.54+CB*vB+mix(CB,CY,.5)*iE*.6:mix(uKC,CB,.4)*rO*.58+mix(uKC,IC,.68)*rM*.95+CY*rI*.6+uKC*vB+mix(CY,IC,.42)*iE*.62)*fd;
 al=max(al,clamp((rM*.8+rO*.32+rI*.3+iE*.44+vB*.4)*fd,0.,.84)*.7);}
 if(uIF>.001){float f=min(uIF,.34)*mix(.55,1.,smoothstep(.18,.88,length(vUv-.5)*1.45));co+=uIC*f;al=max(al,f);}
 fragColor=vec4(co,clamp(al,0.,1.));}`;
 
 const SPARK_VERT = `#version 300 es
-in vec2 position,aOrigin,aVel;in float aSeed;uniform float u_time,u_spawnTime,u_aspect,u_intensity;out float vLife;out vec2 vLocal;
-void main(){float ax=max(u_aspect,.1),ag=u_time-u_spawnTime,ld=.24+aSeed*.3,p=clamp(ag/ld,0.,1.);vLife=ag>=0.&&ag<ld?(1.-p*p)*u_intensity:0.;vLocal=vec2(position.x*2.,position.y);vec2 v=aVel*(1.-p*.52),ct=aOrigin+vec2(v.x/ax,v.y)*ag+vec2(0.,-.18*ag*ag);float s=max(length(v),.001);vec2 dr=v/s,o=dr*(position.x*(.012+s*.078)*(1.-p*.45))+vec2(-dr.y,dr.x)*(position.y*(.003+aSeed*.0034)*(1.-p*.36));gl_Position=vec4((ct+vec2(o.x/ax,o.y))*2.-1.,0.,1.);}`;
+in vec2 position,aOrigin,aVel;in float aSeed;uniform float u_time,u_spawnTime,u_aspect,u_intensity;out float vLife,vSeed;out vec2 vLocal;
+void main(){float ax=max(u_aspect,.1),ag=u_time-u_spawnTime-fract(aSeed*7.31)*.055,ld=.32+aSeed*.36,p=clamp(ag/ld,0.,1.);vLife=ag>=0.&&ag<ld?(1.-p*p)*u_intensity:0.;vSeed=aSeed;vLocal=vec2(position.x*2.,position.y);vec2 v=aVel*(1.-p*.42),ct=aOrigin+vec2(v.x/ax,v.y)*max(ag,0.)+vec2(0.,-.14*max(ag,0.)*max(ag,0.));float s=max(length(v),.001);vec2 dr=v/s,o=dr*(position.x*(.018+s*.17)*(1.-p*.35))+vec2(-dr.y,dr.x)*(position.y*(.0026+aSeed*.0028)*(1.-p*.36));gl_Position=vec4((ct+vec2(o.x/ax,o.y))*2.-1.,0.,1.);}`;
 
 const SPARK_FRAG = `#version 300 es
-precision highp float;in float vLife;in vec2 vLocal;out vec4 fragColor;uniform vec3 u_color;
-void main(){if(vLife<=.005)discard;float u=clamp(vLocal.x*.5+.5,.001,.999),y=abs(vLocal.y),e=clamp(pow(u,.7)*pow(1.-u,.3)*1.6,0.,1.)*smoothstep(0.,.08,u)*(1.-smoothstep(.92,1.,u)),q1=y/max(e*.95,.04),q2=y/max(e*.26,.02),au=exp(-q1*q1*2.8)*e,nd=exp(-q2*q2*6.5)*smoothstep(.05,.72,u)*(1.-smoothstep(.9,1.,u)),a=(au*.52+nd*.95)*vLife;if(a<=.004)discard;fragColor=vec4(mix(u_color,vec3(.96,.99,1.),clamp(nd*1.05,0.,1.))*(au*.65+nd*1.35)*vLife,clamp(a*.92,0.,1.));}`;
+precision highp float;in float vLife,vSeed;in vec2 vLocal;out vec4 fragColor;uniform vec3 u_color;
+void main(){if(vLife<=.005)discard;float u=clamp(vLocal.x*.5+.5,.001,.999),y=abs(vLocal.y),taper=smoothstep(0.,.78,u)*(1.-smoothstep(.86,1.,u)),q1=y/max(taper*1.12,.03),q2=y/max(taper*.30,.02),au=exp(-q1*q1*2.6)*taper,nd=exp(-q2*q2*6.2)*smoothstep(.15,.85,u)*(1.-smoothstep(.9,1.,u)),tail=pow(u,1.8),a=(au*.48*tail+nd*.96)*vLife;if(a<=.004)discard;vec3 baseCol=mix(vec3(.5,.91,1.),u_color,step(.45,vSeed)),headCol=mix(baseCol,vec3(1.,.98,.92),smoothstep(.55,.92,u)*nd);fragColor=vec4(headCol*(au*.58*tail+nd*1.45)*vLife,clamp(a*.92,0.,1.));}`;
 
 const toneRgb = (tone: StageImpactEvent['tone']): V3 =>
   tone === 'ignite' ? [1, 0.42, 0.1] : tone === 'ice' ? [0.5, 0.91, 1] : [0.3, 0.51, 1];
@@ -131,8 +131,8 @@ export function createImpactOverlayController(canvas: HTMLCanvasElement): Impact
         r1 = hash(k * 12.9898 + sb * 78.233, 43758.5453),
         r2 = hash(k * 39.3468 + sb * 11.135, 24634.6345),
         a = i % 10 < 7 ? rot + LOBES[i % 3] + (r1 - 0.5) * 1.15 : r1 * 6.283,
-        sp = 0.18 + (i % 3 ? r2 * r2 : r2) * 0.7,
-        rd = 0.006 + (r1 + r2) * 0.009,
+        sp = 0.14 + Math.pow(r2, 1.7) * 0.85,
+        rd = 0.068 + (r1 + r2) * 0.052,
         ca = Math.cos(a),
         sa = Math.sin(a),
         px = clamp(cx + (ca * rd) / ax, 0.04, 0.94),
@@ -194,7 +194,7 @@ export function createImpactOverlayController(canvas: HTMLCanvasElement): Impact
       fxUniforms.uSP.value = isAlive(seconds, slashStart, SLASH_DUR) ? (seconds - slashStart) / SLASH_DUR : 0;
       fxUniforms.uKP.value = isAlive(seconds, shockStart, SHOCK_DUR) ? (seconds - shockStart) / SHOCK_DUR : 0;
       fxUniforms.uIF.value = isAlive(seconds, impactStart, IMPACT_DUR)
-        ? (1 - (seconds - impactStart) / IMPACT_DUR) * 0.32
+        ? (1 - (seconds - impactStart) / IMPACT_DUR) * 0.10
         : 0;
       fxMesh.draw({ camera: undefined });
 
@@ -203,7 +203,7 @@ export function createImpactOverlayController(canvas: HTMLCanvasElement): Impact
         sparkUniforms.u_spawnTime.value = sparkStart;
         sparkUniforms.u_aspect.value = cssW / cssH;
         sparkUniforms.u_intensity.value = sparkIntensity;
-        sparkGeo.instancedCount = Math.min(maxSparks, 72);
+        sparkGeo.instancedCount = Math.min(maxSparks, 56);
         sparkMesh.draw({ camera: undefined });
       }
     },
@@ -237,7 +237,9 @@ export function createImpactOverlayController(canvas: HTMLCanvasElement): Impact
       }
 
       if ((k === 'sparks' || k === 'slash' || k === 'shockwave') && maxSparks > 0 && gl) {
-        seedSparks(sx, sy, event.angle ?? 0.65, now * 13.7 + 1);
+        const bx = k === 'slash' && typeof event.targetX === 'number' ? ox * 0.44 + sx * 0.56 : sx;
+        const by = k === 'slash' && typeof event.targetY === 'number' ? oy * 0.44 + sy * 0.56 : sy;
+        seedSparks(bx, by, event.angle ?? 0.65, now * 13.7 + 1);
         const attrs = sparkGeo.attributes;
         attrs.aOrigin.needsUpdate = attrs.aVel.needsUpdate = attrs.aSeed.needsUpdate = true;
         sparkStart = now;

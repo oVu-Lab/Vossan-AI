@@ -105,7 +105,6 @@
   .wx-root .obs-group-pad { padding: var(--sp-group); gap: var(--sp-group); }
   .wx-root .obs-stack-pad { gap: var(--sp-pad); }
   .wx-root .obs-stack-module { gap: var(--sp-module); }
-  .wx-root .obs-monolith-stage { aspect-ratio: 460 / 420; }
 
   .wx-root .obs-well {
     background: var(--obs-l1);
@@ -145,61 +144,15 @@
     box-shadow: var(--obs-bevel-in);
   }
 
-  /* CommandCore Blade Switchgear */
-  .wx-root .obs-blade-wrap {
-    display: block;
-    position: relative;
-    filter: var(--obs-blade-shadow);
-    transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1);
-  }
-  .wx-root .obs-blade-wrap:hover { transform: translateY(-1px); }
-  .wx-root .obs-blade-wrap:active { transform: translateY(1px); }
-  .wx-root .obs-blade-bevel {
-    display: block;
-    width: 100%;
-    height: 100%;
-    padding: 1.5px;
-    clip-path: var(--obs-c8);
-    background-image: var(--obs-bevel-key);
-  }
-  .wx-root .obs-blade-wrap[data-locked='true'] > .obs-blade-bevel {
-    background-image: linear-gradient(135deg, #EDF7FF 0%, #38BDF8 36%, #1D6BFF 76%, #081A45 100%);
-  }
-  :root:not(.dark) .wx-root .obs-blade-wrap[data-locked='true'] > .obs-blade-bevel {
-    background-image: linear-gradient(135deg, #38BDF8 0%, #0F52E8 50%, #06216B 100%);
-  }
-  .wx-root .obs-blade-face {
-    display: block;
-    width: 100%;
-    height: 100%;
-    clip-path: var(--obs-c6);
-    background: var(--obs-l2-bg);
-    color: var(--obs-ink);
-    box-shadow: var(--obs-bevel-in);
-  }
-  .wx-root .obs-blade-wrap[data-locked='true'] .obs-blade-face {
-    background: linear-gradient(155deg, #132A5C 0%, #091530 58%, #050914 100%);
-    color: #F4FAFF;
-    box-shadow: inset 0 1px 0 rgba(237, 247, 255, 0.45);
-  }
-  :root:not(.dark) .wx-root .obs-blade-wrap[data-locked='true'] .obs-blade-face {
-    background: linear-gradient(155deg, #0F52E8 0%, #0A37A8 100%);
-    color: #FFFFFF;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
-  }
-
   /* Live Pointer-Tracked Rim Fresnel */
   @media (hover: hover) and (pointer: fine) {
-    .wx-root .obs-monolith-bevel.obs-pointer-reactive,
-    .wx-root .obs-blade-bevel.obs-pointer-reactive { --mx: -999px; --my: -999px; }
-    .wx-root .obs-monolith-bevel.obs-pointer-reactive[data-pointer-lit='true'],
-    .wx-root .obs-blade-bevel.obs-pointer-reactive[data-pointer-lit='true'] {
+    .wx-root .obs-monolith-bevel.obs-pointer-reactive { --mx: -999px; --my: -999px; }
+    .wx-root .obs-monolith-bevel.obs-pointer-reactive[data-pointer-lit='true'] {
       background-image:
         radial-gradient(240px circle at var(--mx) var(--my), #EDF7FF 0%, #38BDF8 24%, #1D6BFF 50%, transparent 74%),
         var(--obs-bevel-key);
     }
-    :root:not(.dark) .wx-root .obs-monolith-bevel.obs-pointer-reactive[data-pointer-lit='true'],
-    :root:not(.dark) .wx-root .obs-blade-bevel.obs-pointer-reactive[data-pointer-lit='true'] {
+    :root:not(.dark) .wx-root .obs-monolith-bevel.obs-pointer-reactive[data-pointer-lit='true'] {
       background-image:
         radial-gradient(240px circle at var(--mx) var(--my), #0F52E8 0%, #38BDF8 28%, rgba(15, 82, 232, 0.24) 54%, transparent 74%),
         var(--obs-bevel-key);
@@ -619,9 +572,12 @@
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
     border: 0;
-    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--wx-ink) 18%, transparent), inset 0 -1px 0 color-mix(in srgb, var(--wx-wing-accent, var(--wx-cobalt)) 28%, transparent);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92), inset 0 -1px 0 color-mix(in srgb, var(--wx-wing-accent, var(--wx-cobalt)) 34%, transparent), 0 6px 16px -10px rgba(14, 19, 27, 0.18);
     clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
     transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1), background 160ms ease, box-shadow 160ms ease;
+  }
+  .dark .wx-root .wx-channel-wing {
+    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--wx-ink) 18%, transparent), inset 0 -1px 0 color-mix(in srgb, var(--wx-wing-accent, var(--wx-cobalt)) 28%, transparent);
   }
   .wx-root .wx-channel-wing:hover {
     transform: translateY(-2px);
@@ -637,12 +593,34 @@
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42), 0 10px 24px -10px rgba(29, 79, 224, 0.62);
   }
   .wx-root .wx-channel-wing.is-locked[data-tone='ice'] {
-    background: linear-gradient(140deg, #0B6E8A 0%, #0C4D8C 64%, #0B2D66 100%);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42), 0 10px 24px -10px rgba(11, 110, 138, 0.58);
+    background: linear-gradient(140deg, #0B7A75 0%, #0A5A6E 58%, #0A2E46 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42), 0 10px 24px -10px rgba(11, 122, 117, 0.56);
+  }
+  .dark .wx-root .wx-channel-wing.is-locked[data-tone='ice'] {
+    background: linear-gradient(140deg, rgba(16, 138, 122, 0.78) 0%, rgba(11, 78, 92, 0.82) 55%, rgba(8, 22, 34, 0.90) 100%);
+    box-shadow: inset 0 1px 0 rgba(72, 240, 200, 0.65), 0 10px 24px -10px rgba(72, 240, 200, 0.42);
+  }
+  .dark .wx-root .wx-channel-wing.is-locked[data-tone='ice'] .wx-channel-led {
+    box-shadow: 0 0 8px rgba(72, 240, 200, 0.92);
+  }
+  .dark .wx-root .wx-channel-wing.is-locked[data-tone='ice'] .wx-channel-bar {
+    box-shadow: 0 0 10px rgba(72, 240, 200, 0.8);
   }
   .wx-root .wx-channel-wing.is-locked[data-tone='ignite'] {
-    background: linear-gradient(140deg, #B83D06 0%, #6E2308 58%, #1A1624 100%);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42), 0 10px 24px -10px rgba(200, 67, 6, 0.56);
+    background: linear-gradient(140deg, rgba(184, 61, 6, 0.80) 0%, rgba(18, 48, 108, 0.90) 58%, rgba(12, 22, 44, 0.96) 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 196, 152, 0.65), 0 10px 24px -10px rgba(200, 67, 6, 0.42);
+  }
+  .dark .wx-root .wx-channel-wing.is-locked[data-tone='ignite'] {
+    background: linear-gradient(140deg, rgba(168, 62, 16, 0.56) 0%, rgba(68, 28, 16, 0.72) 48%, rgba(12, 14, 24, 0.92) 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 168, 108, 0.68), 0 10px 24px -10px rgba(255, 106, 26, 0.40);
+  }
+  .wx-root .wx-channel-wing.is-locked[data-tone='ignite'] .wx-channel-led,
+  .dark .wx-root .wx-channel-wing.is-locked[data-tone='ignite'] .wx-channel-led {
+    box-shadow: 0 0 8px rgba(255, 106, 26, 0.92);
+  }
+  .wx-root .wx-channel-wing.is-locked[data-tone='ignite'] .wx-channel-bar,
+  .dark .wx-root .wx-channel-wing.is-locked[data-tone='ignite'] .wx-channel-bar {
+    box-shadow: 0 0 10px rgba(255, 106, 26, 0.8);
   }
   .wx-root .wx-channel-top {
     display: flex;
@@ -800,7 +778,7 @@
     font-weight: 600;
     letter-spacing: 0.18em;
     text-transform: uppercase;
-    color: #334155;
+    color: #1E293B;
     white-space: nowrap;
   }
   .dark .wx-root .wx-hero-os-tag {
@@ -842,7 +820,7 @@
     color: #334155;
   }
   .dark .wx-root .wx-hero-sub {
-    color: var(--wx-ink-muted);
+    color: #D6E1F0;
   }
   .wx-root .wx-hero-sub-short {
     display: none;
@@ -975,6 +953,9 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
+  .dark .wx-root .wx-hero-outcome-detail {
+    color: #B2C2D8;
+  }
   .wx-root .wx-hero-core-slot {
     position: relative;
     width: 100%;
@@ -1000,7 +981,7 @@
     height: 1px;
     transform: rotate(-0.65deg);
     background: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--wx-cobalt) 35%, transparent) 18%, var(--wx-cobalt) 50%, var(--wx-ice) 78%, transparent 100%);
-    opacity: 0.72;
+    opacity: 0.48;
   }
 
   /* Tablet */
@@ -1017,16 +998,45 @@
   /* Mobile 390px / 360px Open Cyber-OS Lobby (svh-bounded, zero boxed plate) */
   @media (max-width: 639px) {
     .wx-root .wx-hero-deck {
+      position: relative;
       min-height: calc(100svh - 56px);
       align-items: stretch;
       padding-block: 4px 34px;
     }
+    .wx-root .wx-hero-deck::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 62%;
+      pointer-events: none;
+      z-index: 0;
+      background: linear-gradient(
+        180deg,
+        rgba(238, 240, 236, 0) 0%,
+        rgba(238, 240, 236, 0.22) 26%,
+        rgba(238, 240, 236, 0.56) 54%,
+        rgba(238, 240, 236, 0.82) 100%
+      );
+    }
+    .dark .wx-root .wx-hero-deck::after {
+      background: linear-gradient(
+        180deg,
+        rgba(5, 7, 11, 0) 0%,
+        rgba(5, 7, 11, 0.20) 28%,
+        rgba(5, 7, 11, 0.52) 56%,
+        rgba(5, 7, 11, 0.80) 100%
+      );
+    }
     .wx-root .wx-hero-grid {
+      position: relative;
+      z-index: 1;
       display: flex;
       flex-direction: column-reverse;
       justify-content: center;
       padding-inline: 12px;
-      gap: 14px;
+      gap: 18px;
     }
     .wx-root .wx-core-wrap {
       max-width: 100%;
@@ -1047,7 +1057,7 @@
     }
     .wx-root .wx-monolith-bay {
       aspect-ratio: auto;
-      height: clamp(232px, 34svh, 290px);
+      height: clamp(216px, 31svh, 268px);
     }
     .wx-root .wx-wing-dock {
       gap: 6px;
@@ -1074,7 +1084,12 @@
     }
     .wx-root .wx-hero-copy {
       gap: 8px;
-      padding: 10px 2px 2px;
+      padding: 12px 6px 4px;
+      border: 0;
+      box-shadow: none;
+      background: transparent;
+    }
+    .dark .wx-root .wx-hero-copy {
       background: transparent;
     }
     .wx-root .wx-hero-datum-row {
@@ -1138,7 +1153,7 @@
 
   @media (prefers-reduced-motion: reduce) {
     .wx-root .obs-runway-inner, .wx-root .obs-runway-row::before, .wx-root .obs-focus-dim, .wx-root .obs-latch, .wx-root .obs-actuator { transition: none !important; }
-    .wx-root .obs-blade-wrap, .wx-root .obs-chamfer-sm, .wx-root .obs-module-row { transition: none !important; transform: none !important; }
+    .wx-root .obs-chamfer-sm, .wx-root .obs-module-row { transition: none !important; transform: none !important; }
     .wx-root .wx-channel-wing, .wx-root .wx-hero-secondary, .wx-root .wx-hero-secondary-icon { transition: none !important; transform: none !important; }
   }
 }

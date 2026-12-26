@@ -47,6 +47,36 @@ export const FAST_SCROLL_THRESHOLD = 80;
 export const SETTLE_DELAY_MS = 150;
 
 /**
+ * Collects unique contrast-guard target elements inside a welcome root:
+ * explicit `[data-wx-section]` and `[data-wx-contrast]` markers plus direct
+ * `<section>` children that do not already delegate to a nested `[data-wx-contrast]`.
+ */
+export function collectContrastElementsFromRoot(root: ParentNode): HTMLElement[] {
+  const found = new Set<HTMLElement>();
+  const markedSections = root.querySelectorAll<HTMLElement>('[data-wx-section]');
+  for (let i = 0; i < markedSections.length; i++) {
+    found.add(markedSections[i]);
+  }
+  const contrastZones = root.querySelectorAll<HTMLElement>('[data-wx-contrast]');
+  for (let i = 0; i < contrastZones.length; i++) {
+    found.add(contrastZones[i]);
+  }
+  const children = root.children;
+  for (let i = 0; i < children.length; i++) {
+    const child = children[i];
+    if (
+      child &&
+      child.tagName === 'SECTION' &&
+      typeof child.querySelector === 'function' &&
+      !child.querySelector('[data-wx-contrast]')
+    ) {
+      found.add(child as HTMLElement);
+    }
+  }
+  return Array.from(found);
+}
+
+/**
  * Computes physical pixel viewport and padded scissor rectangle in GL bottom-left
  * coordinates from a document-space rectangle.
  */
@@ -476,27 +506,7 @@ export class ViewRegistry {
   }
 
   private collectContrastElements(): HTMLElement[] {
-    const found = new Set<HTMLElement>();
-    const markedSections = this.root.querySelectorAll<HTMLElement>('[data-wx-section]');
-    for (let i = 0; i < markedSections.length; i++) {
-      found.add(markedSections[i]);
-    }
-    const contrastZones = this.root.querySelectorAll<HTMLElement>('[data-wx-contrast]');
-    for (let i = 0; i < contrastZones.length; i++) {
-      found.add(contrastZones[i]);
-    }
-    const children = this.root.children;
-    for (let i = 0; i < children.length; i++) {
-      const child = children[i];
-      if (
-        child instanceof HTMLElement &&
-        child.tagName === 'SECTION' &&
-        !child.querySelector('[data-wx-contrast]')
-      ) {
-        found.add(child);
-      }
-    }
-    return Array.from(found);
+    return collectContrastElementsFromRoot(this.root);
   }
 
   private syncObservations(): void {

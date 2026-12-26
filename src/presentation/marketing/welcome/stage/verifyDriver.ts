@@ -5,6 +5,7 @@ export interface WxVerifyStats {
   hdrFormat: string;
   bloomPasses: number;
   coreAngleDeg: number;
+  contrastCount: number;
   lastTime: number;
 }
 
