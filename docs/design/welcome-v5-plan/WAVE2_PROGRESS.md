@@ -1,15 +1,17 @@
 # Wave 2 (v5.0 R3) Progress Checkpoint
 
-- **Current Phase**: `W2-B2` (complete, awaiting Verify/Polish)
+- **Current Phase**: `Done` (`W2-A -> W2-B1 -> W2-B2 -> Verify/Polish` complete; stopped before Wave 3)
 - **Preflight Mode**: `CODE_AND_CI_ONLY` (Node `v22.23.5`, npm `12.2.2`, Chromium `/usr/bin/google-chrome`, `sharp@0.35.5` AVIF OK; Playwright JS package absent — zero install loops)
 - **Prep Base SHA**: `0d7c594bde58e46e4de15624e86d2c1f22961dc9`
 - **W2-A Commit SHA**: `aa7d193e5219057e300d663fc47a74ca399db760`
 - **W2-B1 Commit SHA**: `b000bc3804a49ee3f0e6ac76d54d5f8a62d5884b`
-- **Last Green Commit SHA**: this W2-B2 commit (`git log -1 --format=%H`; parent `b000bc3804a49ee3f0e6ac76d54d5f8a62d5884b`)
+- **W2-B2 Commit SHA**: `b390deed88bc2baa5d41243bb08c2edf68b346f7`
+- **Last Green Commit SHA**: this Verify/Polish commit (`git log -1 --format=%H`; parent `b390deed88bc2baa5d41243bb08c2edf68b346f7`)
+- **Handoff Status**: `docs/design/welcome-v5-plan/WAVE2_HANDOFF.md` (`[PENDING_LOCAL_VISUAL_AND_POSTER]`)
 
 ## Bundle Measurements (gzip-9, `BUNDLE_BUDGET_VERBOSE=true npm run build`)
 
-| Metric | Baseline (`0d7c594`) | W2-A (`aa7d193`) | W2-B1 (`b000bc3`) | W2-B2 Actual | Delta vs Baseline | Delta vs W2-B1 | Gate Limit |
+| Metric | Baseline (`0d7c594`) | W2-A (`aa7d193`) | W2-B1 (`b000bc3`) | W2-B2 (`b390dee`) | Delta vs Baseline | Delta vs W2-B1 | Gate Limit |
 |---|---:|---:|---:|---:|---:|---:|---|
 | `/welcome` initial JS (bare union) | `164,997 B` (`161.13 KB`) | `158,406 B` (`154.69 KB`) | `158,286 B` (`154.58 KB`) | **`158,634 B` (`154.92 KB`)** | **`-6,363 B`** | **`+348 B`** | `<= 161,701 B` & `<= 158,670 B` (`<= +384 B`) |
 | `/welcome` initial JS (+768 B reserve) | — | `159,174 B` (`155.44 KB`) | `159,054 B` (`155.33 KB`) | **`159,402 B` (`155.67 KB`)** | — | `+348 B` | `<= 162,469 B` (table `<= 162,475 B`) |
@@ -35,11 +37,8 @@
 - `npm run worker:config:check:deploy`: PASS (`exit 0`)
 - Protected & §6.1 frozen files diff vs `0d7c594bde58e46e4de15624e86d2c1f22961dc9`: **`PROTECTED_FILES_OK (0 bytes changed)`** & **`FROZEN_FILES_OK (0 bytes changed)`**
 
-## Completed Files & Next Exact Step
+## Open Deferred Items (`CODE_AND_CI_ONLY`)
 
-- **Completed (W2-B2)**:
-  - Eager thin port & wiring: `welcome/audioPort.ts` (48 lines, route-private `AudioContext`, gesture `arm`, 740Hz 26ms `tap`, `mute`/`dispose`), `CommandCore.tsx` (arm/tap/mute/dispose, one-shot 480ms `soundHint`, run-intent `welcome-fx` prefetch, guarded `matchMedia`), `WelcomePage.tsx` (`location.key + hash` StrictMode dedup for `#launch`), `stageBridge.ts` (removed unused 3-arg `useStageView` overload and deduplicated tuple copies in `setStageSceneState`).
-  - Lazy `welcome-fx` modules (all within §6.1 line caps): `fx/comboEngine.ts` (108 lines), `fx/microChoreography.ts` (130 lines), `fx/audioLadder.ts` (125 lines), `fx/feedbackLayout.ts` (98 lines), `fx/opening.ts` (54 lines, `<= 650ms` + `welcomeClock` seek), `fx/holdCharge.ts` (73 lines, `120..720ms` lock-only), `fx/welcome-fx.ts` (28 lines).
-  - Unit tests: `fx/{comboEngine,microChoreography,audioLadder,feedbackLayout}.test.ts` (all green).
-  - Verification harness & budget guard: `e2e/welcome-v5-verify.mjs` (274 lines, strict-CSP + 5 breakpoints + poster capture to `welcome/fallback/`), `e2e/welcome-v5-budget.mjs` (`fx/` static leak guard, `welcome-fx` presence check, `+384 B` W2-B2 gate).
-- **Next Exact Step**: `Verify/Polish` (`CODE_AND_CI_ONLY` safe-degrade handoff): re-run `preflight-env.mjs`, write `docs/design/welcome-v5-plan/WAVE2_HANDOFF.md` starting with `[PENDING_LOCAL_VISUAL_AND_POSTER]`, finalize `WAVE2_PROGRESS.md` with `STATUS: WAVE2_COMPLETE`, run final 7/7 CI + budget + protected checks, commit, push, and STOP.
+- See `docs/design/welcome-v5-plan/WAVE2_HANDOFF.md` (`[PENDING_LOCAL_VISUAL_AND_POSTER]`): local Playwright strict-CSP `stepTo` screenshots, 5-breakpoint clearance/hit-target visual audits, deterministic double-replay check, and `1344x184` dual-theme AVIF poster re-capture into `src/presentation/marketing/welcome/fallback/`.
+
+STATUS: WAVE2_COMPLETE
