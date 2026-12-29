@@ -3,7 +3,7 @@ import { ArrowDown } from 'lucide-react';
 import { CommandCore } from '../../CommandCore';
 import { LaunchCta } from '../../MarketingChrome';
 import { POSITIONING } from '../../marketingConfig';
-import { useMagnetic } from '../../WelcomeHeroParts';
+import { requestStageActivation } from '../stageBridge';
 
 const HERO_OUTCOMES = [
   { idx: '01', label: 'Private locally', detail: 'Stays on your device' },
@@ -16,37 +16,39 @@ export interface HeroHangarProps {
   onLaunch: () => void;
 }
 
-/**
- * Open Cyber-OS Lobby Hero.
- * Desktop (1440px): asymmetric 2-column open layout over StageCanvas with zero wrapper
- * boxes, Saira Condensed 700 display type (>= 10x vs 11px mono label), and thin oblique vein divider.
- * Mobile (390px / 360px): compact top 3D prism + 3 mode wings + frameless gradient-scrimmed
- * copy keeping H1, actions, and outcomes cleanly above the fold.
- */
 export const HeroHangar: React.FC<HeroHangarProps> = ({ onLaunch }) => {
-  const magneticRef = useMagnetic<HTMLButtonElement>(6);
   const launchWrapRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const wrap = launchWrapRef.current;
     if (!wrap) return;
-    const btn = wrap.querySelector<HTMLElement>('[data-testid="welcome-launch"]');
-    if (!btn) return;
-
     let cancelled = false;
+    let armed = false;
     let cleanup: (() => void) | undefined;
 
-    void import('../fx/welcome-fx')
-      .then((mod) => {
-        if (cancelled) return;
-        cleanup = mod.attachHoldCharge(btn, onLaunch);
-      })
-      .catch(() => {
-        /* Click launch remains active without lazy hold-charge enhancement */
-      });
+    const arm = () => {
+      if (armed) return;
+      armed = true;
+      requestStageActivation();
+      const btn = wrap.querySelector<HTMLElement>('[data-testid="welcome-launch"]');
+      if (!btn) return;
+      void import('../fx/welcome-fx')
+        .then((mod) => {
+          if (cancelled) return;
+          cleanup = mod.attachHoldCharge(btn, onLaunch);
+        })
+        .catch(() => {
+          /* Native click launch remains active without lazy hold-charge enhancement */
+        });
+    };
+
+    wrap.addEventListener('pointerdown', arm, { once: true, passive: true });
+    wrap.addEventListener('keydown', arm, { once: true });
 
     return () => {
       cancelled = true;
+      wrap.removeEventListener('pointerdown', arm);
+      wrap.removeEventListener('keydown', arm);
       cleanup?.();
     };
   }, [onLaunch]);
@@ -56,7 +58,6 @@ export const HeroHangar: React.FC<HeroHangarProps> = ({ onLaunch }) => {
   return (
     <section aria-labelledby="hero-title" className="wx-hero-deck">
       <div className="wx-hero-grid">
-        {/* Left Reading Column (Open frameless layout, protected by StageCanvas Contrast Guard) */}
         <div data-wx-contrast="true" className="wx-hero-copy">
           <div className="wx-hero-datum-row">
             <span data-testid="hero-anchor-slab" className="wx-hero-badge">
@@ -90,7 +91,6 @@ export const HeroHangar: React.FC<HeroHangarProps> = ({ onLaunch }) => {
               size="lg"
               focalSweep
               testId="welcome-launch"
-              magneticRef={magneticRef}
               className="wx-hero-launch-btn"
             />
             <a href="#demo" data-testid="hero-try-live" className="wx-hero-secondary">
@@ -113,13 +113,11 @@ export const HeroHangar: React.FC<HeroHangarProps> = ({ onLaunch }) => {
           </ul>
         </div>
 
-        {/* Right Open Stage: Transparent Anchor for 3D Energy Prism + Mode Wings */}
         <div data-command-core="true" className="wx-hero-core-slot">
           <CommandCore poweredOn />
         </div>
       </div>
 
-      {/* Ultra-thin glowing oblique optical vein separating lobby from #demo */}
       <div aria-hidden="true" className="wx-slash-horizon">
         <div className="wx-slash-horizon-line" />
       </div>

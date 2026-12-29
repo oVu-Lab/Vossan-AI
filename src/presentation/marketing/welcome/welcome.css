@@ -419,13 +419,13 @@
     z-index: 0;
     pointer-events: none;
     background-color: var(--wx-canvas);
-    background-image: url('/assets/welcome/hero-poster-light.avif');
+    background-image: url('./fallback/hero-poster-light.avif');
     background-size: cover;
     background-position: center;
     background-repeat: no-repeat;
   }
   .dark .wx-root .wx-hero-poster {
-    background-image: url('/assets/welcome/hero-poster-dark.avif');
+    background-image: url('./fallback/hero-poster-dark.avif');
   }
   .wx-root .wx-stage-canvas {
     position: fixed;

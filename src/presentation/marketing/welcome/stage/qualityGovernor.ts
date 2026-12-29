@@ -18,7 +18,6 @@ export interface ResolvedQuality {
   dpr: number;
   renderScale: number;
   bloomLevels: number;
-  useAnamorphicStreak: boolean;
   maxSparks: number;
   governorEnabled: boolean;
   verifyMode: boolean;
@@ -49,25 +48,21 @@ function resolvePreferenceTier(prefRaw: string): WxTierCode {
   return 't2';
 }
 
-function getBloomLevels(tier: WxTierCode, isMobile: boolean): number {
-  if (tier === 't0s' || tier === 't0p' || tier === 't1') return 0;
-  if (tier === 't2') return isMobile ? 3 : 4;
-  return 5;
+function getBloomLevels(tier: WxTierCode): number {
+  return tier === 't2' || tier === 't3' ? 2 : 0;
 }
 
-function getMaxSparks(tier: WxTierCode): number {
+function getMaxSparks(tier: WxTierCode, isMobile: boolean): number {
   if (tier === 't0s' || tier === 't0p') return 0;
-  if (tier === 't1') return 32;
-  if (tier === 't2') return 96;
-  return 128;
+  if (tier === 't1') return 18;
+  if (tier === 't2') return 36;
+  return isMobile ? 36 : 72;
 }
 
 export function resolveInitialQuality(env: InitialQualityEnv): ResolvedQuality {
   const params = new URLSearchParams(env.search);
   const isMobile = Boolean(env.isMobileViewport);
-  const isSoftwareRenderer = Boolean(
-    env.rendererString && SOFTWARE_RENDERER_RE.test(env.rendererString),
-  );
+  const isSoftwareRenderer = Boolean(env.rendererString && SOFTWARE_RENDERER_RE.test(env.rendererString));
 
   let tier: WxTierCode;
   let dpr: number;
@@ -77,16 +72,10 @@ export function resolveInitialQuality(env: InitialQualityEnv): ResolvedQuality {
 
   if (params.get('wxverify') === '1') {
     const rawTier = params.get('wxtier');
-    tier =
-      rawTier === 't1' || rawTier === 't2' || rawTier === 't3'
-        ? rawTier
-        : 't2';
+    tier = rawTier === 't1' || rawTier === 't2' || rawTier === 't3' ? rawTier : 't2';
     dpr = 1;
     verifyMode = true;
     governorEnabled = false;
-    if (tier === 't2' && isMobile) {
-      renderScale = 1;
-    }
   } else if (params.get('vfx') === 'off' || env.reducedMotion) {
     tier = 't0s';
     dpr = clampDpr(env.devicePixelRatio);
@@ -94,27 +83,20 @@ export function resolveInitialQuality(env: InitialQualityEnv): ResolvedQuality {
   } else {
     const preference = env.vfxAttr || env.storedVfx || 'standard';
     tier = resolvePreferenceTier(preference);
-
     const isLowSpec =
       typeof env.hardwareConcurrency === 'number' &&
       typeof env.deviceMemory === 'number' &&
       env.hardwareConcurrency <= 4 &&
       env.deviceMemory <= 4;
-
     if (tier !== 't1' && (env.saveData || isLowSpec || isSoftwareRenderer)) {
       tier = 't1';
     }
-
     if (isSoftwareRenderer) {
       dpr = 1;
       renderScale = 0.5;
     } else {
       dpr = clampDpr(env.devicePixelRatio);
-      if (tier === 't2' && isMobile) {
-        renderScale = 1;
-      }
     }
-
     governorEnabled = true;
   }
 
@@ -122,9 +104,8 @@ export function resolveInitialQuality(env: InitialQualityEnv): ResolvedQuality {
     tier,
     dpr,
     renderScale,
-    bloomLevels: getBloomLevels(tier, isMobile),
-    useAnamorphicStreak: (tier === 't2' && !isMobile) || tier === 't3',
-    maxSparks: getMaxSparks(tier),
+    bloomLevels: getBloomLevels(tier),
+    maxSparks: getMaxSparks(tier, isMobile),
     governorEnabled,
     verifyMode,
     isSoftwareRenderer,
@@ -138,146 +119,93 @@ export interface QualityGovernorOptions {
   governorEnabled?: boolean;
 }
 
-export interface QualityGovernorSnapshot {
+export interface FrameRecordResult {
   changed: boolean;
   tier: WxTierCode;
   dpr: number;
   demandOnly: boolean;
-}
-
-function buildDprLadder(initialDpr: number): number[] {
-  const clamped = clampDpr(initialDpr);
-  const steps: number[] = DPR_LADDER.filter((step) => step <= clamped && step >= 0.75);
-  if (!steps.includes(clamped)) {
-    steps.unshift(clamped);
-  }
-  if (!steps.includes(0.75)) {
-    steps.push(0.75);
-  }
-  return steps;
+  emaMs: number;
 }
 
 export class QualityGovernor {
-  readonly initialTier: WxTierCode;
-  readonly initialDpr: number;
-  private readonly dprLadder: number[];
-
   tier: WxTierCode;
   dpr: number;
-  emaMs = 16.67;
+  emaMs = 0;
   demandOnly = false;
   belowStepUpMs = 0;
-  enabled: boolean;
-
-  private lastNowMs: number | null = null;
+  private readonly enabled: boolean;
   private aboveStepDownMs = 0;
   private aboveDemandOnlyMs = 0;
+  private lastTimestampMs: number | null = null;
 
-  constructor(options: QualityGovernorOptions) {
-    this.initialTier = options.tier;
-    this.initialDpr = clampDpr(options.dpr);
-    this.dprLadder = buildDprLadder(this.initialDpr);
-    this.tier = options.tier;
-    this.dpr = this.initialDpr;
-    this.enabled = options.enabled ?? options.governorEnabled ?? true;
+  constructor(opts: QualityGovernorOptions) {
+    this.tier = opts.tier;
+    this.dpr = clampDpr(opts.dpr);
+    this.enabled = opts.enabled ?? opts.governorEnabled ?? true;
   }
 
-  recordFrame(frameMs: number, nowMs: number): QualityGovernorSnapshot {
-    if (!Number.isFinite(frameMs) || frameMs < 0) {
-      return {
-        changed: false,
-        tier: this.tier,
-        dpr: this.dpr,
-        demandOnly: this.demandOnly,
-      };
-    }
-
-    const dt =
-      this.lastNowMs === null ? 0 : Math.max(0, nowMs - this.lastNowMs);
-    this.lastNowMs = nowMs;
-
-    this.emaMs = frameMs * EMA_ALPHA + this.emaMs * (1 - EMA_ALPHA);
-
+  recordFrame(frameMs: number, nowMs: number): FrameRecordResult {
+    const dtMs = this.lastTimestampMs === null ? 0 : Math.max(0, nowMs - this.lastTimestampMs);
+    this.lastTimestampMs = nowMs;
+    this.emaMs = this.emaMs === 0 ? frameMs : this.emaMs + EMA_ALPHA * (frameMs - this.emaMs);
     if (!this.enabled) {
-      return {
-        changed: false,
-        tier: this.tier,
-        dpr: this.dpr,
-        demandOnly: this.demandOnly,
-      };
+      return { changed: false, tier: this.tier, dpr: this.dpr, demandOnly: this.demandOnly, emaMs: this.emaMs };
     }
 
     let changed = false;
-
     if (this.emaMs > STEP_DOWN_THRESHOLD_MS) {
+      this.aboveStepDownMs += dtMs;
       this.belowStepUpMs = 0;
-      this.aboveStepDownMs += dt;
-
-      if (this.emaMs > DEMAND_ONLY_THRESHOLD_MS && this.tier === 't1' && this.dpr <= 0.75) {
-        this.aboveDemandOnlyMs += dt;
-      } else {
-        this.aboveDemandOnlyMs = 0;
-      }
-
       if (this.aboveStepDownMs >= STEP_DOWN_HYSTERESIS_MS) {
-        const nextDpr = this.dprLadder.find((step) => step < this.dpr);
-        if (nextDpr !== undefined) {
+        const idx = DPR_LADDER.indexOf(this.dpr as (typeof DPR_LADDER)[number]);
+        const nextDpr = idx >= 0 && idx < DPR_LADDER.length - 1 ? DPR_LADDER[idx + 1] : null;
+        if (nextDpr !== null && this.dpr > 0.75) {
           this.dpr = nextDpr;
           this.aboveStepDownMs = 0;
           changed = true;
-        } else if (this.tier === 't3') {
-          this.tier = 't2';
+        } else if (this.tier === 't3' || this.tier === 't2') {
+          this.tier = TIER_ORDER[TIER_ORDER.indexOf(this.tier) - 1];
           this.aboveStepDownMs = 0;
-          changed = true;
-        } else if (this.tier === 't2') {
-          this.tier = 't1';
-          this.aboveStepDownMs = 0;
-          changed = true;
-        } else if (
-          this.tier === 't1' &&
-          !this.demandOnly &&
-          this.aboveDemandOnlyMs >= DEMAND_ONLY_HYSTERESIS_MS
-        ) {
-          this.demandOnly = true;
-          this.aboveStepDownMs = 0;
-          this.aboveDemandOnlyMs = 0;
           changed = true;
         }
       }
-    } else if (this.emaMs < STEP_UP_THRESHOLD_MS) {
+    } else {
       this.aboveStepDownMs = 0;
-      this.aboveDemandOnlyMs = 0;
-      this.belowStepUpMs += dt;
+    }
 
+    if (this.tier === 't1' && !this.demandOnly && this.emaMs > DEMAND_ONLY_THRESHOLD_MS) {
+      this.aboveDemandOnlyMs += dtMs;
+      if (this.aboveDemandOnlyMs >= DEMAND_ONLY_HYSTERESIS_MS) {
+        this.demandOnly = true;
+        this.aboveDemandOnlyMs = 0;
+        changed = true;
+      }
+    } else {
+      this.aboveDemandOnlyMs = 0;
+    }
+
+    if (this.emaMs < STEP_UP_THRESHOLD_MS) {
+      this.belowStepUpMs += dtMs;
       if (this.belowStepUpMs >= STEP_UP_HOLD_MS) {
-        this.belowStepUpMs = 0;
         if (this.demandOnly) {
           this.demandOnly = false;
+          this.belowStepUpMs = 0;
           changed = true;
-        } else if (TIER_ORDER.indexOf(this.tier) < TIER_ORDER.indexOf(this.initialTier)) {
-          if (this.tier === 't1') this.tier = 't2';
-          else if (this.tier === 't2') this.tier = 't3';
+        } else if (this.tier === 't1' || this.tier === 't2') {
+          this.tier = TIER_ORDER[TIER_ORDER.indexOf(this.tier) + 1];
+          this.belowStepUpMs = 0;
           changed = true;
-        } else if (this.dpr < this.initialDpr) {
-          const higherSteps = this.dprLadder.filter((step) => step > this.dpr);
-          const nextDpr = higherSteps[higherSteps.length - 1];
-          if (nextDpr !== undefined) {
-            this.dpr = nextDpr;
-            changed = true;
-          }
+        } else if (this.dpr < 2.0) {
+          const idx = DPR_LADDER.indexOf(this.dpr as (typeof DPR_LADDER)[number]);
+          this.dpr = idx > 0 ? DPR_LADDER[idx - 1] : 2.0;
+          this.belowStepUpMs = 0;
+          changed = true;
         }
       }
     } else {
       this.belowStepUpMs = 0;
-      this.aboveStepDownMs = 0;
-      this.aboveDemandOnlyMs = 0;
     }
 
-    return {
-      changed,
-      tier: this.tier,
-      dpr: this.dpr,
-      demandOnly: this.demandOnly,
-    };
+    return { changed, tier: this.tier, dpr: this.dpr, demandOnly: this.demandOnly, emaMs: this.emaMs };
   }
 }

@@ -1,4 +1,4 @@
-import React, { Suspense, useCallback, useEffect } from 'react';
+import React, { Suspense, useCallback, useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { MarketingLayout } from '../marketing/MarketingChrome';
 import { Seo } from '../seo/Seo';
@@ -7,6 +7,7 @@ import { trackMarketingEvent } from '../marketing/analytics';
 import { ensureWelcomeStylesheet } from '../marketing/welcome/routeStyles';
 import { HeroHangar } from '../marketing/welcome/sections/HeroHangar';
 import { OpeningSequence } from '../marketing/welcome/sections/OpeningSequence';
+import { isStageActivated, requestStageActivation, subscribeStageActivation } from '../marketing/welcome/stageBridge';
 import {
   FaqSection,
   FinalCtaSection,
@@ -21,8 +22,14 @@ import {
 const WelcomeStageHost = React.lazy(() => import('../marketing/welcome/stage/welcome-stage'));
 const MechaVfxLayer = React.lazy(() => import('../design-system/MechaVfxLayer'));
 
+function hasVerifyFlag(search: string): boolean {
+  return new URLSearchParams(search).get('wxverify') === '1';
+}
+
 export const WelcomePage: React.FC = () => {
   const location = useLocation();
+  const [stageActive, setStageActive] = useState<boolean>(() => isStageActivated());
+  const [vfxActive, setVfxActive] = useState(false);
 
   const handleLaunch = useCallback(() => {
     trackMarketingEvent('hero_cta_click');
@@ -32,6 +39,31 @@ export const WelcomePage: React.FC = () => {
   useEffect(() => {
     void ensureWelcomeStylesheet();
   }, []);
+
+  useEffect(() => {
+    if (hasVerifyFlag(location.search)) {
+      requestStageActivation();
+      setStageActive(true);
+      return;
+    }
+    const unsubStage = subscribeStageActivation(() => setStageActive(true));
+    const onIntent = (e: Event) => {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest?.('[data-command-core], [data-testid="welcome-launch"]')) {
+        requestStageActivation();
+      }
+    };
+    const onLegacyVfx = () => setVfxActive(true);
+    window.addEventListener('pointerdown', onIntent, { passive: true, capture: true });
+    window.addEventListener('keydown', onIntent, { capture: true });
+    window.addEventListener('vossan:mecha-vfx', onLegacyVfx, { once: true });
+    return () => {
+      unsubStage();
+      window.removeEventListener('pointerdown', onIntent, true);
+      window.removeEventListener('keydown', onIntent, true);
+      window.removeEventListener('vossan:mecha-vfx', onLegacyVfx);
+    };
+  }, [location.search]);
 
   // Hash navigation (#faq, #modules, #demo) + deep link #launch from other public pages.
   useEffect(() => {
@@ -53,9 +85,11 @@ export const WelcomePage: React.FC = () => {
       backdrop={
         <>
           <div aria-hidden="true" className="wx-hero-poster" />
-          <Suspense fallback={null}>
-            <WelcomeStageHost />
-          </Suspense>
+          {stageActive && (
+            <Suspense fallback={null}>
+              <WelcomeStageHost />
+            </Suspense>
+          )}
           <OpeningSequence />
         </>
       }
@@ -67,10 +101,11 @@ export const WelcomePage: React.FC = () => {
         jsonLd={[buildSoftwareApplicationJsonLd(), buildOrganizationJsonLd(), buildFaqJsonLd()]}
       />
 
-      {/* Lazy Impact VFX Layer mounted at WelcomePage level (outside .vossan-cv-auto) */}
-      <Suspense fallback={null}>
-        <MechaVfxLayer suppressAmbient />
-      </Suspense>
+      {vfxActive && (
+        <Suspense fallback={null}>
+          <MechaVfxLayer suppressAmbient />
+        </Suspense>
+      )}
 
       <HeroHangar onLaunch={handleLaunch} />
 
