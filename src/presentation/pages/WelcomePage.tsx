@@ -21,6 +21,8 @@ import {
 
 const WelcomeStageHost = React.lazy(() => import('../marketing/welcome/stage/welcome-stage'));
 
+let lastLaunchHashKey = '';
+
 function hasVerifyFlag(search: string): boolean {
   return new URLSearchParams(search).get('wxverify') === '1';
 }
@@ -65,13 +67,16 @@ export const WelcomePage: React.FC = () => {
     const hash = location.hash.replace('#', '');
     if (!hash) return;
     if (hash === 'launch') {
+      const dedupKey = `${location.key}:${hash}`;
+      if (lastLaunchHashKey === dedupKey) return;
+      lastLaunchHashKey = dedupKey;
       handleLaunch();
       return;
     }
     const t = window.setTimeout(() => document.getElementById(hash)?.scrollIntoView({ block: 'start' }), 50);
     return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [location.hash]);
+  }, [location.hash, location.key]);
 
   return (
     <MarketingLayout

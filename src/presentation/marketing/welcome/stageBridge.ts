@@ -169,24 +169,13 @@ export function subscribeStageViews(listener: VoidListener): () => void {
 
 /**
  * Registers a DOM anchor with the lazy WebGL StageCanvas without static OGL imports.
- * Supports both v5 `(kind, ref)` and legacy W2-A `(ref, id, kind)` signatures.
  */
-export function useStageView(kind: StageViewKind, ref: RefObject<HTMLElement | null>): void;
-export function useStageView(ref: RefObject<HTMLElement | null>, id: string, kind: StageViewKind): void;
-export function useStageView(
-  a: StageViewKind | RefObject<HTMLElement | null>,
-  b: RefObject<HTMLElement | null> | string,
-  c?: StageViewKind,
-): void {
-  const isV5 = typeof a === 'string';
-  const kind = (isV5 ? a : c) as StageViewKind;
-  const ref = (isV5 ? b : a) as RefObject<HTMLElement | null>;
-  const id = isV5 ? a : (b as string);
+export function useStageView(kind: StageViewKind, ref: RefObject<HTMLElement | null>): void {
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    return registerStageView({ id, kind, element: el });
-  }, [ref, id, kind]);
+    return registerStageView({ id: kind, kind, element: el });
+  }, [ref, kind]);
 }
 
 export function getCoreState(): Readonly<CoreVisualState> {
@@ -213,18 +202,18 @@ export function getStageSceneState(): Readonly<StageSceneState> {
   return sceneState;
 }
 
+const copyTuple = <T extends number[]>(next: T | undefined, prev: T): T => (next ? ([...next] as T) : prev);
+
 export function setStageSceneState(patch: Partial<StageSceneState>): void {
   sceneState = {
     ...sceneState,
     ...patch,
-    linksMask: patch.linksMask ? [patch.linksMask[0], patch.linksMask[1]] : sceneState.linksMask,
-    sweep: patch.sweep ? [patch.sweep[0], patch.sweep[1]] : sceneState.sweep,
-    habitMask: patch.habitMask ? [patch.habitMask[0], patch.habitMask[1]] : sceneState.habitMask,
-    habitsRect: patch.habitsRect
-      ? [patch.habitsRect[0], patch.habitsRect[1], patch.habitsRect[2], patch.habitsRect[3]]
-      : sceneState.habitsRect,
-    activeNodeUv: patch.activeNodeUv ? [patch.activeNodeUv[0], patch.activeNodeUv[1]] : sceneState.activeNodeUv,
-    launchCenter: patch.launchCenter ? [patch.launchCenter[0], patch.launchCenter[1]] : sceneState.launchCenter,
+    linksMask: copyTuple(patch.linksMask, sceneState.linksMask),
+    sweep: copyTuple(patch.sweep, sceneState.sweep),
+    habitMask: copyTuple(patch.habitMask, sceneState.habitMask),
+    habitsRect: copyTuple(patch.habitsRect, sceneState.habitsRect),
+    activeNodeUv: copyTuple(patch.activeNodeUv, sceneState.activeNodeUv),
+    launchCenter: copyTuple(patch.launchCenter, sceneState.launchCenter),
   };
   notifyAll(sceneListeners);
 }

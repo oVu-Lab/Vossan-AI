@@ -1,124 +1,73 @@
-import { emitObsidianPulse } from '../../obsidianPulse';
-import { emitStageImpact, measureMonolithCenterUv, setCoreState } from '../stageBridge';
+import { welcomeClock } from '../clock';
+import { setCoreState } from '../stageBridge';
 
-const HOLD_DURATION_MS = 650;
-const HOLD_START_THRESHOLD_MS = 110;
-
-function clamp01(value: number): number {
-  return Math.max(0, Math.min(1, value));
-}
-
-function measureButtonOrigin(button: HTMLElement): { originX: number; originY: number } {
-  const vw = Math.max(1, window.innerWidth);
-  const vh = Math.max(1, window.innerHeight);
-  const btnRect = button.getBoundingClientRect();
-  if (btnRect.width > 0 && btnRect.height > 0) {
-    const originCx = btnRect.left + btnRect.width / 2;
-    const originCy = btnRect.top + btnRect.height / 2;
-    return {
-      originX: clamp01(originCx / vw),
-      originY: clamp01(1 - originCy / vh),
-    };
-  }
-  return { originX: 0.24, originY: 0.42 };
-}
+const HOLD_START_MS = 120, HOLD_FULL_MS = 720, CANCEL_MOVE_PX = 12;
 
 /**
- * Optional hold-to-charge enhancement for the primary `welcome-launch` trigger.
- * - Normal click / Enter / Space still triggers immediate ignition via the button's onClick.
- * - Holding pointer >= 110ms charges `--wx-charge` (0..1) and revs up `vxCore`.
- * - Completing the 650ms hold fires full 72° ignite + shockwave + `onIgnite()`.
- * - Releasing early after hold starts cancels cleanly back to 0 without firing.
+ * T4 hold-to-charge enhancement for `welcome-launch` (120..720ms -> q in [0,1]).
+ * Locks visually at q=1 WITHOUT calling onIgnite(); native click remains the sole launch trigger.
  */
-export function attachHoldCharge(button: HTMLElement, onIgnite: () => void): () => void {
-  if (typeof window === 'undefined') return () => {};
-  const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (reduced) return () => {};
+export function attachHoldCharge(button: HTMLElement, _onIgnite: () => void): () => void {
+  if (typeof window === 'undefined' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return () => {};
+  let rafId = 0, downAt = 0, downX = 0, downY = 0, active = false, locked = false, suppressClickSeq = 0, gestureSeq = 0;
 
-  let rafId = 0;
-  let holdStartMs = 0;
-  let active = false;
-  let chargingEngaged = false;
-  let completedByHold = false;
-
-  const resetVisual = () => {
+  const resetVisual = (clearLock = true) => {
     if (rafId) cancelAnimationFrame(rafId);
-    rafId = 0;
-    active = false;
-    chargingEngaged = false;
+    rafId = 0; active = false;
     button.style.setProperty('--wx-charge', '0');
     button.removeAttribute('data-wx-charging');
+    if (clearLock) { locked = false; button.removeAttribute('data-wx-charge-locked'); }
     setCoreState({ charge: 0 });
   };
-
-  const step = (now: number) => {
+  const cancelGesture = () => {
+    if (!active && !locked) return;
+    suppressClickSeq = gestureSeq;
+    resetVisual(true);
+    window.setTimeout(() => { if (suppressClickSeq === gestureSeq) suppressClickSeq = 0; }, 120);
+  };
+  const step = () => {
     if (!active) return;
-    const elapsed = now - holdStartMs;
-    if (elapsed >= HOLD_START_THRESHOLD_MS) {
-      chargingEngaged = true;
+    const elapsed = welcomeClock.now() - downAt;
+    if (elapsed >= HOLD_START_MS) {
+      const q = Math.min(1, (elapsed - HOLD_START_MS) / (HOLD_FULL_MS - HOLD_START_MS));
       button.setAttribute('data-wx-charging', 'true');
-      const progress = Math.min(1, (elapsed - HOLD_START_THRESHOLD_MS) / (HOLD_DURATION_MS - HOLD_START_THRESHOLD_MS));
-      button.style.setProperty('--wx-charge', progress.toFixed(3));
-      setCoreState({ charge: progress });
-
-      if (progress >= 1) {
-        completedByHold = true;
-        resetVisual();
-        const { targetX, targetY, targetCx, targetCy } = measureMonolithCenterUv();
-        const { originX, originY } = measureButtonOrigin(button);
-        setCoreState({ isOpen: true, igniteNonce: Date.now(), charge: 0 });
-        emitObsidianPulse({ clientX: targetCx, clientY: targetCy });
-        emitStageImpact({ kind: 'slash', originX, originY, targetX, targetY, tone: 'ignite', intensity: 1 });
-        emitStageImpact({ kind: 'shockwave', originX: targetX, originY: targetY, tone: 'ignite', intensity: 1 });
-        emitStageImpact({ kind: 'impact', originX: targetX, originY: targetY, tone: 'ignite', intensity: 0.9 });
-        onIgnite();
-        return;
-      }
+      button.style.setProperty('--wx-charge', q.toFixed(3));
+      setCoreState({ charge: q });
+      if (q >= 1) { locked = true; active = false; rafId = 0; button.setAttribute('data-wx-charge-locked', 'true'); return; }
     }
     rafId = requestAnimationFrame(step);
   };
-
-  const onPointerDown = (e: PointerEvent) => {
+  const onDown = (e: PointerEvent) => {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
-    completedByHold = false;
-    active = true;
-    chargingEngaged = false;
-    holdStartMs = performance.now();
+    gestureSeq += 1; suppressClickSeq = 0;
+    downAt = welcomeClock.now(); downX = e.clientX; downY = e.clientY;
+    active = true; locked = false;
     rafId = requestAnimationFrame(step);
   };
-
-  const onPointerEnd = () => {
-    if (!active) return;
-    const suppressNextClick = chargingEngaged && !completedByHold;
-    resetVisual();
-    if (suppressNextClick) {
-      const cancelClick = (ev: MouseEvent) => {
-        ev.preventDefault();
-        ev.stopPropagation();
-      };
-      button.addEventListener('click', cancelClick, { capture: true, once: true });
-      window.setTimeout(() => button.removeEventListener('click', cancelClick, true), 120);
-    }
+  const onMove = (e: PointerEvent) => { if (active && Math.hypot(e.clientX - downX, e.clientY - downY) > CANCEL_MOVE_PX) cancelGesture(); };
+  const onUp = () => { if (active || locked) resetVisual(true); };
+  const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') cancelGesture(); };
+  const onClickCapture = (e: MouseEvent) => {
+    if (suppressClickSeq && suppressClickSeq === gestureSeq) { suppressClickSeq = 0; e.preventDefault(); e.stopPropagation(); }
   };
 
-  const onClickCapture = (ev: MouseEvent) => {
-    if (completedByHold) {
-      completedByHold = false;
-      ev.preventDefault();
-      ev.stopPropagation();
-    }
-  };
-
-  button.addEventListener('pointerdown', onPointerDown, { passive: true });
-  window.addEventListener('pointerup', onPointerEnd, { passive: true });
-  window.addEventListener('pointercancel', onPointerEnd, { passive: true });
+  button.addEventListener('pointerdown', onDown, { passive: true });
+  window.addEventListener('pointermove', onMove, { passive: true });
+  window.addEventListener('pointerup', onUp, { passive: true });
+  window.addEventListener('pointercancel', cancelGesture, { passive: true });
+  window.addEventListener('scroll', cancelGesture, { passive: true });
+  window.addEventListener('blur', cancelGesture);
+  window.addEventListener('keydown', onKey);
   button.addEventListener('click', onClickCapture, { capture: true });
-
   return () => {
-    resetVisual();
-    button.removeEventListener('pointerdown', onPointerDown);
-    window.removeEventListener('pointerup', onPointerEnd);
-    window.removeEventListener('pointercancel', onPointerEnd);
+    resetVisual(true);
+    button.removeEventListener('pointerdown', onDown);
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', onUp);
+    window.removeEventListener('pointercancel', cancelGesture);
+    window.removeEventListener('scroll', cancelGesture);
+    window.removeEventListener('blur', cancelGesture);
+    window.removeEventListener('keydown', onKey);
     button.removeEventListener('click', onClickCapture, true);
   };
 }

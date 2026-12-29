@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useSoundSettings } from '../design-system/sound';
+import { welcomeAudioPort } from './welcome/audioPort';
+import { welcomeClock } from './welcome/clock';
 import { HERO_CHIP_SEEDS, PIECE_LABEL, type Piece, type WindowId } from './welcome/demoSeed';
 import { getHeroBoardSnapshot, sendHeroCommand, subscribeHeroBoard } from './welcome/heroSessionState';
 import { requestStageActivation, useStageView } from './welcome/stageBridge';
@@ -13,11 +15,15 @@ const runButtonLabel = (status: string, kind: string): string =>
 
 export const CommandCore: React.FC<CommandCoreProps> = ({ poweredOn = true }) => {
   const anchorRef = useRef<HTMLCanvasElement>(null);
+  const hintedRef = useRef(false);
   const snap = useSyncExternalStore(subscribeHeroBoard, getHeroBoardSnapshot, getHeroBoardSnapshot);
   const [isOpen, setIsOpen] = useState(false);
+  const [soundHint, setSoundHint] = useState(false);
   const { soundEnabled, toggleSound } = useSoundSettings();
 
   useStageView('heroTrack', anchorRef);
+
+  useEffect(() => () => welcomeAudioPort.dispose(), []);
 
   useEffect(() => {
     const el = anchorRef.current;
@@ -38,21 +44,34 @@ export const CommandCore: React.FC<CommandCoreProps> = ({ poweredOn = true }) =>
   }, [isOpen]);
 
   const running = snap.status === 'running' || snap.status === 'paused';
+  const arm = (e: React.SyntheticEvent) => welcomeAudioPort.arm(e.nativeEvent);
 
   const onBoardClick = (e: React.MouseEvent<HTMLFieldSetElement>) => {
     const t = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>('button[data-piece],button[data-window],button[data-edit]');
     if (!t) return;
     requestStageActivation();
     const d = t.dataset;
-    if (d.piece) sendHeroCommand({ type: 'piece', piece: d.piece as Piece });
-    else if (d.window) sendHeroCommand({ type: 'window', windowId: d.window as WindowId });
-    else if (d.edit) sendHeroCommand({ type: d.edit as 'snap' | 'swap' | 'undo' | 'run' | 'reset' });
+    if (!hintedRef.current && !soundEnabled && !window.matchMedia?.('(prefers-reduced-motion:reduce)').matches) {
+      hintedRef.current = true;
+      setSoundHint(true);
+      setTimeout(() => setSoundHint(false), 480);
+    }
+    if (d.piece) {
+      if (e.nativeEvent.isTrusted && !running) welcomeAudioPort.tap(welcomeClock.now());
+      sendHeroCommand({ type: 'piece', piece: d.piece as Piece });
+    } else if (d.window) sendHeroCommand({ type: 'window', windowId: d.window as WindowId });
+    else if (d.edit) {
+      if (d.edit === 'run') void import('./welcome/fx/welcome-fx').catch(() => {});
+      sendHeroCommand({ type: d.edit as 'snap' | 'swap' | 'undo' | 'run' | 'reset' });
+    }
   };
 
   return (
     <fieldset
       data-testid="welcome-command-core"
       data-vault-open={isOpen ? 'true' : 'false'}
+      onPointerDown={arm}
+      onKeyDown={arm}
       onClick={onBoardClick}
       className={`wx-board ${poweredOn ? 'opacity-100' : 'opacity-0'}`}
     >
@@ -63,8 +82,14 @@ export const CommandCore: React.FC<CommandCoreProps> = ({ poweredOn = true }) =>
           <button
             type="button"
             data-testid="hero-sound-cue"
+            data-sound-hint={soundHint ? 'true' : undefined}
             aria-pressed={soundEnabled}
-            onClick={toggleSound}
+            aria-label={soundEnabled ? 'Sound on' : 'Sound off'}
+            onClick={(e) => {
+              if (soundEnabled) welcomeAudioPort.mute();
+              else { arm(e); welcomeAudioPort.markExternalCue(welcomeClock.now()); }
+              toggleSound();
+            }}
             className="wx-board-btn"
           >
             {soundEnabled ? 'SFX ON' : 'SFX OFF'}

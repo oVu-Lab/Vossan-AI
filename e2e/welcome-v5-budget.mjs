@@ -62,13 +62,13 @@ const manifest = readManifest(path.join(DIST, '.vite/manifest.json'));
 const cur = staticClosure(manifest);
 const failures = [];
 
-const LEAK_RE = /(?:welcome-(?:stage|demo|fx|blueprints)|WelcomeLiveDemo|WelcomeMechaVisuals|MechaVfxLayer|WelcomeHeroParts|featureIcons|heroTrackData|demoSession|demoEngine)/i;
+const LEAK_RE = /(?:welcome-(?:stage|demo|fx|blueprints)|WelcomeLiveDemo|WelcomeMechaVisuals|MechaVfxLayer|WelcomeHeroParts|featureIcons|heroTrackData|demoSession|demoEngine|comboEngine|microChoreography|audioLadder|feedbackLayout|holdCharge)/i;
 const leaked = cur.files.filter((f) => LEAK_RE.test(f.file));
 if (leaked.length) failures.push(`Initial closure leaked lazy/excluded chunk(s): ${leaked.map((f) => f.file).join(', ')}`);
 
 for (const item of Object.values(manifest)) {
-  if (cur.visited.has(item.file) && /\/welcome\/demo\//.test(item.src ?? '')) {
-    failures.push(`Initial closure leaked demo/ module: ${item.src} -> ${item.file}`);
+  if (cur.visited.has(item.file) && /\/welcome\/(?:demo|fx)\//.test(item.src ?? '')) {
+    failures.push(`Initial closure leaked lazy module: ${item.src} -> ${item.file}`);
   }
 }
 
@@ -94,6 +94,9 @@ for (const item of Object.values(manifest)) {
   lazyReport.push({ label: spec.label, file: item.file, bytes, maxBytes: spec.maxBytes });
   if (bytes > spec.maxBytes) failures.push(`Lazy chunk ${item.file} (${bytes} B) exceeds ${spec.maxBytes} B`);
 }
+if (gateArg === 'W2-B2' && !lazyReport.some((l) => l.label === 'welcome-fx')) {
+  failures.push('W2-B2 requires lazy welcome-fx chunk to exist in manifest');
+}
 
 const globalCssBytes = [...new Set(cur.entry.css ?? [])].reduce((s, f) => s + gzipBytes(f), 0);
 const routeCssFiles = [...new Set(Object.values(manifest).filter((i) => i.file?.endsWith('.css') && /welcome/i.test(i.file)).map((i) => i.file))];
@@ -108,6 +111,9 @@ if (cur.total > gate.bareMax) failures.push(`${gateArg} bare initial JS ${cur.to
 if (withReserve > gate.reserveMax) failures.push(`${gateArg} initial JS + 768B reserve ${withReserve} B > ${gate.reserveMax} B`);
 if (gateArg === 'W2-B1' && Number.isFinite(prevBytes) && prevBytes !== null && cur.total > prevBytes - 96) {
   failures.push(`W2-B1 initial JS ${cur.total} B did not reduce >= 96 B from prev ${prevBytes} B (need <= ${prevBytes - 96} B)`);
+}
+if (gateArg === 'W2-B2' && Number.isFinite(prevBytes) && prevBytes !== null && cur.total > prevBytes + 384) {
+  failures.push(`W2-B2 initial JS ${cur.total} B exceeded +384 B from prev ${prevBytes} B (limit <= ${prevBytes + 384} B)`);
 }
 if (marginBare < MIN_MARGIN_B) failures.push(`${gateArg} bare margin ${marginBare} B < ${MIN_MARGIN_B} B`);
 if (marginReserve < MIN_MARGIN_B) failures.push(`${gateArg} reserve margin ${marginReserve} B < ${MIN_MARGIN_B} B`);
