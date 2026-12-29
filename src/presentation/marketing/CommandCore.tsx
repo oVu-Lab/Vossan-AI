@@ -1,275 +1,168 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { triggerMicroHaptic } from '../design-system/interactionCraft';
-import { useReducedMotionSafe } from '../design-system/motion';
-import { playInterfaceSound } from '../design-system/sound';
-import { emitObsidianPulse } from './obsidianPulse';
-import {
-  emitStageImpact,
-  measureMonolithCenterUv,
-  setCoreState,
-  subscribeFastScrolling,
-  useStageView,
-} from './welcome/stageBridge';
-
-export type VaultChannelId = 'habits' | 'focus' | 'level';
+import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useSoundSettings } from '../design-system/sound';
+import { HERO_CHIP_SEEDS, PIECE_LABEL, type Piece, type WindowId } from './welcome/demoSeed';
+import { getHeroBoardSnapshot, sendHeroCommand, subscribeHeroBoard } from './welcome/heroSessionState';
+import { requestStageActivation, useStageView } from './welcome/stageBridge';
 
 export interface CommandCoreProps {
   poweredOn?: boolean;
 }
 
-interface VaultChannel {
-  id: VaultChannelId;
-  code: string;
-  label: string;
-  value: string;
-  subtitle: string;
-  detail: string;
-  accent: string;
-  accentLight: string;
-  tone: 'cobalt' | 'ice' | 'ignite';
-}
-
-const CHANNELS: readonly VaultChannel[] = [
-  {
-    id: 'habits',
-    code: '01',
-    label: 'HABITS',
-    value: '87%',
-    subtitle: '21-day streak',
-    detail: '5 of 5 daily anchors',
-    accent: '#48F0C8',
-    accentLight: '#0B7A75',
-    tone: 'ice',
-  },
-  {
-    id: 'focus',
-    code: '02',
-    label: 'FOCUS',
-    value: '2h 14m',
-    subtitle: '4 deep sessions',
-    detail: 'Zero distractions',
-    accent: '#4D82FF',
-    accentLight: '#1D4FE0',
-    tone: 'cobalt',
-  },
-  {
-    id: 'level',
-    code: '03',
-    label: 'LEVEL',
-    value: 'LV 12',
-    subtitle: 'Wayfinder · 68%',
-    detail: '+320 XP this week',
-    accent: '#FF6A1A',
-    accentLight: '#C84306',
-    tone: 'ignite',
-  },
-];
+const runButtonLabel = (status: string, kind: string): string =>
+  status === 'running' ? 'Pause' : status === 'paused' ? 'Resume' : kind === 'check' ? 'Check' : `${kind === 'run' ? 'Run' : 'Practice'} 3s`;
 
 export const CommandCore: React.FC<CommandCoreProps> = ({ poweredOn = true }) => {
-  const reducedMotion = useReducedMotionSafe();
-  const stageRef = useRef<HTMLDivElement>(null);
   const anchorRef = useRef<HTMLCanvasElement>(null);
-
+  const snap = useSyncExternalStore(subscribeHeroBoard, getHeroBoardSnapshot, getHeroBoardSnapshot);
   const [isOpen, setIsOpen] = useState(false);
-  const [activeId, setActiveId] = useState<VaultChannelId>('habits');
-  const [fastScroll, setFastScroll] = useState(false);
-  const [isDark, setIsDark] = useState(() =>
-    typeof document !== 'undefined' ? document.documentElement.classList.contains('dark') : true,
-  );
+  const { soundEnabled, toggleSound } = useSoundSettings();
 
-  // Register transparent anchor canvas with lazy StageCanvas (zero static GL imports)
-  useStageView(anchorRef, 'hero-core', 'vxCore');
-
-  const activeChannel = CHANNELS.find((c) => c.id === activeId) ?? CHANNELS[0];
-
-  useEffect(() => subscribeFastScrolling(setFastScroll), []);
+  useStageView('heroTrack', anchorRef);
 
   useEffect(() => {
-    if (typeof document === 'undefined') return;
-    const obs = new MutationObserver(() => {
-      setIsDark(document.documentElement.classList.contains('dark'));
-    });
-    obs.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
-    return () => obs.disconnect();
-  }, []);
+    const el = anchorRef.current;
+    if (!el) return;
+    let cancelled = false;
+    let obs: MutationObserver | undefined;
+    void import('./welcome/fallback/posterFrames')
+      .then((m) => {
+        if (cancelled) return;
+        const root = document.documentElement;
+        const draw = () => m.drawCorePosterFrame(el, root.classList.contains('dark'), isOpen);
+        draw();
+        obs = new MutationObserver(draw);
+        obs.observe(root, { attributes: true, attributeFilter: ['class'] });
+      })
+      .catch(() => { /* CSS poster remains */ });
+    return () => { cancelled = true; obs?.disconnect(); };
+  }, [isOpen]);
 
-  // Sync active channel and prism state to StageCanvas
-  useEffect(() => {
-    setCoreState({ channel: activeId, isOpen });
-  }, [activeId, isOpen]);
+  const running = snap.status === 'running' || snap.status === 'paused';
 
-  // Track fine pointers for prism yaw/pitch response on desktop
-  useEffect(() => {
-    const el = stageRef.current;
-    if (!el || reducedMotion || typeof window === 'undefined') return;
-    if (typeof window.matchMedia === 'function' && !window.matchMedia('(pointer: fine)').matches) return;
-
-    const onMove = (e: PointerEvent) => {
-      const r = el.getBoundingClientRect();
-      const nx = Math.max(-1, Math.min(1, ((e.clientX - r.left) / Math.max(1, r.width)) * 2 - 1));
-      const ny = Math.max(-1, Math.min(1, ((e.clientY - r.top) / Math.max(1, r.height)) * 2 - 1));
-      setCoreState({ pointer: { x: nx, y: ny, active: true } });
-    };
-    const onLeave = () => {
-      setCoreState({ pointer: { x: 0, y: 0, active: false } });
-    };
-
-    window.addEventListener('pointermove', onMove, { passive: true });
-    el.addEventListener('pointerleave', onLeave);
-    return () => {
-      window.removeEventListener('pointermove', onMove);
-      el.removeEventListener('pointerleave', onLeave);
-    };
-  }, [reducedMotion]);
-
-  const fireChannelVfx = useCallback(
-    (el: HTMLElement | null, tier: 'routine' | 'ceremony', ch: VaultChannel) => {
-      if (typeof window === 'undefined') return;
-      const vw = Math.max(1, window.innerWidth);
-      const vh = Math.max(1, window.innerHeight);
-
-      const { targetX, targetY, targetCx, targetCy } = measureMonolithCenterUv();
-
-      const originRect = el?.getBoundingClientRect() ?? stageRef.current?.getBoundingClientRect();
-      const originCx = originRect
-        ? originRect.left + originRect.width * (ch.id === 'level' ? 0.82 : 0.72)
-        : targetCx;
-      const originCy = originRect ? originRect.top + 4 : targetCy;
-      const originX = originCx / vw;
-      const originY = 1 - originCy / vh;
-      const slashDx = targetX - originX;
-      const slashDy = targetY - originY;
-      const slashEndX = Math.max(0.46, Math.min(0.96, targetX + slashDx * 0.78));
-      const slashEndY = Math.max(0.12, Math.min(0.90, targetY + slashDy * 0.78));
-
-      emitObsidianPulse({ clientX: targetCx, clientY: targetCy });
-      emitStageImpact({
-        kind: 'slash',
-        originX,
-        originY,
-        targetX: slashEndX,
-        targetY: slashEndY,
-        tone: ch.tone,
-        intensity: tier === 'ceremony' ? 1 : 0.85,
-      });
-      if (tier === 'ceremony') {
-        emitStageImpact({ kind: 'shockwave', originX: targetX, originY: targetY, tone: ch.tone });
-        emitStageImpact({ kind: 'impact', originX: targetX, originY: targetY, tone: ch.tone });
-      }
-    },
-    [],
-  );
-
-  const handleToggleMonolith = (e: React.MouseEvent<HTMLButtonElement>) => {
-    const nextOpen = !isOpen;
-    setIsOpen(nextOpen);
-    setCoreState({ isOpen: nextOpen, channelNonce: Date.now() });
-    playInterfaceSound(nextOpen ? 'burst' : 'toggle');
-    triggerMicroHaptic(nextOpen ? 'confirm' : 'detent', { reducedMotion });
-    fireChannelVfx(e.currentTarget, nextOpen ? 'ceremony' : 'routine', activeChannel);
+  const onBoardClick = (e: React.MouseEvent<HTMLFieldSetElement>) => {
+    const t = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>('button[data-piece],button[data-window],button[data-edit]');
+    if (!t) return;
+    requestStageActivation();
+    const d = t.dataset;
+    if (d.piece) sendHeroCommand({ type: 'piece', piece: d.piece as Piece });
+    else if (d.window) sendHeroCommand({ type: 'window', windowId: d.window as WindowId });
+    else if (d.edit) sendHeroCommand({ type: d.edit as 'snap' | 'swap' | 'undo' | 'run' | 'reset' });
   };
-
-  const handleSelectChannel = (ch: VaultChannel, e: React.MouseEvent<HTMLButtonElement>) => {
-    const wasClosed = !isOpen;
-    setActiveId(ch.id);
-    setIsOpen(true);
-    setCoreState({ channel: ch.id, isOpen: true, channelNonce: Date.now() });
-    playInterfaceSound(wasClosed ? 'burst' : 'confirm');
-    triggerMicroHaptic('detent', { reducedMotion });
-    fireChannelVfx(e.currentTarget, wasClosed || ch.id === 'level' ? 'ceremony' : 'routine', ch);
-  };
-
-  const activeStroke = isDark ? activeChannel.accent : activeChannel.accentLight;
 
   return (
-    <div
-      ref={stageRef}
+    <fieldset
       data-testid="welcome-command-core"
       data-vault-open={isOpen ? 'true' : 'false'}
-      data-wx-fast-scroll={fastScroll ? 'true' : 'false'}
-      className={`wx-core-wrap ${poweredOn ? 'opacity-100' : 'opacity-0'}`}
+      onClick={onBoardClick}
+      className={`wx-board ${poweredOn ? 'opacity-100' : 'opacity-0'}`}
     >
-      {/* Frameless floating Cyber-OS telemetry strip */}
-      <div
-        data-testid="armor-vault-readout"
-        className="wx-core-readout"
-        style={{ ['--wx-readout-accent' as string]: activeStroke }}
-      >
-        <div className="wx-core-readout-left">
-          <span className="wx-mono-label">
-            <span
-              aria-hidden="true"
-              className="wx-status-pip"
-              style={{ backgroundColor: isOpen ? activeStroke : 'var(--wx-cobalt)' }}
-            />
-            <span>{isOpen ? `LIVE OS · ${activeChannel.label} ACTIVE` : 'LIVE OS · READY'}</span>
-          </span>
-          <span className="wx-core-sub">
-            {isOpen ? `${activeChannel.subtitle} · ${activeChannel.detail}` : 'Click prism or switch mode'}
-          </span>
+      <legend className="sr-only">Make Room 25-minute study plan board</legend>
+
+      <div className="wx-board-head">
+        <div className="wx-board-tools">
+          <button
+            type="button"
+            data-testid="hero-sound-cue"
+            aria-pressed={soundEnabled}
+            onClick={toggleSound}
+            className="wx-board-btn"
+          >
+            {soundEnabled ? 'SFX ON' : 'SFX OFF'}
+          </button>
+          <button
+            type="button"
+            data-testid="armor-vault-trigger"
+            aria-expanded={isOpen}
+            onClick={() => { requestStageActivation(); setIsOpen((v) => !v); }}
+            className="wx-board-btn"
+          >
+            {isOpen ? 'Close view' : 'Preview'}
+          </button>
         </div>
-        <span className="wx-core-value">{activeChannel.value}</span>
+
+        <output data-testid="armor-vault-readout" aria-live="off" className="wx-board-readout">
+          {isOpen ? `${snap.level * 500 + snap.inLevel} XP · ${snap.xpPct}%` : `LV ${snap.level} · ${snap.inLevel}/500 · ${snap.rank}`}
+        </output>
+
+        <div className="wx-board-tools">
+          <button type="button" data-edit="snap" aria-pressed={snap.mode === 'snap'} className="wx-board-btn">
+            Snap
+          </button>
+          <button type="button" data-edit="swap" className="wx-board-btn">
+            Swap
+          </button>
+          <button type="button" data-edit="reset" className="wx-board-btn">
+            Reset
+          </button>
+        </div>
       </div>
 
-      {/* Pure transparent 3D energy prism stage — zero overlays */}
-      <div className="wx-monolith-bay">
-        <button
-          type="button"
-          data-testid="armor-vault-trigger"
-          aria-expanded={isOpen}
-          aria-label={isOpen ? 'Collapse 3D energy prism' : 'Expand 3D energy prism'}
-          onClick={handleToggleMonolith}
-          className="wx-core-trigger"
-        >
-          <canvas
-            ref={anchorRef}
-            data-testid="monolith-canvas"
-            data-webgl-core="true"
-            aria-hidden="true"
-            className="wx-core-anchor"
-          />
-        </button>
-      </div>
-
-      {/* 3 translucent chamfered optical glass channel wings */}
-      <div className="wx-wing-dock">
-        {CHANNELS.map((ch) => {
-          const locked = isOpen && activeId === ch.id;
-          const chColor = isDark ? ch.accent : ch.accentLight;
+      <div className="wx-windows" data-early={snap.cut === 2 ? 'true' : 'false'}>
+        <canvas
+          ref={anchorRef}
+          data-testid="monolith-canvas"
+          data-webgl-core="true"
+          aria-hidden="true"
+          className="wx-board-canvas"
+        />
+        {(['a', 'b'] as const).map((id) => {
+          const list = id === 'a' ? snap.a : snap.b;
+          const cap = id === 'a' ? snap.cut : 5 - snap.cut;
+          const used = list.reduce((n, p) => n + (p === 'F' ? 2 : 1), 0);
           return (
             <button
-              key={ch.id}
+              key={id}
               type="button"
-              data-testid={`core-satellite-${ch.id}`}
-              data-locked={locked ? 'true' : 'false'}
-              data-active={locked ? 'true' : 'false'}
-              data-tone={ch.tone}
-              aria-pressed={locked}
-              onClick={(e) => handleSelectChannel(ch, e)}
-              className={`wx-channel-wing ${locked ? 'is-locked' : ''}`}
-              style={{ ['--wx-wing-accent' as string]: chColor }}
+              data-window={id}
+              aria-pressed={snap.active === id}
+              aria-label={`${id === 'a' ? 'Before' : 'After'} call window, ${used} of ${cap} slots used`}
+              className={`wx-win wx-win-${id}`}
             >
-              <span className="wx-channel-top">
-                <span className="wx-channel-code">{ch.code}</span>
-                <span
-                  aria-hidden="true"
-                  data-testid={`core-switch-led-${ch.id}`}
-                  className="wx-channel-led"
-                  style={{ backgroundColor: locked && ch.tone === 'cobalt' ? '#FFFFFF' : chColor }}
-                />
+              <span className="wx-win-meta">{cap * 5}m · {used}/{cap}</span>
+              <span className="wx-win-slots">
+                {list.length ? list.map((p) => PIECE_LABEL[p]).join(' → ') : 'Empty'}
               </span>
-              <span className="wx-channel-label">{ch.label}</span>
-              <span className="wx-channel-val">{ch.value}</span>
-              <span
-                aria-hidden="true"
-                className="wx-channel-bar"
-                style={{ backgroundColor: locked && ch.tone === 'cobalt' ? '#FFFFFF' : chColor, opacity: locked ? 0.96 : 0.45 }}
-              />
             </button>
           );
         })}
       </div>
-    </div>
+
+      <div className="wx-board-status" aria-live="polite">
+        <span className="wx-status-primary">{snap.headline}</span>
+        <span className="wx-status-secondary">{snap.subline}</span>
+      </div>
+
+      <div className="wx-keybed">
+        {HERO_CHIP_SEEDS.map((chip) => {
+          const active = snap.a.includes(chip.piece) || snap.b.includes(chip.piece);
+          return (
+            <button
+              key={chip.piece}
+              type="button"
+              data-testid={`core-satellite-${chip.suffix}`}
+              data-piece={chip.piece}
+              data-active={active ? 'true' : 'false'}
+              aria-pressed={active}
+              className={`wx-chip${active ? ' is-placed' : ''}`}
+            >
+              <span
+                aria-hidden="true"
+                data-testid={`core-switch-led-${chip.suffix}`}
+                className="wx-chip-led"
+              />
+              <span className="wx-chip-label">{PIECE_LABEL[chip.piece]}</span>
+              <span className="wx-chip-mins">{chip.mins}</span>
+            </button>
+          );
+        })}
+        <button type="button" data-edit="undo" disabled={!running && !snap.canUndo} className="wx-board-btn wx-btn-undo">
+          {running ? 'Cancel' : 'Undo'}
+        </button>
+        <button type="button" data-edit="run" className="wx-board-btn wx-btn-run">
+          {runButtonLabel(snap.status, snap.runKind)}
+        </button>
+      </div>
+    </fieldset>
   );
 };
 

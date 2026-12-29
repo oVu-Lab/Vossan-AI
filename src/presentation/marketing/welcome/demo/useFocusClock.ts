@@ -1,37 +1,21 @@
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
+import { demoSession } from './engine/demoSession';
 
 interface UseFocusClockOptions {
   running: boolean;
   focusEndAt: number | null;
-  onTick: (now: number) => void;
+  onTick?: (now: number) => void;
 }
 
 /**
- * Top-level wall-clock tick driver owned exclusively by DemoConsole.
- * Switching demo tabs never unmounts this hook, and visibilitychange
- * immediately reconciles remaining time after backgrounding.
+ * Passive subscription bridge to the single deadline timer owned by demoSession.
+ * Never spawns a second setInterval or setTimeout.
  */
-export function useFocusClock({ running, focusEndAt, onTick }: UseFocusClockOptions): void {
-  const onTickRef = useRef(onTick);
-  onTickRef.current = onTick;
-
+export function useFocusClock({ running, focusEndAt }: UseFocusClockOptions): void {
   useEffect(() => {
     if (!running || focusEndAt === null) return;
-
-    const tick = () => {
-      if (typeof document !== 'undefined' && document.hidden) return;
-      onTickRef.current(Date.now());
-    };
-
-    const id = window.setInterval(tick, 1000);
-    const onVisibilityChange = () => {
-      if (!document.hidden) onTickRef.current(Date.now());
-    };
-    document.addEventListener('visibilitychange', onVisibilityChange);
-
-    return () => {
-      window.clearInterval(id);
-      document.removeEventListener('visibilitychange', onVisibilityChange);
-    };
+    return demoSession.subscribe(() => {
+      /* demoSession drives deadline and UI ticks centrally */
+    });
   }, [running, focusEndAt]);
 }

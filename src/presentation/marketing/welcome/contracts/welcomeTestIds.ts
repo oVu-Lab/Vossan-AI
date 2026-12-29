@@ -92,6 +92,11 @@ export const SHARED_PROTECTED_TEST_IDS = [
   'welcome-skip-dashboard',
 ] as const;
 
+export const WELCOME_ADDITIONAL_TEST_IDS = [
+  'hero-sound-cue',
+  'pricing-local-launch',
+] as const;
+
 export const WELCOME_ANCHOR_IDS = [
   'demo',
   'modules',

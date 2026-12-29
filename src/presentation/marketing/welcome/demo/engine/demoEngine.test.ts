@@ -8,26 +8,37 @@ import {
   INITIAL_FOCUS_SESSIONS,
   INITIAL_FOCUS_TASK_TITLE,
   INITIAL_FOCUS_TODAY_MIN,
+  XP_PER_LEVEL,
   createInitialDemoState,
   demoReducer,
   getLevelFromXp,
   getRankForLevel,
   getXpPctFromXp,
+  inLevel,
   reduceDemoWithEffect,
 } from './demoEngine';
 
-test('initial state matches baseline constants and helpers', () => {
+test('initial state matches 6400/500 baseline constants and rank helpers', () => {
   const state = createInitialDemoState();
   assert.equal(state.totalXp, BASE_TOTAL_XP);
-  assert.equal(BASE_TOTAL_XP, 1268);
+  assert.equal(BASE_TOTAL_XP, 6400);
+  assert.equal(XP_PER_LEVEL, 500);
   assert.equal(getLevelFromXp(state.totalXp), 12);
-  assert.equal(getXpPctFromXp(state.totalXp), 68);
+  assert.equal(getXpPctFromXp(state.totalXp), 80);
   assert.equal(getRankForLevel(12), 'WAYFINDER');
-  assert.equal(getRankForLevel(13), 'VANGUARD');
+  assert.equal(getRankForLevel(13), 'PATHMAKER');
   assert.equal(getRankForLevel(14), 'ARCHITECT');
-  assert.equal(getRankForLevel(15), 'SENTINEL');
-  assert.equal(getRankForLevel(16), 'APEX');
-  assert.equal(getRankForLevel(99), 'OVERDRIVE');
+  assert.equal(getRankForLevel(15), 'STEWARD');
+  assert.equal(getRankForLevel(16), 'MENTOR');
+  assert.equal(getRankForLevel(99), 'LUMINARY');
+  assert.equal(getLevelFromXp(6499), 12);
+  assert.equal(getXpPctFromXp(6499), 99.8);
+  assert.equal(getLevelFromXp(6500), 13);
+  assert.equal(getXpPctFromXp(6500), 0);
+  assert.equal(getLevelFromXp(6535), 13);
+  assert.equal(getXpPctFromXp(6535), 7);
+  assert.equal(inLevel(6419), 419);
+  assert.equal(getXpPctFromXp(6419), 83.8);
   assert.equal(state.activeMode, 'planner');
   assert.equal(state.interacted, false);
   assert.deepEqual(state.awardedItemXp, {});
@@ -36,6 +47,7 @@ test('initial state matches baseline constants and helpers', () => {
   assert.equal(state.focus.taskTitle, INITIAL_FOCUS_TASK_TITLE);
   assert.equal(state.focus.presetMin, 25);
   assert.equal(state.focus.remainingSec, 1500);
+  assert.equal(state.focus.remainingMs, 1_500_000);
   assert.equal(state.focus.focusEndAt, null);
   assert.equal(state.focus.status, 'idle');
   assert.equal(state.focus.todayMin, INITIAL_FOCUS_TODAY_MIN);
@@ -45,21 +57,32 @@ test('initial state matches baseline constants and helpers', () => {
   assert.deepEqual(HEAT_HEIGHTS, [5, 11, 19, 29, 41]);
 });
 
-test('unchecking initially-done t3 clamps at BASE_TOTAL_XP', () => {
+test('unchecking initially-done t3 and historical habits grants zero XP', () => {
   const initial = createInitialDemoState();
   const res = reduceDemoWithEffect(initial, { type: 'TOGGLE_TASK', taskId: 't3' });
   assert.equal(res.state.tasks.find((t) => t.id === 't3')?.done, false);
   assert.equal(res.state.totalXp, BASE_TOTAL_XP);
   assert.equal(res.xpEffect, null);
   assert.equal(res.state.interacted, true);
+
+  const back = reduceDemoWithEffect(res.state, { type: 'TOGGLE_TASK', taskId: 't3' });
+  assert.equal(back.state.totalXp, BASE_TOTAL_XP);
+  assert.equal(back.xpEffect, null);
+
+  for (const id of ['stretch', 'read', 'hydrate']) {
+    const off = reduceDemoWithEffect(initial, { type: 'TOGGLE_HABIT', habitId: id });
+    assert.equal(off.state.totalXp, BASE_TOTAL_XP);
+    const on = reduceDemoWithEffect(off.state, { type: 'TOGGLE_HABIT', habitId: id });
+    assert.equal(on.state.totalXp, BASE_TOTAL_XP);
+    assert.equal(on.xpEffect, null);
+  }
 });
 
-test('task toggle awards XP, prevents farming, deducts exactly on untoggle, and wraps level', () => {
+test('task toggle awards exact 15 XP without allDone bonus, prevents farming, deducts cleanly', () => {
   let state = createInitialDemoState();
-
   const first = reduceDemoWithEffect(state, { type: 'TOGGLE_TASK', taskId: 't1' });
   state = first.state;
-  assert.equal(state.totalXp, 1283);
+  assert.equal(state.totalXp, 6415);
   assert.equal(state.awardedItemXp['task:t1'], 15);
   assert.equal(first.xpEffect?.delta, 15);
   assert.equal(first.xpEffect?.color, '#00E599');
@@ -67,40 +90,34 @@ test('task toggle awards XP, prevents farming, deducts exactly on untoggle, and 
 
   const second = reduceDemoWithEffect(state, { type: 'TOGGLE_TASK', taskId: 't2' });
   state = second.state;
-  assert.equal(state.totalXp, 1308);
-  assert.equal(getLevelFromXp(state.totalXp), 13);
-  assert.equal(getXpPctFromXp(state.totalXp), 8);
-  assert.equal(getRankForLevel(getLevelFromXp(state.totalXp)), 'VANGUARD');
-  assert.equal(state.awardedItemXp['task:t2'], 25);
-  assert.equal(second.xpEffect?.delta, 25);
-  assert.equal(second.xpEffect?.color, '#38BDF8');
-  assert.equal(second.xpEffect?.forceCeremony, true);
+  assert.equal(state.totalXp, 6430);
+  assert.equal(getLevelFromXp(state.totalXp), 12);
+  assert.equal(getXpPctFromXp(state.totalXp), 86);
+  assert.equal(getRankForLevel(getLevelFromXp(state.totalXp)), 'WAYFINDER');
+  assert.equal(state.awardedItemXp['task:t2'], 15);
+  assert.equal(second.xpEffect?.delta, 15);
+  assert.equal(second.xpEffect?.color, '#00E599');
+  assert.equal(second.xpEffect?.forceCeremony, false);
 
-  // Untoggle deducts exact awarded amount
   const undone = reduceDemoWithEffect(state, { type: 'TOGGLE_TASK', taskId: 't2' });
   state = undone.state;
-  assert.equal(state.totalXp, 1283);
+  assert.equal(state.totalXp, 6415);
   assert.equal(state.awardedItemXp['task:t2'], undefined);
-  assert.equal(undone.xpEffect?.delta, -25);
+  assert.equal(undone.xpEffect?.delta, -15);
 
-  // Repeated cycle cannot farm XP past the legitimate total
   state = demoReducer(state, { type: 'TOGGLE_TASK', taskId: 't2' });
-  assert.equal(state.totalXp, 1308);
+  assert.equal(state.totalXp, 6430);
   state = demoReducer(state, { type: 'TOGGLE_TASK', taskId: 't2' });
   state = demoReducer(state, { type: 'TOGGLE_TASK', taskId: 't2' });
-  assert.equal(state.totalXp, 1308);
+  assert.equal(state.totalXp, 6430);
 
-  // If awardedItemXp already records the item, turning ON must not award again
-  const guarded = {
-    ...createInitialDemoState(),
-    awardedItemXp: { 'task:t1': 15 },
-  };
+  const guarded = { ...createInitialDemoState(), awardedItemXp: { 'task:t1': 15 } };
   const noFarm = reduceDemoWithEffect(guarded, { type: 'TOGGLE_TASK', taskId: 't1' });
   assert.equal(noFarm.state.totalXp, BASE_TOTAL_XP);
   assert.equal(noFarm.xpEffect, null);
 });
 
-test('habit toggle updates streak, awards XP, prevents farming, and deducts cleanly', () => {
+test('habit toggle updates streak, awards 15 XP without allDone bonus, and prevents farming', () => {
   let state = createInitialDemoState();
   const runBefore = state.habits.find((h) => h.id === 'run')!;
 
@@ -113,30 +130,31 @@ test('habit toggle updates streak, awards XP, prevents farming, and deducts clea
 
   const on2 = reduceDemoWithEffect(state, { type: 'TOGGLE_HABIT', habitId: 'journal' });
   state = on2.state;
-  assert.equal(state.totalXp, BASE_TOTAL_XP + 40);
-  assert.equal(on2.xpEffect?.delta, 25);
-  assert.equal(on2.xpEffect?.forceCeremony, true);
+  assert.equal(state.totalXp, BASE_TOTAL_XP + 30);
+  assert.equal(on2.xpEffect?.delta, 15);
+  assert.equal(on2.xpEffect?.forceCeremony, false);
+  assert.equal(state.habits.find((h) => h.id === 'journal')?.streak, 6);
 
   const off = reduceDemoWithEffect(state, { type: 'TOGGLE_HABIT', habitId: 'run' });
   state = off.state;
   assert.equal(state.habits.find((h) => h.id === 'run')?.streak, runBefore.streak);
-  assert.equal(state.totalXp, BASE_TOTAL_XP + 25);
+  assert.equal(state.totalXp, BASE_TOTAL_XP + 15);
   assert.equal(off.xpEffect?.delta, -15);
 
-  const guarded = {
-    ...createInitialDemoState(),
-    awardedItemXp: { 'habit:run': 15 },
-  };
+  const guarded = { ...createInitialDemoState(), awardedItemXp: { 'habit:run': 15 } };
   const noFarm = reduceDemoWithEffect(guarded, { type: 'TOGGLE_HABIT', habitId: 'run' });
   assert.equal(noFarm.state.totalXp, BASE_TOTAL_XP);
   assert.equal(noFarm.xpEffect, null);
 });
 
-test('ADD_TASK prepends trimmed tasks and ignores blank titles', () => {
+test('ADD_TASK validates blanks, duplicates, reserved IDs, and grants 0 XP even for duplicate title', () => {
   const initial = createInitialDemoState();
   const blank = demoReducer(initial, { type: 'ADD_TASK', id: 't-blank', title: '   ' });
   assert.equal(blank.tasks.length, 3);
   assert.equal(blank.interacted, false);
+
+  const reserved = demoReducer(initial, { type: 'ADD_TASK', id: 't1', title: 'Spoofed' });
+  assert.equal(reserved.tasks.length, 3);
 
   const added = demoReducer(initial, { type: 'ADD_TASK', id: 't-new', title: '  Ship contract tests  ' });
   assert.equal(added.tasks.length, 4);
@@ -147,117 +165,113 @@ test('ADD_TASK prepends trimmed tasks and ignores blank titles', () => {
   assert.equal(added.tasks[0].loadPct, 64);
   assert.equal(added.tasks[0].done, false);
   assert.equal(added.interacted, true);
+
+  const dup = demoReducer(added, { type: 'ADD_TASK', id: 't-new', title: 'Duplicate ID' });
+  assert.equal(dup.tasks.length, 4);
+
+  const sameTitle = demoReducer(added, { type: 'ADD_TASK', id: 't-spoof', title: 'Draft Q1 learning roadmap' });
+  const toggled = reduceDemoWithEffect(sameTitle, { type: 'TOGGLE_TASK', taskId: 't-spoof' });
+  assert.equal(toggled.state.totalXp, BASE_TOTAL_XP);
+  assert.equal(toggled.xpEffect, null);
 });
 
-test('FOCUS_HANDOFF and SET_FOCUS_PRESET reset focus arm state properly', () => {
+test('FOCUS_HANDOFF, SET_FOCUS_PRESET, millisecond pause (1275->1725ms), and tab switching', () => {
   let state = createInitialDemoState();
   state = demoReducer(state, { type: 'SET_FOCUS_PRESET', presetMin: 50 });
   assert.equal(state.focus.presetMin, 50);
   assert.equal(state.focus.remainingSec, 3000);
-  assert.equal(state.focus.status, 'idle');
-
   state = demoReducer(state, { type: 'FOCUS_HANDOFF', taskTitle: 'Review architecture RFC notes' });
   assert.equal(state.activeMode, 'focus');
-  assert.equal(state.tabDir, 1);
   assert.equal(state.focus.taskTitle, 'Review architecture RFC notes');
   assert.equal(state.focus.presetMin, 25);
-  assert.equal(state.focus.remainingSec, 1500);
-  assert.equal(state.focus.focusEndAt, null);
-  assert.equal(state.focus.status, 'idle');
-  assert.equal(state.focus.justCompleted, false);
-});
 
-test('Focus start, pause, resume, reset, and tab switching preserve running timer', () => {
+  // Start sprint and pause at 1275ms -> exactly 1725ms remaining
+  const s0 = 10_000;
+  let sp = demoReducer(createInitialDemoState(), { type: 'START_SPRINT', now: s0 });
+  assert.equal(sp.focus.remainingMs, 3000);
+  assert.equal(sp.focus.focusEndAt, s0 + 3000);
+  // Abrupt handoff/preset blocked while running without confirmAbandon
+  assert.equal(demoReducer(sp, { type: 'SET_FOCUS_PRESET', presetMin: 50 }).focus.status, 'running');
+  // 0, 1, 2999ms never settle
+  assert.equal(demoReducer(sp, { type: 'TICK_FOCUS', now: s0 + 2999 }).focus.status, 'running');
+  sp = demoReducer(sp, { type: 'TOGGLE_FOCUS', now: s0 + 1275 });
+  assert.equal(sp.focus.status, 'paused');
+  assert.equal(sp.focus.remainingMs, 1725);
+  assert.equal(sp.focus.remainingSec, 2);
+
+  // Tab switch preserves running timer
   const t0 = 1_000_000;
-  let state = createInitialDemoState();
-
-  state = demoReducer(state, { type: 'SELECT_TAB', tab: 'focus' });
   state = demoReducer(state, { type: 'TOGGLE_FOCUS', now: t0 });
-  assert.equal(state.focus.status, 'running');
-  const expectedEndAt = t0 + 1500 * 1000;
-  assert.equal(state.focus.focusEndAt, expectedEndAt);
-
-  // Switch focus -> habits -> planner -> focus while running
   state = demoReducer(state, { type: 'SELECT_TAB', tab: 'habits' });
-  assert.equal(state.tabDir, 1);
   assert.equal(state.focus.status, 'running');
-  assert.equal(state.focus.focusEndAt, expectedEndAt);
-
-  state = demoReducer(state, { type: 'SELECT_TAB', tab: 'planner' });
-  assert.equal(state.tabDir, -1);
-  assert.equal(state.focus.status, 'running');
-  assert.equal(state.focus.focusEndAt, expectedEndAt);
-
-  state = demoReducer(state, { type: 'SELECT_TAB', tab: 'focus' });
-  assert.equal(state.tabDir, 1);
-  assert.equal(state.focus.status, 'running');
-  assert.equal(state.focus.focusEndAt, expectedEndAt);
-
-  // 60s background jump accuracy (<= 1s)
   state = demoReducer(state, { type: 'TICK_FOCUS', now: t0 + 60_000 });
   assert.ok(Math.abs(state.focus.remainingSec - 1440) <= 1);
-
-  // Pause after 60s, then resume at t0 + 120s
-  state = demoReducer(state, { type: 'TOGGLE_FOCUS', now: t0 + 60_000 });
-  assert.equal(state.focus.status, 'paused');
-  assert.equal(state.focus.focusEndAt, null);
-  const pausedRemaining = state.focus.remainingSec;
-
-  state = demoReducer(state, { type: 'TOGGLE_FOCUS', now: t0 + 120_000 });
-  assert.equal(state.focus.status, 'running');
-  assert.equal(state.focus.focusEndAt, t0 + 120_000 + pausedRemaining * 1000);
-
-  // Reset restores preset duration and clears running status
   state = demoReducer(state, { type: 'RESET_FOCUS' });
   assert.equal(state.focus.status, 'idle');
-  assert.equal(state.focus.focusEndAt, null);
   assert.equal(state.focus.remainingSec, 1500);
 });
 
-test('deterministic 00:00 completion awards +35 XP once and double FOCUS_DONE does not double-award', () => {
+test('strict credentialed settlement, bare FOCUS_DONE no-op, sprint+plan atomic fit, REMOVE_KEPT, and RESET epoch+1', () => {
   const t0 = 2_000_000;
   let state = createInitialDemoState();
   state = demoReducer(state, { type: 'TOGGLE_FOCUS', now: t0 });
 
-  const done = reduceDemoWithEffect(state, { type: 'TICK_FOCUS', now: t0 + 1500 * 1000 });
+  // Bare FOCUS_DONE without epoch/runId/revision/now is a strict no-op
+  const bare = reduceDemoWithEffect(state, { type: 'FOCUS_DONE' });
+  assert.equal(bare.state.focus.status, 'running');
+  assert.equal(bare.state.totalXp, BASE_TOTAL_XP);
+
+  // Stale epoch/runId ignored
+  const stale = reduceDemoWithEffect(state, {
+    type: 'TICK_FOCUS',
+    now: t0 + 1_500_000,
+    epoch: state.epoch + 9,
+  });
+  assert.equal(stale.state.focus.status, 'running');
+
+  const done = reduceDemoWithEffect(state, { type: 'TICK_FOCUS', now: t0 + 1_500_000 });
   state = done.state;
   assert.equal(state.focus.status, 'done');
-  assert.equal(state.focus.focusEndAt, null);
-  assert.equal(state.focus.justCompleted, true);
   assert.equal(state.focus.todayMin, INITIAL_FOCUS_TODAY_MIN + 25);
   assert.equal(state.focus.sessions, INITIAL_FOCUS_SESSIONS + 1);
-  assert.equal(state.focus.remainingSec, 1500);
   assert.equal(state.totalXp, BASE_TOTAL_XP + 35);
+  assert.equal(state.awardedItemXp['focus:slot'], 35);
   assert.deepEqual(done.xpEffect, {
     delta: 35,
-    forceCeremony: true,
-    color: '#38BDF8',
+    forceCeremony: false,
+    color: '#00E599',
     source: 'focus',
   });
 
-  // Double FOCUS_DONE must not award again
-  const duplicate = reduceDemoWithEffect(state, { type: 'FOCUS_DONE' });
-  assert.equal(duplicate.state.totalXp, BASE_TOTAL_XP + 35);
-  assert.equal(duplicate.state.focus.sessions, INITIAL_FOCUS_SESSIONS + 1);
-  assert.equal(duplicate.state.focus.todayMin, INITIAL_FOCUS_TODAY_MIN + 25);
-  assert.equal(duplicate.xpEffect, null);
-});
+  // Draft Run 3s on PF/C yields atomic +75 (focus:slot + plan:fit) and REMOVE_KEPT deducts 40
+  let runState = createInitialDemoState();
+  for (const piece of ['F', 'P', 'C'] as const) {
+    runState = demoReducer(runState, { type: 'EDIT_PIECE', piece });
+  }
+  runState = demoReducer(runState, { type: 'RUN_DRAFT', now: 5000 });
+  const settled = reduceDemoWithEffect(runState, {
+    type: 'FOCUS_DONE',
+    now: 8000,
+    epoch: runState.epoch,
+    runId: runState.focus.runId!,
+    revision: runState.revision,
+  });
+  assert.equal(settled.state.totalXp, 6475);
+  assert.equal(settled.state.kept?.toolTitle, 'Recall first');
+  assert.equal(settled.state.focus.sprintCount, 1);
 
-test('RESET restores baseline data and clears awardedItemXp while preserving activeMode', () => {
-  let state = createInitialDemoState();
-  state = demoReducer(state, { type: 'SELECT_TAB', tab: 'habits' });
-  state = demoReducer(state, { type: 'TOGGLE_TASK', taskId: 't1' });
-  state = demoReducer(state, { type: 'TOGGLE_HABIT', habitId: 'run' });
-  state = demoReducer(state, { type: 'ADD_TASK', id: 'extra', title: 'Extra' });
-  state = demoReducer(state, { type: 'SET_FOCUS_PRESET', presetMin: 50 });
+  const removed = reduceDemoWithEffect(settled.state, { type: 'REMOVE_KEPT' });
+  assert.equal(removed.state.kept, null);
+  assert.equal(removed.state.totalXp, 6435);
+  assert.equal(removed.xpEffect?.source, 'none');
+  assert.equal(removed.xpEffect?.delta, -40);
 
-  const reset = demoReducer(state, { type: 'RESET' });
-  assert.equal(reset.activeMode, 'habits');
-  assert.equal(reset.interacted, false);
+  const reset = demoReducer(removed.state, { type: 'RESET' });
+  assert.equal(reset.epoch, removed.state.epoch + 1);
   assert.equal(reset.totalXp, BASE_TOTAL_XP);
-  assert.deepEqual(reset.awardedItemXp, {});
-  assert.equal(reset.tasks.length, 3);
-  assert.equal(reset.habits.find((h) => h.id === 'run')?.done, false);
-  assert.equal(reset.focus.presetMin, 25);
-  assert.equal(reset.focus.remainingSec, 1500);
+  assert.equal(reset.kept, null);
+  assert.equal(reset.draft.mode, 'snap');
+  assert.deepEqual(reset.draft.board.a, []);
+  assert.equal(reset.activeMode, removed.state.activeMode);
+  assert.equal(reset.tabDir, removed.state.tabDir);
 });

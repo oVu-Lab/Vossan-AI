@@ -1,16 +1,17 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useSyncExternalStore } from 'react';
 import { ArrowDown } from 'lucide-react';
 import { CommandCore } from '../../CommandCore';
 import { LaunchCta } from '../../MarketingChrome';
-import { POSITIONING } from '../../marketingConfig';
+import { DEFAULT_DEMO_CTA, DEFAULT_DEMO_CTA_MOBILE } from '../demoSeed';
+import { getHeroBoardSnapshot, subscribeHeroBoard } from '../heroSessionState';
 import { requestStageActivation } from '../stageBridge';
 
-const HERO_OUTCOMES = [
-  { idx: '01', label: 'Private locally', detail: 'Stays on your device' },
-  { idx: '02', label: 'Zero lock-in', detail: 'Bring your own AI key' },
-  { idx: '03', label: 'Encrypted sync', detail: 'Optional encrypted sync' },
-  { idx: '04', label: 'Free forever', detail: 'Free & open source' },
-] as const;
+const HERO_OUTCOMES: ReadonlyArray<readonly [string, string, string]> = [
+  ['01', 'Private locally', 'Stays on your device'],
+  ['02', 'Zero lock-in', 'Bring your own AI key'],
+  ['03', 'Encrypted sync', 'Optional encrypted sync'],
+  ['04', 'Free forever', 'Free & open source'],
+];
 
 export interface HeroHangarProps {
   onLaunch: () => void;
@@ -18,6 +19,7 @@ export interface HeroHangarProps {
 
 export const HeroHangar: React.FC<HeroHangarProps> = ({ onLaunch }) => {
   const launchWrapRef = useRef<HTMLDivElement>(null);
+  const snap = useSyncExternalStore(subscribeHeroBoard, getHeroBoardSnapshot, getHeroBoardSnapshot);
 
   useEffect(() => {
     const wrap = launchWrapRef.current;
@@ -53,73 +55,55 @@ export const HeroHangar: React.FC<HeroHangarProps> = ({ onLaunch }) => {
     };
   }, [onLaunch]);
 
-  const [beforeHighlight, afterHighlight] = POSITIONING.oneLiner.split('heads-up');
+  const demoCtaLabel = snap.keptLabel ?? DEFAULT_DEMO_CTA;
+  const demoCtaMobile = snap.keptLabel ?? DEFAULT_DEMO_CTA_MOBILE;
 
   return (
-    <section aria-labelledby="hero-title" className="wx-hero-deck">
-      <div className="wx-hero-grid">
-        <div data-wx-contrast="true" className="wx-hero-copy">
-          <div className="wx-hero-datum-row">
-            <span data-testid="hero-anchor-slab" className="wx-hero-badge">
-              FREE · NO ACCOUNT
-            </span>
-            <span className="wx-hero-os-tag">
-              <span aria-hidden="true" className="wx-hero-os-pip" />
-              GAMIFIED PERSONAL OS
-            </span>
-          </div>
-
+    <section aria-labelledby="hero-title" className="wx-hero">
+      <div className="wx-hero-inner">
+        <header data-testid="hero-anchor-slab" className="wx-hero-header">
           <h1 id="hero-title" className="wx-hero-h1">
-            {beforeHighlight}
-            <span className="wx-hero-accent">
-              <span className="wx-hero-nowrap">heads-up</span>
-              {afterHighlight}
-            </span>
+            VOSSAN AI
           </h1>
+          <p className="wx-hero-kicker">Personal growth OS</p>
+        </header>
 
-          <p className="wx-hero-sub">
-            <span className="wx-hero-sub-full">
-              Vossan AI is a free, local-first personal OS for learning, focus, habits, and leveling up — stays on your device unless you opt into Cloud Sync or BYOK AI.
-            </span>
-            <span className="wx-hero-sub-short">Free, local-first OS for learning, focus, habits &amp; growth.</span>
-          </p>
+        <ul data-testid="hero-outcomes-row" className="wx-hero-outcomes" aria-label="Core benefits">
+          {HERO_OUTCOMES.map(([idx, label, detail]) => (
+            <li key={idx} className="wx-hero-outcome">
+              <span className="wx-hero-outcome-idx">{idx}</span>
+              <span className="wx-hero-outcome-label">{label}</span>
+              <span className="wx-hero-outcome-detail">{detail}</span>
+            </li>
+          ))}
+        </ul>
 
-          <div ref={launchWrapRef} className="wx-hero-actions">
-            <LaunchCta
-              onLaunch={onLaunch}
-              label="LAUNCH VOSSAN"
-              size="lg"
-              focalSweep
-              testId="welcome-launch"
-              className="wx-hero-launch-btn"
-            />
-            <a href="#demo" data-testid="hero-try-live" className="wx-hero-secondary">
-              <span>TRY IT LIVE</span>
-              <ArrowDown className="wx-hero-secondary-icon" aria-hidden="true" />
-            </a>
-          </div>
+        <a href="#modules" className="wx-hero-modules-link">
+          <span className="wx-hero-label-full">Explore 8 workspace modules</span>
+          <span className="wx-hero-label-short">8 modules</span>
+        </a>
 
-          <ul data-testid="hero-outcomes-row" className="wx-hero-outcomes" aria-label="Core benefits">
-            {HERO_OUTCOMES.map((item) => (
-              <li key={item.label} className="wx-hero-outcome">
-                <div className="wx-hero-outcome-head">
-                  <span aria-hidden="true" className="wx-hero-outcome-bar" />
-                  <span className="wx-hero-outcome-idx">{item.idx}</span>
-                  <span className="wx-hero-outcome-label">{item.label}</span>
-                </div>
-                <span className="wx-hero-outcome-detail">{item.detail}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        <div data-command-core="true" className="wx-hero-core-slot">
+        <div data-command-core="true" className="wx-hero-board-slot">
           <CommandCore poweredOn />
         </div>
-      </div>
 
-      <div aria-hidden="true" className="wx-slash-horizon">
-        <div className="wx-slash-horizon-line" />
+        <div ref={launchWrapRef} className="wx-hero-actions">
+          <LaunchCta
+            onLaunch={onLaunch}
+            label="LAUNCH VOSSAN"
+            size="lg"
+            focalSweep
+            testId="welcome-launch"
+            className="wx-hero-launch-btn"
+          />
+          <a href="#demo" data-testid="hero-try-live" className="wx-hero-secondary">
+            <span className="wx-hero-label-full">{demoCtaLabel}</span>
+            <span className="wx-hero-label-short">{demoCtaMobile}</span>
+            <ArrowDown className="wx-hero-secondary-icon" aria-hidden="true" />
+          </a>
+        </div>
+
+        <p className="wx-hero-note">Demo only. A new workspace is empty.</p>
       </div>
     </section>
   );

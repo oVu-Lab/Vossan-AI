@@ -20,7 +20,6 @@ import {
 } from '../marketing/WelcomeSections';
 
 const WelcomeStageHost = React.lazy(() => import('../marketing/welcome/stage/welcome-stage'));
-const MechaVfxLayer = React.lazy(() => import('../design-system/MechaVfxLayer'));
 
 function hasVerifyFlag(search: string): boolean {
   return new URLSearchParams(search).get('wxverify') === '1';
@@ -29,7 +28,6 @@ function hasVerifyFlag(search: string): boolean {
 export const WelcomePage: React.FC = () => {
   const location = useLocation();
   const [stageActive, setStageActive] = useState<boolean>(() => isStageActivated());
-  const [vfxActive, setVfxActive] = useState(false);
 
   const handleLaunch = useCallback(() => {
     trackMarketingEvent('hero_cta_click');
@@ -53,15 +51,12 @@ export const WelcomePage: React.FC = () => {
         requestStageActivation();
       }
     };
-    const onLegacyVfx = () => setVfxActive(true);
     window.addEventListener('pointerdown', onIntent, { passive: true, capture: true });
     window.addEventListener('keydown', onIntent, { capture: true });
-    window.addEventListener('vossan:mecha-vfx', onLegacyVfx, { once: true });
     return () => {
       unsubStage();
       window.removeEventListener('pointerdown', onIntent, true);
       window.removeEventListener('keydown', onIntent, true);
-      window.removeEventListener('vossan:mecha-vfx', onLegacyVfx);
     };
   }, [location.search]);
 
@@ -100,12 +95,6 @@ export const WelcomePage: React.FC = () => {
         path="/welcome"
         jsonLd={[buildSoftwareApplicationJsonLd(), buildOrganizationJsonLd(), buildFaqJsonLd()]}
       />
-
-      {vfxActive && (
-        <Suspense fallback={null}>
-          <MechaVfxLayer suppressAmbient />
-        </Suspense>
-      )}
 
       <HeroHangar onLaunch={handleLaunch} />
 

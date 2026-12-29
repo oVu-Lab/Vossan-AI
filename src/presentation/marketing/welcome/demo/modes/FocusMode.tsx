@@ -9,26 +9,28 @@ interface FocusModeProps {
   reducedMotion: boolean;
   focusCanvasRef: React.RefObject<HTMLCanvasElement | null>;
   onSelectPreset: (presetMin: 25 | 50) => void;
+  onStartSprint: () => void;
   onToggleFocus: (originEl: HTMLElement | null) => void;
   onResetFocus: () => void;
 }
 
 /**
  * Stateless Focus chamber view.
- * Countdown wall-clock interval lives in DemoConsole (useFocusClock), never here.
+ * Countdown deadline timer lives exclusively in demoSession, never here.
  */
 export const FocusMode: React.FC<FocusModeProps> = ({
   focus,
   reducedMotion,
   focusCanvasRef,
   onSelectPreset,
+  onStartSprint,
   onToggleFocus,
   onResetFocus,
 }) => {
   const focusRunning = focus.status === 'running';
   const focusSplitRef = useRef<number>(focusRunning ? 1 : 0);
-  const totalFocusSec = focus.presetMin * 60;
-  const remainingRatio = Math.max(0, Math.min(1, focus.remainingSec / totalFocusSec));
+  const totalFocusSec = focus.kind === 'sprint' ? 3 : focus.presetMin * 60;
+  const remainingRatio = Math.max(0, Math.min(1, focus.remainingSec / Math.max(1, totalFocusSec)));
   const focusMm = String(Math.floor(focus.remainingSec / 60)).padStart(2, '0');
   const focusSs = String(focus.remainingSec % 60).padStart(2, '0');
 
@@ -111,7 +113,9 @@ export const FocusMode: React.FC<FocusModeProps> = ({
             className="mt-3 font-mono text-[10px] font-bold uppercase tracking-[0.18em]"
             style={{ color: focusRunning ? 'var(--obs-cryo)' : 'var(--obs-ink-muted)' }}
           >
-            {focusRunning ? 'APERTURE OPEN · OVERDRIVE' : focus.justCompleted ? 'COMPLETE · +35 XP' : 'OPTICAL STANDBY'}
+            {focusRunning
+              ? focus.kind === 'sprint' ? 'REHEARSAL RUNNING' : 'APERTURE OPEN · ACTIVE'
+              : focus.justCompleted ? 'COMPLETE' : 'OPTICAL STANDBY'}
           </span>
         </div>
       </div>
@@ -129,7 +133,7 @@ export const FocusMode: React.FC<FocusModeProps> = ({
 
         <div className="obs-focus-dim obs-stack-group flex items-center border-b border-[var(--obs-hairline)]">
           {([25, 50] as const).map((min) => {
-            const active = focus.presetMin === min;
+            const active = focus.kind === 'timer' && focus.presetMin === min;
             return (
               <button
                 key={min}
@@ -149,6 +153,21 @@ export const FocusMode: React.FC<FocusModeProps> = ({
               </button>
             );
           })}
+          <button
+            type="button"
+            data-testid="demo-focus-preset-sprint-3s"
+            data-active={focus.kind === 'sprint' ? 'true' : 'false'}
+            aria-pressed={focus.kind === 'sprint'}
+            onClick={onStartSprint}
+            className={`relative min-h-[40px] px-3 font-mono text-xs font-bold uppercase tracking-[0.14em] cursor-pointer transition-colors ${
+              focus.kind === 'sprint' ? 'text-[var(--obs-ink)]' : 'text-[var(--obs-ink-muted)] hover:text-[var(--obs-ink)]'
+            }`}
+          >
+            <span>3s</span>
+            {focus.kind === 'sprint' && (
+              <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-[var(--obs-cryo)]" />
+            )}
+          </button>
         </div>
 
         <div className="obs-stack-group flex flex-wrap items-center pt-2">

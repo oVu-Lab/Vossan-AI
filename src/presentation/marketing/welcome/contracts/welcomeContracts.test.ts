@@ -8,14 +8,18 @@ import { renderToString } from 'react-dom/server';
 import { StaticRouter } from 'react-router-dom';
 import WelcomePage from '../../../pages/WelcomePage';
 import {
+  ALL_BASELINE_TEST_IDS,
+  ALL_BASELINE_TEST_ID_PREFIXES,
+  DEMO_TEST_IDS,
+  HERO_TEST_IDS,
   MARKETING_CHROME_PHASE2_TEST_IDS,
   MARKETING_CHROME_TEST_IDS,
-  HERO_TEST_IDS,
-  DEMO_TEST_IDS,
   SECTIONS_TEST_IDS,
   SHARED_PROTECTED_TEST_IDS,
-  ALL_BASELINE_TEST_ID_PREFIXES,
+  WELCOME_ADDITIONAL_TEST_IDS,
+  WELCOME_ANCHOR_IDS,
 } from './welcomeTestIds';
+import { HERO_CHIP_SEEDS } from '../demoSeed';
 
 const CURRENT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(CURRENT_DIR, '../../../../..');
@@ -83,9 +87,22 @@ function extractTestIds(files: readonly string[]): { exact: Set<string>; prefixe
   return { exact, prefixes };
 }
 
-test('real JSX data-testid contracts and data-vfx-xp-target exist outside contracts/', () => {
+test('real JSX data-testid contracts (54 fixed + 10 prefixes + 9 anchors) exist outside contracts/', () => {
   const marketingFiles = [...collectSourceFiles(MARKETING_DIR, true), WELCOME_PAGE_PATH];
   const { exact, prefixes } = extractTestIds(marketingFiles);
+
+  assert.equal(ALL_BASELINE_TEST_IDS.length, 49, 'Expected 49 baseline fixed IDs');
+  assert.equal(MARKETING_CHROME_PHASE2_TEST_IDS.length, 3, 'Expected 3 phase-2 fixed IDs');
+  assert.equal(WELCOME_ADDITIONAL_TEST_IDS.length, 2, 'Expected 2 additional fixed IDs');
+  assert.equal(ALL_BASELINE_TEST_ID_PREFIXES.length, 10, 'Expected 10 dynamic prefixes');
+  assert.equal(WELCOME_ANCHOR_IDS.length, 9, 'Expected 9 anchor IDs');
+
+  const allFixed = [
+    ...ALL_BASELINE_TEST_IDS,
+    ...MARKETING_CHROME_PHASE2_TEST_IDS,
+    ...WELCOME_ADDITIONAL_TEST_IDS,
+  ];
+  assert.equal(new Set(allFixed).size, 54, 'Expected 54 unique fixed TestIDs');
 
   const marketingIds = [
     ...MARKETING_CHROME_TEST_IDS,
@@ -93,11 +110,14 @@ test('real JSX data-testid contracts and data-vfx-xp-target exist outside contra
     ...HERO_TEST_IDS,
     ...DEMO_TEST_IDS,
     ...SECTIONS_TEST_IDS,
+    ...WELCOME_ADDITIONAL_TEST_IDS,
   ];
   const missingMarketing = marketingIds.filter((id) => !exact.has(id));
   assert.deepEqual(missingMarketing, [], `Missing JSX marketing data-testid values: ${missingMarketing.join(', ')}`);
 
-  const missingPrefixes = ALL_BASELINE_TEST_ID_PREFIXES.filter((p) => !prefixes.has(p));
+  // Longest-prefix-first matching guarantees overlapping prefixes (demo-task- vs demo-task-row-) resolve unambiguously
+  const sortedPrefixes = [...ALL_BASELINE_TEST_ID_PREFIXES].sort((a, b) => b.length - a.length);
+  const missingPrefixes = sortedPrefixes.filter((p) => !prefixes.has(p));
   assert.deepEqual(missingPrefixes, [], `Missing JSX data-testid prefixes: ${missingPrefixes.join(', ')}`);
 
   const sharedParsed = extractTestIds(SHARED_OWNER_FILES);
@@ -106,6 +126,12 @@ test('real JSX data-testid contracts and data-vfx-xp-target exist outside contra
 
   const marketingCorpus = marketingFiles.map((f) => stripComments(fs.readFileSync(f, 'utf8'))).join('\n');
   assert.ok(marketingCorpus.includes('data-vfx-xp-target="true"'), 'Expected data-vfx-xp-target="true" in marketing JSX');
+
+  const missingAnchors = WELCOME_ANCHOR_IDS.filter((id) => !new RegExp(`\\bid\\s*=\\s*["']${id}["']`).test(marketingCorpus));
+  assert.deepEqual(missingAnchors, [], `Missing anchor ids: ${missingAnchors.join(', ')}`);
+
+  const chipSuffixes = new Set(HERO_CHIP_SEEDS.map((c) => c.suffix));
+  assert.deepEqual([...chipSuffixes].sort(), ['focus', 'habits', 'level', 'rest']);
 });
 
 test('welcome subtree and WelcomePage contain zero banned marketing claims', () => {

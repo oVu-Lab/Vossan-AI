@@ -1,19 +1,19 @@
-import React, { useCallback, useEffect, useId, useReducer, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { ArrowRight, RotateCcw } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useReducedMotionSafe } from '../../../design-system/motion';
-import { emitMechaVfx } from '../../../design-system/MechaVfxLayer';
 import { playInterfaceSound } from '../../../design-system/sound';
+import { welcomeClock } from '../clock';
 import {
   BASE_TOTAL_XP,
   CONSOLE_TABS,
-  createInitialDemoState,
-  demoReducer,
   getLevelFromXp,
   getXpPctFromXp,
   type ConsoleTabId,
   type ConsoleTask,
 } from './engine/demoEngine';
+import { demoSession } from './engine/demoSession';
+import { KeptPlan } from './KeptPlan';
 import { useFocusClock } from './useFocusClock';
 import { XpConduit } from './XpConduit';
 import { PlannerMode } from './modes/PlannerMode';
@@ -25,18 +25,17 @@ export type { ConsoleTabId };
 export const DemoConsole: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) => {
   const reducedMotion = useReducedMotionSafe();
   const baseId = useId();
-  const [state, dispatch] = useReducer(demoReducer, undefined, createInitialDemoState);
+  const state = useSyncExternalStore(demoSession.subscribe, demoSession.getState, demoSession.getState);
   const xpTargetRef = useRef<HTMLDivElement>(null);
   const focusCanvasRef = useRef<HTMLCanvasElement>(null);
   const tabRefs = useRef<Record<ConsoleTabId, HTMLButtonElement | null>>({ planner: null, focus: null, habits: null });
   const xpTimersRef = useRef<Set<number>>(new Set());
-  const prevTotalXpRef = useRef<number>(BASE_TOTAL_XP);
-  const pendingOriginRef = useRef<HTMLElement | null>(null);
-  const resetFlagRef = useRef<boolean>(false);
+  const prevTotalXpRef = useRef<number>(state.totalXp);
+  const taskSeqRef = useRef<number>(1);
 
-  const [displayLevel, setDisplayLevel] = useState(getLevelFromXp(BASE_TOTAL_XP));
-  const [xpPct, setXpPct] = useState(getXpPctFromXp(BASE_TOTAL_XP));
-  const [trailPct, setTrailPct] = useState(getXpPctFromXp(BASE_TOTAL_XP));
+  const [displayLevel, setDisplayLevel] = useState(getLevelFromXp(state.totalXp));
+  const [xpPct, setXpPct] = useState(getXpPctFromXp(state.totalXp));
+  const [trailPct, setTrailPct] = useState(getXpPctFromXp(state.totalXp));
   const [wrapping, setWrapping] = useState(false);
 
   const clearXpTimers = useCallback(() => {
@@ -54,79 +53,74 @@ export const DemoConsole: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) =>
 
   useEffect(() => () => clearXpTimers(), [clearXpTimers]);
 
-  // Persistent wall-clock focus tick at DemoConsole top level (survives tab switches)
-  useFocusClock({
-    running: state.focus.status === 'running',
-    focusEndAt: state.focus.focusEndAt,
-    onTick: useCallback((now: number) => dispatch({ type: 'TICK_FOCUS', now }), []),
-  });
+  useFocusClock({ running: state.focus.status === 'running', focusEndAt: state.focus.focusEndAt });
 
-  // React deterministically to XP transitions without double-firing in StrictMode
+  // Subscribe once to transitions so XP effects consume exact forceCeremony without delta guessing
   useEffect(() => {
-    const prevTotal = prevTotalXpRef.current;
-    const nextTotal = state.totalXp;
-    if (prevTotal === nextTotal) return;
-    prevTotalXpRef.current = nextTotal;
+    return demoSession.subscribeTransition((tx) => {
+      const nextTotal = tx.state.totalXp;
+      const prevTotal = prevTotalXpRef.current;
+      if (prevTotal === nextTotal) return;
+      prevTotalXpRef.current = nextTotal;
 
-    const delta = nextTotal - prevTotal;
-    const prevLvl = getLevelFromXp(prevTotal);
-    const nextLvl = getLevelFromXp(nextTotal);
-    const nextPct = getXpPctFromXp(nextTotal);
-    const origin = pendingOriginRef.current ?? (state.focus.justCompleted ? focusCanvasRef.current : xpTargetRef.current);
-    pendingOriginRef.current = null;
+      const nextLvl = getLevelFromXp(nextTotal);
+      const prevLvl = getLevelFromXp(prevTotal);
+      const nextPct = getXpPctFromXp(nextTotal);
 
-    if (resetFlagRef.current) {
-      resetFlagRef.current = false;
-      clearXpTimers();
-      setWrapping(false);
-      setDisplayLevel(nextLvl);
-      setXpPct(nextPct);
-      setTrailPct(nextPct);
-      return;
-    }
-
-    if (delta < 0) {
-      clearXpTimers();
-      setWrapping(false);
-      setDisplayLevel(nextLvl);
-      setXpPct(nextPct);
-      setTrailPct(nextPct);
-      playInterfaceSound('toggle');
-      return;
-    }
-
-    const rect = origin?.getBoundingClientRect() ?? xpTargetRef.current?.getBoundingClientRect();
-    const ox = rect ? rect.left + rect.width * 0.5 : window.innerWidth * 0.5;
-    const oy = rect ? rect.top + rect.height * 0.5 : window.innerHeight * 0.5;
-    const forceCeremony = delta >= 25;
-
-    if (nextLvl > prevLvl) {
-      setTrailPct(100);
-      setXpPct(100);
-      playInterfaceSound('burst');
-      emitMechaVfx({ x: ox, y: oy, color: '#38BDF8', xpLabel: `LEVEL UP · LV ${nextLvl}`, tier: 'ceremony' });
-      scheduleXpTimer(() => {
-        setWrapping(true);
+      if (!tx.xpEffect) {
+        clearXpTimers();
+        setWrapping(false);
         setDisplayLevel(nextLvl);
-        setXpPct(0);
-        setTrailPct(0);
-        scheduleXpTimer(() => {
+        setXpPct(nextPct);
+        setTrailPct(nextPct);
+        return;
+      }
+
+      if (tx.xpEffect.delta < 0) {
+        clearXpTimers();
+        setWrapping(false);
+        setDisplayLevel(nextLvl);
+        setXpPct(nextPct);
+        setTrailPct(nextPct);
+        playInterfaceSound('toggle');
+        return;
+      }
+
+      const ceremony = tx.xpEffect.forceCeremony;
+      if (nextLvl > prevLvl) {
+        if (ceremony) {
+          setTrailPct(100);
+          setXpPct(100);
+          playInterfaceSound('burst');
+          scheduleXpTimer(() => {
+            setWrapping(true);
+            setDisplayLevel(nextLvl);
+            setXpPct(0);
+            setTrailPct(0);
+            scheduleXpTimer(() => {
+              setWrapping(false);
+              setTrailPct(nextPct);
+              setXpPct(nextPct);
+            }, 40);
+          }, 260);
+        } else {
+          clearXpTimers();
           setWrapping(false);
+          setDisplayLevel(nextLvl);
           setTrailPct(nextPct);
           setXpPct(nextPct);
-        }, 40);
-      }, 260);
-    } else {
-      setTrailPct(nextPct);
-      if (reducedMotion) setXpPct(nextPct);
-      else scheduleXpTimer(() => setXpPct(nextPct), 120);
-      playInterfaceSound(forceCeremony ? 'burst' : 'confirm');
-      emitMechaVfx({ x: ox, y: oy, color: forceCeremony ? '#38BDF8' : '#00E599', xpLabel: `+${delta} XP`, tier: forceCeremony ? 'ceremony' : 'routine' });
-    }
-  }, [state.totalXp, state.focus.justCompleted, clearXpTimers, reducedMotion, scheduleXpTimer]);
+        }
+      } else {
+        setTrailPct(nextPct);
+        if (reducedMotion) setXpPct(nextPct);
+        else scheduleXpTimer(() => setXpPct(nextPct), 120);
+        playInterfaceSound(ceremony ? 'burst' : 'confirm');
+      }
+    });
+  }, [clearXpTimers, reducedMotion, scheduleXpTimer]);
 
   const selectTab = (tab: ConsoleTabId, focusEl = false) => {
-    dispatch({ type: 'SELECT_TAB', tab });
+    demoSession.dispatch({ type: 'SELECT_TAB', tab });
     playInterfaceSound('toggle');
     if (focusEl) tabRefs.current[tab]?.focus();
   };
@@ -144,44 +138,40 @@ export const DemoConsole: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) =>
     }
   };
 
-  const handleToggleTask = (taskId: string, originEl: HTMLElement | null) => {
-    pendingOriginRef.current = originEl;
-    dispatch({ type: 'TOGGLE_TASK', taskId });
+  const handleToggleTask = (taskId: string) => {
+    demoSession.dispatch({ type: 'TOGGLE_TASK', taskId });
   };
 
   const handleAddTask = (title: string) => {
-    dispatch({ type: 'ADD_TASK', title, id: `t-${Date.now()}` });
+    const id = `t-e${state.epoch}-${taskSeqRef.current++}`;
+    demoSession.dispatch({ type: 'ADD_TASK', title, id });
     playInterfaceSound('confirm');
   };
 
-  const handleFocusHandoff = (task: ConsoleTask, originEl: HTMLElement | null) => {
-    dispatch({ type: 'FOCUS_HANDOFF', taskTitle: task.title });
-    playInterfaceSound('toggle');
-    if (originEl) {
-      const r = originEl.getBoundingClientRect();
-      emitMechaVfx({ x: r.left + r.width * 0.5, y: r.top + r.height * 0.5, color: '#1D6BFF', tier: 'routine' });
-    }
+  const handleFocusHandoff = (task: ConsoleTask) => {
+    const tx = demoSession.dispatch({ type: 'FOCUS_HANDOFF', taskTitle: task.title });
+    if (!tx.result?.rejected) playInterfaceSound('toggle');
   };
 
-  const handleToggleFocus = (originEl: HTMLElement | null) => {
+  const handleToggleFocus = () => {
     const starting = state.focus.status !== 'running';
-    dispatch({ type: 'TOGGLE_FOCUS', now: Date.now() });
+    demoSession.dispatch({ type: 'TOGGLE_FOCUS', now: welcomeClock.now() });
     playInterfaceSound(starting ? 'burst' : 'toggle');
-    if (originEl) {
-      const r = originEl.getBoundingClientRect();
-      emitMechaVfx({ x: r.left + r.width * 0.5, y: r.top + r.height * 0.5, color: starting ? '#38BDF8' : '#1D6BFF', tier: 'routine' });
-    }
   };
 
-  const handleToggleHabit = (habitId: string, originEl: HTMLElement | null) => {
-    pendingOriginRef.current = originEl;
-    dispatch({ type: 'TOGGLE_HABIT', habitId });
+  const handleStartSprint = () => {
+    const tx = demoSession.dispatch({ type: 'START_SPRINT', now: welcomeClock.now() });
+    if (!tx.result?.rejected) playInterfaceSound('burst');
+  };
+
+  const handleToggleHabit = (habitId: string) => {
+    demoSession.dispatch({ type: 'TOGGLE_HABIT', habitId });
   };
 
   const handleResetDemo = () => {
-    resetFlagRef.current = state.totalXp !== BASE_TOTAL_XP;
     clearXpTimers();
-    dispatch({ type: 'RESET' });
+    prevTotalXpRef.current = BASE_TOTAL_XP;
+    demoSession.resetSession();
     setWrapping(false);
     setDisplayLevel(getLevelFromXp(BASE_TOTAL_XP));
     setXpPct(getXpPctFromXp(BASE_TOTAL_XP));
@@ -227,7 +217,7 @@ export const DemoConsole: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) =>
                         layoutId="obs-demo-tab-indicator"
                         transition={reducedMotion ? { duration: 0 } : { duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
                         aria-hidden="true"
-                        className="pointer-events-none absolute inset-x-1 bottom-0 h-[2px] bg-[var(--obs-cryo)] shadow-[0_0_8px_rgba(56,189,248,0.65)]"
+                        className="pointer-events-none absolute inset-x-1 bottom-0 h-[2px] bg-[var(--obs-cryo)]"
                       />
                     )}
                     <span className="text-[10px] text-[var(--obs-accent)] opacity-85">{t.code}</span>
@@ -257,6 +247,22 @@ export const DemoConsole: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) =>
       </div>
 
       <div className="obs-strata-inner py-5 sm:py-7 flex flex-col gap-5 sm:gap-6">
+        {state.kept && (
+          <KeptPlan
+            kept={state.kept}
+            fallbackTaskTitle={state.focus.taskTitle}
+            onUpdateCue={(cue) => demoSession.dispatch({ type: 'SET_KEPT_CUE', cue })}
+            onUseCue={(taskTitle) => {
+              const tx = demoSession.dispatch({ type: 'FOCUS_HANDOFF', taskTitle });
+              if (!tx.result?.rejected) playInterfaceSound('toggle');
+            }}
+            onRemove={() => {
+              demoSession.dispatch({ type: 'REMOVE_KEPT' });
+              playInterfaceSound('toggle');
+            }}
+          />
+        )}
+
         <div id={`${baseId}-panel`} role="tabpanel" aria-labelledby={`${baseId}-tab-${state.activeMode}`} className="relative min-h-[296px]">
           <AnimatePresence mode="wait" initial={false} custom={state.tabDir}>
             <motion.div
@@ -271,7 +277,7 @@ export const DemoConsole: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) =>
                 <PlannerMode baseId={baseId} tasks={state.tasks} focusTaskTitle={state.focus.taskTitle} reducedMotion={reducedMotion} onToggleTask={handleToggleTask} onAddTask={handleAddTask} onFocusHandoff={handleFocusHandoff} />
               )}
               {state.activeMode === 'focus' && (
-                <FocusMode focus={state.focus} reducedMotion={reducedMotion} focusCanvasRef={focusCanvasRef} onSelectPreset={(presetMin) => { dispatch({ type: 'SET_FOCUS_PRESET', presetMin }); playInterfaceSound('toggle'); }} onToggleFocus={handleToggleFocus} onResetFocus={() => { dispatch({ type: 'RESET_FOCUS' }); playInterfaceSound('toggle'); }} />
+                <FocusMode focus={state.focus} reducedMotion={reducedMotion} focusCanvasRef={focusCanvasRef} onSelectPreset={(presetMin) => { demoSession.dispatch({ type: 'SET_FOCUS_PRESET', presetMin }); playInterfaceSound('toggle'); }} onStartSprint={handleStartSprint} onToggleFocus={handleToggleFocus} onResetFocus={() => { demoSession.dispatch({ type: 'RESET_FOCUS' }); playInterfaceSound('toggle'); }} />
               )}
               {state.activeMode === 'habits' && (
                 <HabitsMode habits={state.habits} reducedMotion={reducedMotion} onToggleHabit={handleToggleHabit} />
@@ -281,7 +287,7 @@ export const DemoConsole: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) =>
         </div>
 
         <div className="obs-stack-group flex flex-wrap items-center justify-between pt-4 border-t border-[var(--obs-hairline)]">
-          <span className="obs-focus-dim font-mono text-xs text-[var(--obs-ink-muted)]">Local-first preview</span>
+          <span className="obs-focus-dim font-mono text-xs text-[var(--obs-ink-muted)]">Demo only. Local-first preview.</span>
           <button
             type="button"
             data-testid="demo-enter-workspace"

@@ -24,6 +24,8 @@ const GATES = {
 
 const args = process.argv.slice(2);
 const gateArg = args.find((a) => a.startsWith('--gate='))?.slice(7) ?? 'W2-A';
+const prevArg = args.find((a) => a.startsWith('--prev-bytes='))?.slice(13);
+const prevBytes = prevArg ? Number(prevArg) : null;
 const parentArg = args.find((a) => a.startsWith('--parent-manifest='))?.slice(18);
 const gate = GATES[gateArg];
 if (!gate) throw new Error(`Unknown gate "${gateArg}". Expected W2-A, W2-B1, or W2-B2.`);
@@ -60,9 +62,15 @@ const manifest = readManifest(path.join(DIST, '.vite/manifest.json'));
 const cur = staticClosure(manifest);
 const failures = [];
 
-const LEAK_RE = /(?:welcome-(?:stage|demo|fx|blueprints)|WelcomeLiveDemo|WelcomeMechaVisuals|MechaVfxLayer|WelcomeHeroParts|featureIcons)/i;
+const LEAK_RE = /(?:welcome-(?:stage|demo|fx|blueprints)|WelcomeLiveDemo|WelcomeMechaVisuals|MechaVfxLayer|WelcomeHeroParts|featureIcons|heroTrackData|demoSession|demoEngine)/i;
 const leaked = cur.files.filter((f) => LEAK_RE.test(f.file));
 if (leaked.length) failures.push(`Initial closure leaked lazy/excluded chunk(s): ${leaked.map((f) => f.file).join(', ')}`);
+
+for (const item of Object.values(manifest)) {
+  if (cur.visited.has(item.file) && /\/welcome\/demo\//.test(item.src ?? '')) {
+    failures.push(`Initial closure leaked demo/ module: ${item.src} -> ${item.file}`);
+  }
+}
 
 for (const f of cur.files) {
   const text = fs.readFileSync(path.join(DIST, f.file), 'utf8');
@@ -98,6 +106,9 @@ const deltaBaseline = cur.total - BASELINE_INITIAL_B;
 
 if (cur.total > gate.bareMax) failures.push(`${gateArg} bare initial JS ${cur.total} B > ${gate.bareMax} B`);
 if (withReserve > gate.reserveMax) failures.push(`${gateArg} initial JS + 768B reserve ${withReserve} B > ${gate.reserveMax} B`);
+if (gateArg === 'W2-B1' && Number.isFinite(prevBytes) && prevBytes !== null && cur.total > prevBytes - 96) {
+  failures.push(`W2-B1 initial JS ${cur.total} B did not reduce >= 96 B from prev ${prevBytes} B (need <= ${prevBytes - 96} B)`);
+}
 if (marginBare < MIN_MARGIN_B) failures.push(`${gateArg} bare margin ${marginBare} B < ${MIN_MARGIN_B} B`);
 if (marginReserve < MIN_MARGIN_B) failures.push(`${gateArg} reserve margin ${marginReserve} B < ${MIN_MARGIN_B} B`);
 if (globalCssBytes > 55 * 1024) failures.push(`Global CSS ${globalCssBytes} B > 56320 B`);
