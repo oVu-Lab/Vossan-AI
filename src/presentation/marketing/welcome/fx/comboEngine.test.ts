@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createPulseGate, samplePulse, SIGNALS } from './comboEngine';
 
-test('selection and mismatch warm the ring but cannot trigger a win', () => {
+test('selection and mismatch warm the blades but cannot trigger a win', () => {
   for (const tier of [1, 2] as const) {
     assert.ok(samplePulse(tier, 20).heat > 0);
     assert.equal(samplePulse(tier, 80).winEnvelope, 0);
@@ -27,6 +27,7 @@ test('a strong event may follow selection immediately, never bypassing the stron
   assert.ok(admit(1, 0));
   assert.equal(admit(2, 80), false);
   assert.ok(admit(3, 90));
+  assert.equal(admit(1, 300), false);
   assert.equal(admit(4, 1889), false);
   assert.ok(admit(4, 1890));
   assert.equal(admit(1, 1200), false);

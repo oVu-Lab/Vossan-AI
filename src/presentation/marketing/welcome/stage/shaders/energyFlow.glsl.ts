@@ -82,7 +82,7 @@ void main() {
     vec2 nrm = vec2(-dir.y, dir.x);
     px = ctr + dir * position.x * a_shape.x * (1.0 - 0.35 * age) + nrm * position.y * a_shape.z;
   } else if (kind == 3) {
-    float maxR = mix(1., 1.42, vCoherence) * min(220.0, 0.39 * min(u_css.x, u_css.y));
+    float maxR = mix(1., 1.42, vCoherence) * min(370.0, 0.58 * min(u_css.x, u_css.y));
     float rad = mix(12.0, maxR, 1.0 - pow(1.0 - age, 3.0)) + 10.0;
     px = a_p01.xy + position * rad;
   }
@@ -125,18 +125,24 @@ vec4 premul(vec3 c, float a) {
 }
 
 vec4 wave(vec2 p, vec2 o, float t, vec3 rgb) {
-  vec2 v = p - o;
-  float radius = mix(12.0, mix(1., 1.42, vCoherence) * min(220.0, 0.39 * min(u_css.x, u_css.y)), 1.0 - pow(1.0 - t, 3.0));
-  float gate = smoothstep(-0.35, 0.35, dot(v / max(length(v), 0.001), vec2(0.8, -0.6)));
-  float a = 0.72 * band(length(v) - radius, 1.2) * gate * (1.0 - t);
-  return premul(rgb, a);
+  // Two offset, tapered edges cross the source once. The blade travels
+  // parallel to the hero cuts and contracts to an afterimage as it cools.
+  vec2 delta = p - o;
+  vec2 v = vec2(dot(delta, vec2(.90,-.435)), dot(delta, vec2(.435,.90)));
+  float span = mix(1., 1.42, vCoherence) * min(370.0, 0.58 * min(u_css.x, u_css.y));
+  float reach = 12. + (span - 12.) * (1. - pow(1. - t, 3.));
+  float edge = 1. - smoothstep(.4, 1., abs(v.x) / reach);
+  float offset = (t-.4)*.10*reach;
+  float d = v.y + offset;
+  float blade = band(d, (1.-t) * (3.+vCoherence*4.) * edge) + .4*band(d+10., 1.);
+  return premul(rgb, min(1.,blade) * edge * (1.-t));
 }
 
 void main() {
   vec2 g = min(vScreen - u_clip.xy, u_clip.zw - vScreen);
   float gate = smoothstep(0.0, max(u_feather, 0.001), min(g.x, g.y));
-  // Keep moving particles outside the target name and its live resource readout.
-  if (u_dial.z > 0.) gate *= smoothstep(.113, .135, length(vScreen - u_dial.xy) / u_dial.z);
+  // Protect the live gate readout.
+  if (u_dial.z > 0.) gate *= smoothstep(.24, .36, length(vScreen - u_dial.xy) / u_dial.z);
   if (gate <= 0.001) discard;
 
   int kind = int(floor(vKind + 0.5));
@@ -279,7 +285,7 @@ vec3 impactLimited(vec2 uv, vec3 pre, float allow) {
   float d = length((uv - u_burstOrigin) * vec2(sqrt(a), inversesqrt(a)));
   if (d >= 0.211) return pre;
   float pulse = (1.0 - smoothstep(0.012, 0.211, d)) * allow;
-  vec3 add = min(vec3(1.0) - pre, vec3(0.105, 0.08, 0.042) * pulse);
+  vec3 add = min(max(vec3(0.), vec3(1.0) - pre), vec3(0.105, 0.08, 0.042) * pulse);
   float dy = dot(add, vec3(0.2126, 0.7152, 0.0722));
   return pre + add * min(1.0, 0.08 / max(dy, 1.0e-6));
 }

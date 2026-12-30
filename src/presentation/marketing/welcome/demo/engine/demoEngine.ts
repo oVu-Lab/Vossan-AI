@@ -1,5 +1,5 @@
-/** Pure state machine shared by the welcome skill ring and the interactive demo. */
-import { DEMO_HABITS, type DemoHabitItem } from '../../../demoData';
+/** Pure state machine shared by the welcome skill chain and the interactive demo. */
+import type { DemoHabitItem } from '../../../demoData';
 import { BASE_TOTAL_XP, TARGETS, XP_PER_LEVEL } from '../../demoSeed';
 import { emptyBuild, link, type Build, type SkillAction } from './resonance';
 import { AWARDS, settle, type AwardKey, type Ledger } from './ledger';
@@ -84,21 +84,29 @@ export const CONSOLE_TABS: ReadonlyArray<{ id: ConsoleTabId; code: string; label
 ];
 
 export const INITIAL_TASKS: readonly ConsoleTask[] = [
-  { id: 't1', title: 'Learn a new chord', block: '25m', slot: '09:00', loadPct: 78, done: false },
-  { id: 't2', title: 'Practice a song', block: '25m', slot: '11:30', loadPct: 68, done: false },
-  { id: 't3', title: 'Stretch after practice', block: '15m', slot: '17:00', loadPct: 44, done: true },
+  { id: 't1', title: 'Ship a prototype', block: '25m', slot: '09:00', loadPct: 78, done: false },
+  { id: 't2', title: 'Beat the speed test', block: '25m', slot: '11:30', loadPct: 68, done: false },
+  { id: 't3', title: 'Set a launch date', block: '15m', slot: '17:00', loadPct: 44, done: true },
+];
+
+const DEMO_HABITS: readonly DemoHabitItem[] = [
+  { id: 'build', name: 'Ship a build', streak: 21, done: true, schedule: '09:00' },
+  { id: 'read', name: 'Read 20 pages', streak: 9, done: true, schedule: '07:25' },
+  { id: 'sprint', name: 'Deep work', streak: 14, done: true, schedule: '11:30' },
+  { id: 'run', name: 'Run 5 km', streak: 2, done: false, schedule: '18:30' },
+  { id: 'journal', name: 'Review wins', streak: 5, done: false, schedule: '21:15' },
 ];
 
 export const HABIT_SPARK_HISTORY: Readonly<Record<string, readonly number[]>> = {
-  stretch: [1, 1, 1, 1, 1, 1],
-  read: [1, 1, 0, 1, 1, 1],
-  hydrate: [1, 1, 1, 1, 0, 1],
+  build: [1, 1, 1, 1, 1, 1],
+  read: [1, 1, 1, 1, 1, 1],
+  sprint: [1, 1, 1, 1, 1, 1],
   run: [0, 1, 0, 0, 1, 1],
   journal: [1, 0, 1, 1, 1, 1],
 };
 
 export const HEAT_HEIGHTS = [5, 11, 19, 29, 41] as const;
-export const INITIAL_FOCUS_TASK_TITLE = 'Learn a new chord';
+export const INITIAL_FOCUS_TASK_TITLE = 'Ship a prototype';
 export const INITIAL_FOCUS_TODAY_MIN = 110;
 export const INITIAL_FOCUS_SESSIONS = 3;
 export const SPRINT_DURATION_MS = 3000;

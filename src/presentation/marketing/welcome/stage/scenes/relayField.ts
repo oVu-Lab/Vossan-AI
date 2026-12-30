@@ -24,19 +24,19 @@ export function hexToLinear(hex: string): [number, number, number] {
 }
 
 export const DARK_PALETTE: PaletteLinear = {
-  base: hexToLinear('#090909'),
-  blue: hexToLinear('#FAFAFA'),
-  hot: hexToLinear('#FF5928'),
-  sun: hexToLinear('#FFD093'),
-  mint: hexToLinear('#85FFDA'),
+  base: hexToLinear('#05070B'),
+  blue: hexToLinear('#005bff'),
+  hot: hexToLinear('#ff5120'),
+  sun: hexToLinear('#ffbc44'),
+  mint: hexToLinear('#32eaff'),
 };
 
 export const LIGHT_PALETTE: PaletteLinear = {
-  base: hexToLinear('#FAF9F6'),
-  blue: hexToLinear('#101010'),
-  hot: hexToLinear('#B12C00'),
-  sun: hexToLinear('#903A00'),
-  mint: hexToLinear('#006348'),
+  base: hexToLinear('#f6fbff'),
+  blue: hexToLinear('#005bff'),
+  hot: hexToLinear('#ff5120'),
+  sun: hexToLinear('#ffbc44'),
+  mint: hexToLinear('#32eaff'),
 };
 
 export function mixRgb(

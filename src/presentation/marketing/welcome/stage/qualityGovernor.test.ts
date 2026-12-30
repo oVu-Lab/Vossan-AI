@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { QualityGovernor, SOFTWARE_RENDERER_RE, resolveInitialQuality } from './qualityGovernor';
 
-describe('resolveInitialQuality (v5.0)', () => {
+describe('resolveInitialQuality (v7)', () => {
   it('locks verify mode without downgrading for SwiftShader software renderer', () => {
     const q = resolveInitialQuality({
       search: '?wxverify=1&wxtier=t3',
@@ -85,6 +85,14 @@ describe('QualityGovernor', () => {
     let snow = 0;
     for (let i = 0; i < 150; i++) { snow += 55; slow.recordFrame(55, snow); }
     assert.equal(slow.demandOnly, true);
+  });
+
+  it('never raises the tier above the request on a fast device', () => {
+    for (const tier of ['t1', 't2'] as const) {
+      const governor = new QualityGovernor({ tier, dpr: 2 });
+      for (let i = 0; i < 3000; i++) governor.recordFrame(4, i * 8);
+      assert.equal(governor.tier, tier);
+    }
   });
 
   it('steps up one notch after 5s below 11ms and resets on spike', () => {

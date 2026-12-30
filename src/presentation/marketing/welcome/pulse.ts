@@ -13,7 +13,7 @@ export function subscribeSound(cb: () => void) {
   };
 }
 
-// Only unlocking the AudioContext needs to happen in the trusted event stack.
+// AudioContext startup must stay on the trusted event stack.
 export function armPulse(e: Event) {
   welcomeAudioPort.arm(e);
 }
@@ -26,18 +26,31 @@ export function toggleSound(e: Event) {
   } else welcomeAudioPort.mute();
 }
 
+type Pulse = [Tier, HTMLElement];
+export function strongestPulse(previous: Pulse | undefined, next: Pulse): Pulse {
+  return previous && previous[0] > next[0] && previous[1].isConnected ? previous : next;
+}
+
 const load = () => import('./fx/welcome-fx');
 let sink: Awaited<ReturnType<typeof load>> | undefined;
-let pending: [Tier, HTMLElement] | undefined;
+let loading: ReturnType<typeof load> | undefined;
+let pending: Pulse | undefined;
 
-export function mountPulses() {
-  let active = true;
-  void load().then(fx => {
-    if (!active) return;
+export function preparePulses() {
+  if (loading || sink) return;
+  const request = loading = load();
+  void request.then(fx => {
+    if (loading !== request) return;
+    loading = undefined;
     sink = fx;
     if (pending?.[1].isConnected) sink.play(...pending);
     pending = undefined;
-  }).catch(() => { pending = undefined; }); // Local decisions never depend on FX.
+  }, () => {
+    if (loading === request) loading = pending = undefined;
+  });
+}
+
+export function mountPulses() {
   const clear = () => {
     pending = undefined;
     sink?.clear();
@@ -47,16 +60,18 @@ export function mountPulses() {
   reduced.addEventListener('change', clear);
   window.addEventListener('blur', clear);
   return () => {
-    active = false;
     reduced.removeEventListener('change', clear);
     window.removeEventListener('blur', clear);
     clear();
-    sink = undefined;
+    loading = sink = undefined;
     welcomeAudioPort.dispose();
   };
 }
 
 export function pulse(tier: Tier, source: HTMLElement) {
   if (sink) sink.play(tier, source);
-  else pending = [tier, source];
+  else {
+    pending = strongestPulse(pending, [tier, source]);
+    preparePulses();
+  }
 }

@@ -89,6 +89,7 @@ export function startStageScheduler(opts: StageSchedulerOptions): StageScheduler
   let holdUntil = 0;
   let frozenTime = 0;
   let dirty = true;
+  let preference = document.documentElement.dataset.wxVfx;
   let darkMix = isDarkMode() ? 1 : 0;
   let lastContrastCount = 0;
   let lastTriangles = 0;
@@ -112,6 +113,7 @@ export function startStageScheduler(opts: StageSchedulerOptions): StageScheduler
     root: rootElement,
     onFastScrollChange: (fast) => { setFastScrolling(fast); dirty = true; },
   });
+  const gate = rootElement.querySelector('.wx-gate');
   const syncViews = () => { viewRegistry.setViews(getRegisteredStageViews()); dirty = true; };
   syncViews();
 
@@ -189,7 +191,8 @@ export function startStageScheduler(opts: StageSchedulerOptions): StageScheduler
     const contrast = viewRegistry.getContrastUniforms(s.cssW, s.cssH);
     lastContrastCount = contrast.count;
     const visibleRects = viewRegistry.getVisibleRects6(s.cssW, s.cssH);
-    const motion = isReducedMotion() || resolved.tier === 't0s' || resolved.tier === 't0p' ? 0 : 1;
+    const intensity = preference === 'lite' ? .32 : preference === 'overdrive' ? 1 : .72;
+    const motion = isReducedMotion() || resolved.tier === 't0s' || resolved.tier === 't0p' ? 0 : intensity;
 
     gl.renderer.bindFramebuffer(postChain.sceneTarget);
     gl.viewport(0, 0, postChain.sceneTarget.width, postChain.sceneTarget.height);
@@ -210,9 +213,10 @@ export function startStageScheduler(opts: StageSchedulerOptions): StageScheduler
       if (item.slot === 0) {
         heroVisible = true;
         const [left, top, right, bottom] = phys.clipRect;
-        dial[0] = (left + right) / 2;
-        dial[1] = top + (bottom - top) * .49;
-        dial[2] = Math.min(bottom - top, (right - left) * 1.52);
+        const r = gate?.getBoundingClientRect();
+        dial[0] = r ? r.left + r.width / 2 : (left + right) / 2;
+        dial[1] = r ? r.top + r.height / 2 : (top + bottom) / 2;
+        dial[2] = r ? Math.min(120, r.width) : 0;
       }
       relayField.renderView({
         viewIndex: item.slot,
@@ -222,7 +226,7 @@ export function startStageScheduler(opts: StageSchedulerOptions): StageScheduler
         cssW: s.cssW, cssH: s.cssH, timeSec: Math.max(0, timeSec - frozenTime + Math.max(0, holdUntil - timeSec)), dtSec: timeSec < holdUntil ? 0 : dtSec, darkMix,
         highContrast: isHighContrast(),
         quality: resolved.tier === 't3' ? 2 : resolved.tier === 't2' ? 1 : 0,
-        motion, state, contrastRects: contrast.data, contrastCount: contrast.count,
+        motion, state: { ...state, launchCenter: [dial[0] / s.cssW, 1 - dial[1] / s.cssH] }, contrastRects: contrast.data, contrastCount: contrast.count,
       });
       tris += 1;
     }
@@ -253,7 +257,7 @@ export function startStageScheduler(opts: StageSchedulerOptions): StageScheduler
     const nowSec = welcomeClock.now() * 0.001;
     const dtSec = lastSec > 0 ? Math.min(0.1, nowSec - lastSec) : 0.0167;
     viewRegistry.tickScroll(nowSec * 1000);
-    const fps = resolved.isSoftwareRenderer ? 8 : resolved.tier === 't1' ? 12 : resolved.tier === 't2' ? 24 : 30;
+    const fps = preference === 'lite' ? 0 : resolved.isSoftwareRenderer ? 8 : resolved.tier === 't1' ? 12 : resolved.tier === 't2' ? 24 : 30;
     const breathing = heroVisible && !governor?.demandOnly && !isReducedMotion() && nowSec - lastBreatheSec >= 1 / fps;
     if (!dirty && !energyFlow?.hasActive(nowSec) && !breathing) return;
     if (breathing) lastBreatheSec = nowSec;
@@ -302,7 +306,10 @@ export function startStageScheduler(opts: StageSchedulerOptions): StageScheduler
   const preferences = new MutationObserver(() => {
     if (!gl) return;
     const next = readQuality(getUnmaskedRenderer(gl as unknown as WebGL2RenderingContext));
-    if (next.tier !== resolved.tier) {
+    const value = document.documentElement.dataset.wxVfx;
+    if (next.tier !== resolved.tier || value !== preference) {
+      preference = value;
+      energyFlow?.reset();
       resolved = next;
       governor = new QualityGovernor(next);
       applyTier(next.tier);

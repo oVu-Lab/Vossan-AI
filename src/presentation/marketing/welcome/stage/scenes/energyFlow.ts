@@ -43,7 +43,7 @@ export interface EnergyFlowScene {
 function toneLinear(tone: Tone, dark: boolean): [number, number, number] {
   const pal = dark ? DARK_PALETTE : LIGHT_PALETTE;
   if (tone === 'ignite') return pal.hot;
-  if (tone === 'emerald') return pal.mint;
+  if (tone === 'emerald' || tone === 'ice' && dark) return pal.mint;
   if (tone === 'gold') return pal.sun;
   return pal.blue;
 }
@@ -124,7 +124,7 @@ export function createEnergyFlowScene(gl: OGLRenderingContext): EnergyFlowScene 
       const rgb = toneLinear(tone, document.documentElement.classList.contains('dark'));
       for (let i = 0; i < n; i++) {
         const rng = createDeterministicRng(baseSeq, i);
-        const angle = (i + rng.range(-.35, .35)) * Math.PI * 2 / n;
+        const angle = (i % 2 ? Math.PI : 0) - .45 + rng.range(-.48, .48);
         const speed = rng.range(520, isMobile ? 910 : 1500);
         const grav = rng.range(240, 560);
         const len = rng.range(5, 18);

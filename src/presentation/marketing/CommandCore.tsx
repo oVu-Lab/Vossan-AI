@@ -1,76 +1,71 @@
-import React, { useEffect, useRef, useSyncExternalStore } from 'react';
-import { Crosshair, Flag, Moon, Repeat2, RefreshCw, Waves, Zap } from 'lucide-react';
-import { HERO_CHIP_SEEDS, TARGETS } from './welcome/demoSeed';
+import React, { useSyncExternalStore } from 'react';
+import { ChevronRight, Crosshair, Flag, Flame, RotateCcw, Zap } from 'lucide-react';
+import { HERO_CHIP_SEEDS, TARGETS, type Skill } from './welcome/demoSeed';
 import { cycleTarget, getHeroBoardSnapshot, pickSkill, subscribeHeroBoard } from './welcome/heroSessionState';
 import { armPulse, pulse } from './welcome/pulse';
 
-const glyphs = { focus: Crosshair, habits: Repeat2, rest: Moon, level: Flag };
+const glyphs = { focus: Crosshair, habits: Flame, rest: Zap, level: Flag };
+const nameOf = (id: Skill) => HERO_CHIP_SEEDS.find(chip => chip.suffix === id)!.label;
 
-function Energy({ drive, calm, goal }: { drive: number; calm: number; goal?: typeof TARGETS[number] }) {
-  return (
-    <span className="wx-energy">
-      {(drive > 0 || goal) && <span><Zap size={15} fill="currentColor" aria-hidden />
-        {drive}{goal && '/' + goal.drive}<span className="sr-only"> drive</span></span>}
-      {(calm > 0 || goal) && <span><Waves size={16} aria-hidden />
-        {calm}{goal && '/' + goal.calm}<span className="sr-only"> calm</span></span>}
-    </span>
-  );
+function activate(e: React.MouseEvent<HTMLButtonElement>, skill?: Skill) {
+  armPulse(e.nativeEvent);
+  const source = e.currentTarget;
+  const onResult = (tier: 1 | 2 | 3 | 4) => {
+    if (source.isConnected) pulse(tier, source);
+  };
+  if (skill) pickSkill(skill, onResult);
+  else cycleTarget(onResult);
 }
 
 export const CommandCore: React.FC = () => {
   const state = useSyncExternalStore(subscribeHeroBoard, getHeroBoardSnapshot, getHeroBoardSnapshot);
-  const source = useRef<HTMLButtonElement | null>(null);
-  const goal = TARGETS[state.target];
-  const full = state.selected.length === 2;
-  const diff = state.drive - goal.drive;
-  const awarded = state.source === 'hero' && state.delta > 0;
-
-  useEffect(() => subscribeHeroBoard(() => {
-    const next = getHeroBoardSnapshot();
-    if (next.source === 'hero' && source.current) {
-      pulse(next.levelUp ? 4 : next.firstMatch ? 3 : next.selected.length === 2 ? 2 : 1, source.current);
-    }
-  }), []);
-
-  function activate(e: React.MouseEvent<HTMLButtonElement>, skill?: string) {
-    armPulse(e.nativeEvent);
-    source.current = e.currentTarget;
-    if (skill) pickSkill(skill);
-    else cycleTarget();
-  }
+  const route = TARGETS[state.target];
+  const count = state.selected.length;
+  const next = route.steps[count];
+  const delta = state.source === 'hero' ? state.delta : 0;
+  const hint = state.matched
+    ? (state.levelUp && delta > 0 ? 'Level up!' : route.label) + (delta > 0 ? ' +' + delta + ' XP' : ' linked')
+    : state.broken ? 'Chain broke. Pick a lead.'
+    : count === 0 ? 'Choose your lead skill'
+    : count === 1 ? nameOf(next) + ' next for ' + route.label
+    : 'Fire Surge for +65 XP';
 
   return (
     <div data-command-core="true" data-testid="welcome-command-core"
-      className="wx-orbit" data-match={state.matched} data-breakthrough={state.firstMatch || state.levelUp}>
-      <button type="button" data-testid="armor-vault-trigger" className="wx-dial"
-        onClick={e => activate(e)} aria-label={`${goal.label}. ${state.drive} of ${goal.drive} drive, ${state.calm} of ${goal.calm} calm. Switch target and clear skills`}>
-        <span>{goal.label} <RefreshCw size={15} aria-hidden /></span>
-        <Energy drive={state.drive} calm={state.calm} goal={goal} />
-        <span className="wx-cycle">Switch target</span>
-      </button>
-      {HERO_CHIP_SEEDS.map(skill => {
-        const Icon = glyphs[skill.suffix as keyof typeof glyphs];
-        const active = state.selected.includes(skill.suffix);
-        return (
-          <button type="button" key={skill.suffix} className={'wx-skill wx-' + skill.suffix}
-            data-testid={`core-satellite-${skill.suffix}`} aria-pressed={active}
-            onClick={e => activate(e, skill.suffix)}>
-            <span data-testid={`core-switch-led-${skill.suffix}`} className="wx-glyph">
-              <Icon size={29} strokeWidth={1.8} aria-hidden />
-            </span>
-            <span>{skill.label}<Energy drive={skill.drive} calm={skill.calm} /></span>
-          </button>
-        );
-      })}
-      <div className="wx-result" aria-live="polite" aria-atomic="true">
-        <span className="sr-only">{state.drive} of {goal.drive} drive, {state.calm} of {goal.calm} calm. </span>
-        <strong key={state.revision}>
-          {state.matched
-            ? (state.levelUp && awarded ? 'Level up!' : goal.label + ' linked') + (awarded ? ' +' + state.delta + ' XP' : '')
-            : full ? 'Swap a skill for ' + Math.abs(diff) + (diff > 0 ? ' more calm' : ' more drive')
-            : state.selected.length ? 'Pick one more skill' : 'Link two skills to match the core'}
-        </strong>
-        <output data-testid="armor-vault-readout">Lv {state.level} <b>/</b> {state.xp} XP</output>
+      className="wx-engine" data-steps={count} data-match={state.matched} data-breakthrough={state.firstMatch || state.levelUp}>
+      <div className="wx-chain" aria-live="polite" aria-atomic="true">
+        <span className="wx-sequence">
+          {route.steps.map((id, i) => (
+            <React.Fragment key={id}>
+              {i > 0 && <ChevronRight size={16} aria-hidden />}
+              <span data-active={i < count} data-next={next === id}>{nameOf(id)}</span>
+            </React.Fragment>
+          ))}
+        </span>
+        <strong className="wx-hint" key={state.revision}>{hint}</strong>
+        <output className="wx-xp" data-testid="armor-vault-readout">
+          Lv {state.level} <b>/</b> <span key={state.xp}>{state.xp} XP</span>
+        </output>
+        <button type="button" className="wx-reroute" data-testid="armor-vault-trigger" aria-label="Switch route and clear chain"
+          title="Switch route and clear chain" onClick={e => activate(e)}>
+          <RotateCcw size={18} aria-hidden />
+        </button>
+      </div>
+      <div className="wx-keys" role="group" aria-label="Build a chain. Pick an active skill to rewind.">
+        {HERO_CHIP_SEEDS.map((skill, i) => {
+          const Icon = glyphs[skill.suffix];
+          const active = state.selected.includes(skill.suffix);
+          return (
+            <button type="button" key={skill.suffix} data-next={next === skill.suffix} aria-pressed={active}
+              data-testid={`core-satellite-${skill.suffix}`} onClick={e => activate(e, skill.suffix)}>
+              <span data-testid={`core-switch-led-${skill.suffix}`} className="wx-glyph">
+                <Icon size={26} strokeWidth={2} aria-hidden />
+              </span>
+              <span className="wx-key-name">{skill.label}</span>
+              <span className="wx-index" aria-hidden>0{i + 1}</span>
+            </button>
+          );
+        })}
       </div>
     </div>
   );

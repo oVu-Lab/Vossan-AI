@@ -77,7 +77,7 @@ export const HabitsMode: React.FC<HabitsModeProps> = ({ habits, reducedMotion, o
   }, [todayHeat, reducedMotion]);
 
   return (
-    <div className="obs-stack-module grid lg:grid-cols-12 items-stretch">
+    <div className="wx-playspace grid lg:grid-cols-12 items-stretch">
       <div className="obs-stack-group lg:col-span-7 flex flex-col">
         <div className="obs-stack-tight flex items-center justify-between">
           <h3 className="font-display text-lg font-bold text-[var(--obs-ink)]">Daily Habits</h3>
@@ -155,7 +155,7 @@ export const HabitsMode: React.FC<HabitsModeProps> = ({ habits, reducedMotion, o
         <div
           className="relative w-full h-[228px] lg:h-[268px]"
           role="img"
-          aria-label={`Five-week 3D obsidian crystal heatmap, today intensity level ${todayHeat} of 4`}
+          aria-label={`Five-week habit heatmap, today intensity level ${todayHeat} of 4`}
         >
           <canvas ref={canvasRef} data-testid="habits-crystal-canvas" className="block w-full h-full" />
           <span data-testid="demo-heatmap-today" data-heat={todayHeat} data-today="true" className="sr-only">

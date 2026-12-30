@@ -1,12 +1,13 @@
 import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { MarketingLayout } from '../marketing/welcome/sections/MarketingLayout';
+import type { WxVfxTier } from '../marketing/MarketingChrome';
+import { MarketingLayout, VFX_KEY } from '../marketing/welcome/sections/MarketingLayout';
 import { Seo } from '../seo/Seo';
 import { buildOrganizationJsonLd, buildSoftwareApplicationJsonLd, buildFaqJsonLd } from '../seo/structuredData';
 import { trackMarketingEvent } from '../marketing/analytics';
 import { ensureWelcomeStylesheet } from '../marketing/welcome/routeStyles';
 import { HeroHangar } from '../marketing/welcome/sections/HeroHangar';
-import { mountPulses } from '../marketing/welcome/pulse';
+import { mountPulses, preparePulses } from '../marketing/welcome/pulse';
 import { useStageView } from '../marketing/welcome/stageBridge';
 import {
   FaqSection,
@@ -25,7 +26,18 @@ let lastLaunchHashKey = '';
 
 export const WelcomePage: React.FC = () => {
   const location = useLocation();
-  const [stageActive, setStageActive] = useState(false);
+  const [tier, setTier] = useState<WxVfxTier>('standard');
+  const [intent, setIntent] = useState(false);
+  const [reduced, setReduced] = useState(true);
+  const params = new URLSearchParams(location.search);
+  const staticMode = reduced || params.get('vfx') === 'off';
+  const verify = params.get('wxverify') === '1';
+  const stageActive = !staticMode && (verify || intent);
+  const selectTier = (value: WxVfxTier) => {
+    document.documentElement.dataset.wxVfx = value;
+    setTier(value);
+    try { localStorage.setItem(VFX_KEY, value); } catch { /* session-only preference */ }
+  };
   const demo = useRef<HTMLDivElement>(null);
   useStageView('demoPlanner', demo);
 
@@ -39,12 +51,39 @@ export const WelcomePage: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const sync = () => setStageActive(!reduced.matches && new URLSearchParams(location.search).get('vfx') !== 'off');
-    sync();
-    reduced.addEventListener('change', sync);
-    return () => reduced.removeEventListener('change', sync);
-  }, [location.search]);
+    const syncTier = () => {
+      let value: string | null = null;
+      try { value = localStorage.getItem(VFX_KEY); } catch { /* default tier */ }
+      const requested = value === 'lite' || value === 'overdrive' ? value : 'standard';
+      document.documentElement.dataset.wxVfx = requested;
+      setTier(requested);
+    };
+    syncTier();
+    const media = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const syncMotion = () => setReduced(media.matches);
+    syncMotion();
+    const storage = (event: StorageEvent) => { if (event.key === VFX_KEY) syncTier(); };
+    window.addEventListener('storage', storage);
+    media.addEventListener('change', syncMotion);
+    return () => {
+      window.removeEventListener('storage', storage);
+      media.removeEventListener('change', syncMotion);
+    };
+  }, []);
+
+  // Cold visits use the same AVIF composition as a static visit. Do not fetch
+  // GPU or feedback chunks speculatively, even when the network becomes idle.
+  useEffect(() => {
+    if (staticMode || intent) return;
+    const wake = () => {
+      setIntent(true);
+      preparePulses();
+    };
+    if (verify) { wake(); return; }
+    const events = tier === 'lite' ? ['pointerdown', 'keydown'] : ['pointerdown', 'pointermove', 'keydown'];
+    events.forEach(name => window.addEventListener(name, wake, { capture: true, passive: true }));
+    return () => events.forEach(name => window.removeEventListener(name, wake, true));
+  }, [verify, intent, staticMode, tier]);
 
   useEffect(mountPulses, []);
 
@@ -67,16 +106,15 @@ export const WelcomePage: React.FC = () => {
   return (
     <MarketingLayout
       onLaunch={handleLaunch}
-      staticMode={!stageActive}
+      staticMode={staticMode}
+      tier={tier}
+      onTier={selectTier}
       backdrop={
-        <>
-          <div aria-hidden="true" className="wx-hero-poster" />
-          {stageActive && (
-            <Suspense fallback={null}>
-              <WelcomeStageHost />
-            </Suspense>
-          )}
-        </>
+        stageActive && (
+          <Suspense fallback={null}>
+            <WelcomeStageHost />
+          </Suspense>
+        )
       }
     >
       <Seo
@@ -88,14 +126,15 @@ export const WelcomePage: React.FC = () => {
 
       <HeroHangar onLaunch={handleLaunch} />
 
-      <div ref={demo} className="vossan-cv-auto"><LiveDemoSection onLaunch={handleLaunch} /></div>
-      <div className="vossan-cv-auto"><ModulesSection /></div>
-      <div className="vossan-cv-auto"><PrivacySection /></div>
-      <div className="vossan-cv-auto"><HowItWorksSection /></div>
-      <div className="vossan-cv-auto"><SocialProofSection /></div>
-      <div className="vossan-cv-auto"><PricingTeaserSection onLaunch={handleLaunch} /></div>
-      <div className="vossan-cv-auto"><FaqSection /></div>
-      <div className="vossan-cv-auto"><FinalCtaSection onLaunch={handleLaunch} /></div>
+      {/* PreviewBoundary defers the interactive code. Keep every section paintable offscreen. */}
+      <div ref={demo}><LiveDemoSection onLaunch={handleLaunch} /></div>
+      <ModulesSection />
+      <PrivacySection />
+      <HowItWorksSection />
+      <SocialProofSection />
+      <PricingTeaserSection onLaunch={handleLaunch} />
+      <FaqSection />
+      <FinalCtaSection onLaunch={handleLaunch} />
     </MarketingLayout>
   );
 };

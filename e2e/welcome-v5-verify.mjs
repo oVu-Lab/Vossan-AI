@@ -1,274 +1,309 @@
 #!/usr/bin/env node
 /**
- * Welcome v5.0 R3 strict-CSP deterministic Playwright verification harness (§7.1–7.2).
- *
- * Flags:
- *   --mode=core|matrix  Verification breadth (default: core)
- *   --snap-dir=<path>   Temporary screenshot directory (default: /tmp/vossan-wave2-artifacts/v5-snaps)
- *   --update-posters    Capture 1344x184 @ stepTo(1.2) AVIF posters into welcome/fallback/ (<= 60 KB each)
- *   --png-only          Write intermediate PNGs only without encoding AVIFs
- *   --chromium=<path>   Explicit Chromium binary path
- *   --root=<path>       Override repository root
- *   --help              Print usage and exit 0
+ * v7 production checks. Run after build with an isolated Chromium executable.
+ * npx -p playwright-core -c 'node e2e/welcome-v5-verify.mjs --mode=matrix'
+ * Keep the filename stable for existing automation.
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { createRequire } from 'node:module';
 import {
-  detectAvifEncoder,
-  detectChromium,
-  detectPlaywright,
-  encodePngToAvif,
-  launchSwiftShaderBrowser,
-  parseCliFlags,
-  resolveArtifactsDir,
-  resolveRepoRoot,
-  startCspStaticServer,
+  detectChromium, detectPlaywright, launchSwiftShaderBrowser,
+  parseCliFlags, resolveRepoRoot, startCspStaticServer,
 } from '../docs/design/welcome-v5-plan/tools/_shared.mjs';
 
-const MAX_AVIF_BYTES = 60 * 1024;
-const VIEWPORTS = [
-  { name: '1440', width: 1440, height: 900 },
-  { name: '1280', width: 1280, height: 720 },
-  { name: '1024', width: 1024, height: 768 },
-  { name: '390', width: 390, height: 844 },
-  { name: '360', width: 360, height: 780 },
-];
-const SMOKE_ROUTES = ['/', '/welcome', '/about', '/pricing'];
-const OPENING_TIMES = [0, 0.1, 0.34, 0.56, 0.65];
-
-function usage() {
-  console.log([
-    'Usage: node e2e/welcome-v5-verify.mjs [options]',
-    '  --mode=core|matrix  Verification mode (default: core)',
-    '  --snap-dir=<dir>    Artifact output dir (default: /tmp/vossan-wave2-artifacts/v5-snaps)',
-    '  --update-posters    Capture 1344x184 @ stepTo(1.2) AVIF into welcome/fallback/',
-    '  --png-only          Save intermediate PNGs only when updating posters',
-    '  --chromium=<path>   Explicit Chromium executable path',
-    '  --root=<path>       Repository root override',
-  ].join('\n'));
+const { flags } = parseCliFlags();
+if (flags.help || process.argv.includes('-h')) {
+  console.log('Options: --mode=core|matrix --update-posters [--posters-only] [--png-only] --chromium=<path> --root=<path> --snap-dir=<dir>');
+  process.exit(0);
 }
+const root = resolveRepoRoot(flags.root);
+const out = path.resolve(flags['snap-dir'] ?? '/tmp/vossan-v7-snaps');
+const mode = flags['posters-only'] ? 'posters' : flags.mode ?? 'core';
+const matrix = mode === 'matrix';
+const require = createRequire(path.join(root, 'package.json'));
+const report = { mode, out, failures: [], metrics: {}, posters: {}, screenshots: [] };
+const fail = msg => { report.failures.push(msg); console.error(msg); };
+const check = (ok, msg) => { if (!ok) fail(msg); };
+const snap = async (page, label, fullPage = false) => {
+  const png = await page.screenshot({ path: path.join(out, label + '.png'), fullPage, timeout: 25000 });
+  report.screenshots.push(label);
+  console.log('Captured', label);
+  return png;
+};
+const step = (page, time) => page.evaluate(t => window.__wxStage.stepTo(t), time);
+const id = (page, name) => page.getByTestId(name);
 
-function failPreflight(msg, hint) {
-  console.error(`[welcome-v5-verify] PREFLIGHT FAILED: ${msg}`);
-  if (hint) console.error(`[welcome-v5-verify] Hint: ${hint}`);
-  process.exit(1);
-}
-
-function trackErrors(page) {
-  const rec = { console: [], page: [], csp: [] };
-  page.on('console', (m) => {
-    if (m.type() !== 'error') return;
-    const t = m.text();
-    rec.console.push(t);
-    if (/Content Security Policy/i.test(t)) rec.csp.push(t);
+async function withPage(label, width, height, theme, fn, reduced = false) {
+  const context = await browser.newContext({
+    viewport: { width, height }, colorScheme: theme, deviceScaleFactor: 1,
+    reducedMotion: reduced ? 'reduce' : 'no-preference', serviceWorkers: 'block',
   });
-  page.on('pageerror', (e) => rec.page.push(e.message));
-  return rec;
-}
-
-async function prepareStage(page, theme) {
-  await page.waitForFunction(() => Boolean(window.__wxStage), { timeout: 20000 });
-  await page.evaluate(async (mode) => {
-    document.documentElement.classList.toggle('dark', mode === 'dark');
-    if (document.fonts?.ready) await document.fonts.ready;
-    await window.__wxStage.ready;
-    await new Promise((r) => requestAnimationFrame(() => r()));
-  }, theme);
-}
-
-async function auditPageMetrics(page, vpName, theme) {
-  return page.evaluate(({ vp, th }) => {
-    const styleTags = document.querySelectorAll('style').length;
-    const overflowPx = document.documentElement.scrollWidth - window.innerWidth;
-    const sairaLoaded = Array.from(document.fonts || []).some(
-      (f) => f.family.replace(/['"]/g, '') === 'Saira Condensed' && f.status === 'loaded',
-    );
-    const hero = document.querySelector('.wx-hero');
-    const heroBottom = hero ? hero.getBoundingClientRect().bottom : 0;
-    const clearance1280 = vp === '1280' ? Math.round(window.innerHeight - heroBottom) : null;
-    const smallTargets = [];
-    for (const el of document.querySelectorAll('[data-testid="welcome-launch"], [data-testid="hero-try-live"], [data-testid^="core-satellite-"]')) {
-      const r = el.getBoundingClientRect();
-      if (r.width === 0 || r.height === 0) continue;
-      if (r.width < 44 || r.height < 44) smallTargets.push(`${el.getAttribute('data-testid')}:${Math.round(r.width)}x${Math.round(r.height)}`);
-      const cx = r.left + r.width / 2;
-      const cy = r.top + r.height / 2;
-      const hit = document.elementFromPoint(cx, cy);
-      if (hit && hit !== el && !el.contains(hit)) smallTargets.push(`occluded:${el.getAttribute('data-testid')}`);
-    }
-    let nonBlank = false;
-    const canvas = document.querySelector('[data-testid="obsidian-prism-backdrop"]');
-    const gl = canvas?.getContext?.('webgl2');
-    if (gl && canvas.width > 0 && canvas.height > 0) {
-      const px = new Uint8Array(16 * 16 * 4);
-      gl.readPixels(Math.floor(canvas.width / 2 - 8), Math.floor(canvas.height / 2 - 8), 16, 16, gl.RGBA, gl.UNSIGNED_BYTE, px);
-      const set = new Set();
-      for (let i = 0; i < px.length; i += 4) set.add(`${px[i]},${px[i + 1]},${px[i + 2]}`);
-      nonBlank = set.size > 1 || (th === 'light' && px[0] >= 250 && px[1] >= 245 && px[2] >= 225);
-    }
-    const bodyBg = getComputedStyle(document.body).backgroundColor;
-    return { styleTags, overflowPx, sairaLoaded, clearance1280, smallTargets, nonBlank, bodyBg };
-  }, { vp: vpName, th: theme });
-}
-
-async function runColdLoadCheck(browser, baseUrl, report) {
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
-  const page = await ctx.newPage();
-  const requested = [];
-  page.on('request', (req) => {
-    const u = req.url();
-    if (/welcome-(?:stage|fx|demo|blueprints)/i.test(u)) requested.push(u);
+  const page = await context.newPage();
+  page.setDefaultTimeout(10000);
+  const errors = new Set();
+  page.on('pageerror', e => errors.add(e.message));
+  page.on('console', m => { if (m.type() === 'error') errors.add(m.text().slice(0, 300)); });
+  await page.route('**/*', async route => {
+    const request = route.request();
+    if (!request.url().startsWith(server.baseUrl)) return route.abort();
+    if (request.resourceType() !== 'document' || new URL(request.url()).pathname !== '/welcome') return route.continue();
+    const response = await route.fetch();
+    const headers = response.headers();
+    headers['content-security-policy'] = server.csp.replace("style-src-attr 'unsafe-inline'", "style-src-attr 'none'");
+    await route.fulfill({ response, headers });
   });
-  await page.goto(`${baseUrl}/welcome`, { waitUntil: 'networkidle' });
-  await page.waitForTimeout(400);
-  report.coldLoadLazyRequests = requested;
-  if (requested.length > 0) report.failures.push(`Cold load fetched lazy chunks: ${requested.join(', ')}`);
-  await ctx.close();
-}
-
-async function runPosterCapture(browser, baseUrl, repoRoot, snapDir, pngOnly, report) {
-  const destDir = path.join(repoRoot, 'src/presentation/marketing/welcome/fallback');
-  const posterOutDir = path.join(snapDir, 'posters');
-  fs.mkdirSync(posterOutDir, { recursive: true });
-  for (const theme of ['dark', 'light']) {
-    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, colorScheme: theme });
-    const page = await ctx.newPage();
-    await page.goto(`${baseUrl}/welcome?wxverify=1&wxtier=t2`, { waitUntil: 'networkidle' });
-    await prepareStage(page, theme);
-    await page.evaluate(async () => { await window.__wxStage.stepTo(1.2); });
-    const box = await page.locator('[data-testid="monolith-canvas"]').boundingBox().catch(() => null);
-    const clip = box && box.width >= 100 && box.height >= 80
-      ? { x: Math.max(0, Math.floor(box.x)), y: Math.max(0, Math.floor(box.y)), width: Math.min(1344, Math.floor(box.width)), height: Math.min(184, Math.floor(box.height)) }
-      : { x: 48, y: 220, width: 1344, height: 184 };
-    const pngPath = path.join(posterOutDir, `hero-poster-${theme}.png`);
-    await page.screenshot({ path: pngPath, clip });
-    if (!pngOnly) {
-      const avifPath = path.join(destDir, `hero-poster-${theme}.avif`);
-      await encodePngToAvif(pngPath, avifPath, { repoRoot });
-      const size = fs.statSync(avifPath).size;
-      report.posters[theme] = { path: path.relative(repoRoot, avifPath), bytes: size };
-      if (size > MAX_AVIF_BYTES) report.failures.push(`Poster ${theme} (${size} B) exceeds 60 KB`);
-    } else {
-      report.posters[theme] = { png: pngPath, encoded: false };
-    }
-    await ctx.close();
-  }
-}
-
-async function main() {
-  const { flags } = parseCliFlags();
-  if (flags.help || process.argv.includes('-h')) { usage(); return; }
-  const mode = flags.mode === 'matrix' ? 'matrix' : 'core';
-  const repoRoot = resolveRepoRoot(typeof flags.root === 'string' ? flags.root : undefined);
-  const snapDir = typeof flags['snap-dir'] === 'string' ? path.resolve(flags['snap-dir']) : resolveArtifactsDir('v5-snaps');
-  const updatePosters = Boolean(flags['update-posters']);
-  const pngOnly = Boolean(flags['png-only']);
-
-  if (!fs.existsSync(path.join(repoRoot, 'dist/index.html'))) {
-    failPreflight('Missing dist/index.html', 'Run "npm run build" first.');
-  }
-  const pw = detectPlaywright(repoRoot);
-  if (!pw.ok) failPreflight(pw.reason, 'Run via "npx -p playwright-core node e2e/welcome-v5-verify.mjs" or set PLAYWRIGHT_MODULE_PATH.');
-  const chromium = detectChromium(pw.module, typeof flags.chromium === 'string' ? flags.chromium : undefined);
-  if (!chromium.ok) failPreflight(chromium.reason, 'Install Chromium or set PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH.');
-  if (updatePosters && !pngOnly) {
-    const enc = detectAvifEncoder(repoRoot);
-    if (!enc.ok) failPreflight(enc.detail?.reason || 'No AVIF encoder', 'Re-run with --png-only or install sharp/avifenc/ffmpeg.');
-  }
-
-  fs.mkdirSync(snapDir, { recursive: true });
-  const server = await startCspStaticServer(repoRoot);
-  const report = { mode, snapDir, viewports: {}, opening: [], boardStates: {}, routes: {}, posters: {}, determinism: null, failures: [] };
-  let browser = null;
-
   try {
-    browser = await launchSwiftShaderBrowser(pw.module, chromium.executablePath);
-    await runColdLoadCheck(browser, server.baseUrl, report);
+    await fn(page);
+  } catch (e) {
+    fail(label + ' ' + e.message.slice(0, 590));
+    await snap(page, label + '-error').catch(() => {});
+  } finally {
+    for (const error of errors) fail(label + ' ' + error);
+    await context.close();
+  }
+}
 
-    if (updatePosters) {
-      await runPosterCapture(browser, server.baseUrl, repoRoot, snapDir, pngOnly, report);
-    }
+async function open(page, suffix = '', theme = 'dark') {
+  await page.goto(server.baseUrl + '/welcome' + suffix, { waitUntil: 'networkidle' });
+  if (await page.evaluate(() => document.documentElement.classList.contains('dark')) !== (theme === 'dark')) {
+    await id(page, 'marketing-theme-toggle').click();
+  }
+  await page.evaluate(() => document.fonts.ready);
+  if (suffix.includes('wxverify=1')) {
+    await page.waitForFunction(() => !!window.__wxStage);
+    await page.evaluate(() => window.__wxStage.ready);
+    await step(page, 1.2);
+  }
+}
 
-    const activeVps = mode === 'matrix' ? VIEWPORTS : VIEWPORTS;
-    for (const vp of activeVps) {
-      for (const theme of ['dark', 'light']) {
-        const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: 1, colorScheme: theme });
-        const page = await ctx.newPage();
-        const err = trackErrors(page);
-        await page.goto(`${server.baseUrl}/welcome?wxverify=1&wxtier=t2`, { waitUntil: 'networkidle' });
-        await prepareStage(page, theme);
-        await page.evaluate(async () => { await window.__wxStage.stepTo(1.2); });
-        const out = path.join(snapDir, `hero-${vp.name}-${theme}.png`);
-        const b1 = await page.screenshot({ path: out });
-        const metrics = await auditPageMetrics(page, vp.name, theme);
-        report.viewports[`${vp.name}-${theme}`] = { ...metrics, errors: err };
-        if (err.csp.length || err.page.length) report.failures.push(`Errors on ${vp.name}-${theme}: csp=${err.csp.length} page=${err.page.length}`);
-        if (metrics.styleTags > 0) report.failures.push(`Inline <style> found on ${vp.name}-${theme}: ${metrics.styleTags}`);
-        if (metrics.overflowPx > 0) report.failures.push(`Horizontal overflow on ${vp.name}-${theme}: ${metrics.overflowPx}px`);
-        if (metrics.smallTargets.length) report.failures.push(`Target check failed on ${vp.name}-${theme}: ${metrics.smallTargets.join(', ')}`);
-        if (vp.name === '1280' && metrics.clearance1280 !== null && metrics.clearance1280 < 32) {
-          report.failures.push(`1280-${theme} clearance ${metrics.clearance1280}px < 32px`);
-        }
-        if (vp.name === '1440' && theme === 'dark') {
-          await page.evaluate(async () => { await window.__wxStage.stepTo(1.2); });
-          const b2 = await page.screenshot();
-          const exactMatch = Buffer.compare(b1, b2) === 0;
-          report.determinism = { exactMatch, bytes1: b1.length, bytes2: b2.length };
-          if (!exactMatch) report.failures.push(`Determinism mismatch on 1440-dark: ${b1.length} vs ${b2.length}`);
-          for (const t of OPENING_TIMES) {
-            await page.evaluate(async (sec) => { await window.__wxStage.stepTo(sec); }, t);
-            report.opening.push(t);
-          }
-          await page.locator('[data-testid="core-satellite-focus"]').click();
-          await page.locator('[data-testid="core-satellite-level"]').click();
-          await page.locator('[data-testid="core-satellite-habits"]').click();
-          report.boardStates.snap3 = await page.locator('[data-testid="armor-vault-readout"]').textContent();
-        }
-        await ctx.close();
+// Save the rendered color attachment, excluding the DOM title and all controls.
+async function poster(page, theme) {
+  const sharp = require('sharp');
+  const url = await page.locator('canvas.wx-stage-canvas').evaluate(el => el.toDataURL());
+  const texture = Buffer.from(url.split(',')[1], 'base64');
+  const box = await page.locator('.wx-hero').boundingBox();
+  if (box.y !== 64 || box.width !== 1440 || box.height !== 836) throw Error('Poster crop changed: ' + JSON.stringify(box));
+  const frame = await sharp(texture).extract({ left: 0, top: 64, width: 1440, height: 836 })
+    .flatten({ background: theme === 'dark' ? '#05070b' : '#f6fbff' }).png().toBuffer();
+  const { channels } = await sharp(frame).stats();
+  if (channels.every(c => c.max - c.min < 45)) throw Error('Blank stage');
+  fs.writeFileSync(path.join(out, 'stage-' + theme + '.png'), frame);
+  if (flags['png-only']) return;
+  for (let quality = 66; quality >= 22; quality -= 4) {
+    const data = await sharp(frame).avif({ quality, effort: 4, chromaSubsampling: '4:4:4' }).toBuffer();
+    if (data.length > 60000) continue;
+    fs.writeFileSync(path.join(root, 'src/presentation/marketing/welcome/fallback', 'hero-poster-' + theme + '.avif'), data);
+    report.posters[theme] = { quality, bytes: data.length };
+    console.log('Poster', theme, data.length);
+    return;
+  }
+  throw Error('Could not fit AVIF into 60000 bytes');
+}
+
+async function audit(page, label, hero = false) {
+  const data = await page.evaluate(first => {
+    const small = [], occluded = [];
+    const query = first ? '.obs-header button,.obs-header a,.wx-hero button,.wx-hero a' : 'main button,main a,main input,main summary,.obs-footer a';
+    for (const el of document.querySelectorAll(query)) {
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height || (!first && (r.top > innerHeight || r.bottom < 0))) continue;
+      const name = el.dataset.testid || el.ariaLabel || el.textContent.trim().slice(0, 32);
+      if (r.width < 43.99 || r.height < 43.99) small.push([name, r.width, r.height]);
+      if (first) {
+        const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+        if (r.left < -.01 || r.right > innerWidth + .01 || r.top < -.01 || r.bottom > innerHeight + .01 || !el.contains(hit)) occluded.push(name);
       }
     }
+    const hero = document.querySelector('.wx-hero').getBoundingClientRect();
+    const canvas = document.querySelector('canvas.wx-stage-canvas');
+    return {
+      overflow: document.documentElement.scrollWidth - innerWidth,
+      inline: document.querySelectorAll('style,[style]').length, small, occluded,
+      clearance: innerHeight - hero.bottom, headerOverlap: document.querySelector('.obs-header').getBoundingClientRect().bottom - hero.top,
+      saira: [...document.fonts].some(f => f.family.includes('Saira Condensed') && f.status === 'loaded'),
+      rendered: canvas?.dataset.stageReady === 'true' && window.__wxStage?.getStats().triangles > 0,
+    };
+  }, hero);
+  report.metrics[label] = data;
+  check(!data.overflow && !data.inline && !data.small.length && !data.occluded.length, label + ' layout/CSP: ' + JSON.stringify(data));
+  if (hero) check(data.clearance >= -.01 && data.headerOverlap <= .01 && data.saira && data.rendered, label + ' hero: ' + JSON.stringify(data));
+}
 
-    // Hold charge cancel + single launch check
-    {
-      const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
-      const page = await ctx.newPage();
-      await page.goto(`${server.baseUrl}/welcome?wxverify=1&wxtier=t2`, { waitUntil: 'networkidle' });
-      await prepareStage(page, 'dark');
-      const launchCount = await page.evaluate(() => {
-        let count = 0;
-        window.addEventListener('vossan:launch', () => { count += 1; });
-        const btn = document.querySelector('[data-testid="welcome-launch"]');
-        btn?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
-        return count;
-      });
-      if (launchCount !== 1) report.failures.push(`Expected single vossan:launch on click, got ${launchCount}`);
-      await ctx.close();
-    }
+async function jump(page, section, time) {
+  await page.locator('#' + section).evaluate(e => e.scrollIntoView({ block: 'start', behavior: 'instant' }));
+  const lazy = { demo: 'live-demo-deck', modules: 'modules-active-bay', privacy: 'privacy-airgap-svg' };
+  if (lazy[section]) await id(page, lazy[section]).waitFor({ state: 'attached' });
+  await page.waitForTimeout(135);
+  await step(page, time);
+}
 
-    for (const route of SMOKE_ROUTES) {
-      const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
-      const page = await ctx.newPage();
-      const err = trackErrors(page);
-      await page.goto(`${server.baseUrl}${route}`, { waitUntil: 'networkidle' });
-      report.routes[route] = { csp: err.csp.length, page: err.page.length };
-      if (err.csp.length || err.page.length) report.failures.push(`Route smoke failed on ${route}`);
-      await ctx.close();
-    }
-
-    const reportPath = path.join(snapDir, 'report.json');
-    fs.writeFileSync(reportPath, JSON.stringify(report, null, 2));
-    console.log(JSON.stringify({ reportPath, failures: report.failures.length, determinism: report.determinism, posters: report.posters }, null, 2));
-    if (report.failures.length) {
-      console.error('VERIFY_FAIL:\n' + report.failures.map((f) => `  - ${f}`).join('\n'));
-      process.exitCode = 1;
-    }
-  } finally {
-    await browser?.close().catch(() => {});
-    await server.close?.().catch?.(() => {});
+async function chain(page, label) {
+  const skill = key => id(page, 'core-satellite-' + key);
+  const read = id(page, 'armor-vault-readout');
+  const xp = async total => {
+    check((await read.innerText()).includes(String(total)), label + ' unexpected score: ' + await read.innerText());
+    const demo = page.locator('#demo [data-vfx-xp-target=true]');
+    if (await demo.count()) check((await demo.first().innerText()).includes(String(total)), label + ' demo score mismatch ' + total);
+  };
+  await xp(6400);
+  await skill('focus').click();
+  await page.locator('.wx-engine[data-steps="1"]').waitFor({ state:'attached' });
+  await step(page, 1.58);
+  await skill('habits').click();
+  await step(page, 1.75);
+  await snap(page, label + '-interaction');
+  await step(page, 2.18);
+  await skill('rest').click();
+  await page.locator('.wx-engine[data-match=true]').waitFor({ state:'attached' });
+  await step(page, 2.4);
+  await snap(page, label + '-burst');
+  await xp(6465);
+  await step(page, 3.8);
+  await skill('rest').click();
+  await xp(6400);
+  await skill('rest').click();
+  await xp(6465);
+  await jump(page, 'demo', 4.3);
+  await xp(6465);
+  await snap(page, label + '-demo');
+  await audit(page, label + '-demo');
+  const sprint = id(page, 'demo-focus-preset-sprint-3s');
+  await sprint.click();
+  await step(page, 7.32);
+  await step(page, 7.57);
+  await xp(6500);
+  check(/13/.test(await read.innerText()), label + ' did not reach Lv 13');
+  await snap(page, label + '-lv13');
+  await sprint.click();
+  await step(page, 10.7);
+  await xp(6500);
+  await id(page, 'demo-reset-btn').click();
+  await xp(6400);
+  for (const tab of ['habits', 'planner']) {
+    await id(page, 'demo-tab-' + tab).click();
+    await step(page, 11);
+    await snap(page, label + '-' + tab);
+    await audit(page, label + '-' + tab);
   }
 }
 
-main().catch((err) => {
-  console.error('[welcome-v5-verify] ERROR:', err);
-  process.exit(1);
-});
+async function sections(page, label) {
+  const anchors = ['modules', 'privacy', 'how', 'proof', 'pricing', 'faq', 'launch'];
+  for (const [index, section] of anchors.entries()) {
+    await jump(page, section, 12 + index);
+    if (section === 'modules') {
+      await id(page, 'module-card-habits').click();
+      await page.locator('[data-testid=modules-active-bay][data-active-module=habits]').waitFor();
+      check(await id(page, 'modules-active-spec-link').getAttribute('href') === '/features/habits', 'Wrong active module');
+    } else if (section === 'privacy') {
+      await id(page, 'privacy-mode-e2ee').click();
+      check(/Encrypted before upload/i.test(await id(page, 'privacy-mode-status').innerText()), 'Missing E2EE path');
+    }
+    await step(page, 12.35 + index);
+    await snap(page, label + '-' + section);
+    await audit(page, label + '-' + section);
+  }
+  await page.evaluate(() => scrollTo({ top:0, behavior:'instant' }));
+  await step(page, 20);
+  await snap(page, label + '-full', true);
+}
+
+async function smoke(page) {
+  const cold = [];
+  const track = req => { if (/welcome-(stage|fx|demo|blueprints)|WelcomeLiveDemo/i.test(req.url())) cold.push(req.url()); };
+  page.on('request', track);
+  await open(page);
+  await page.waitForTimeout(400);
+  page.off('request', track);
+  report.cold = cold;
+  check(!cold.length, 'Unrequested chunks: ' + cold.join(', '));
+  await id(page, 'marketing-theme-toggle').click();
+  await page.reload({ waitUntil: 'networkidle' });
+  for (const route of ['/welcome', '/about', '/pricing', '/']) {
+    if (route !== '/welcome') await page.goto(server.baseUrl + route, { waitUntil: 'networkidle' });
+    if (route !== '/') check(await page.evaluate(() => !document.documentElement.classList.contains('dark')), route + ' lost light theme');
+  }
+}
+
+async function controls(page, mobile) {
+  await open(page, mobile ? '' : '?vfx=off');
+  const button = mobile ? page.getByRole('button', { name:'Open menu' }) : id(page, 'marketing-vfx-toggle');
+  await button.press('Enter');
+  const panel = mobile ? '#wx-nav' : '#wx-vfx-menu';
+  await page.locator(panel + ' :focus').waitFor();
+  await page.keyboard.press('Escape');
+  check(await button.evaluate(el => el === document.activeElement), 'Escape lost focus');
+  await button.click();
+  await page.locator(panel).waitFor();
+  await page.mouse.click(4, 3);
+  await page.locator(panel).waitFor({ state: 'hidden' });
+  for (const tier of ['lite', 'overdrive', 'standard']) {
+    await button.click();
+    await page.locator(panel).getByRole('radio', { name: tier, exact: true }).click();
+    check(await page.locator('.wx-root').getAttribute('data-wx-vfx') === tier, 'Tier mismatch ' + tier);
+  }
+  const skill = key => id(page, 'core-satellite-' + key);
+  await skill('focus').press('Enter');
+  await page.locator('.wx-engine[data-steps="1"]').waitFor({ state:'attached' });
+  await skill('rest').press('Space');
+  check(/6400/.test(await id(page, 'armor-vault-readout').innerText()), 'Invalid chain rewarded');
+  const data = await page.evaluate(() => ({
+    static: document.querySelector('.wx-root').dataset.static,
+    canvases: document.querySelectorAll('canvas.wx-stage-canvas').length,
+    running: document.getAnimations().filter(a => a.playState === 'running').length,
+  }));
+  check(data.static === 'true' && !data.canvases && !data.running, 'Static mode animated: ' + JSON.stringify(data));
+  const count = await page.evaluate(() => {
+    let launches = 0;
+    window.addEventListener('vossan:launch', () => { launches++; });
+    document.querySelector('[data-testid="welcome-launch"]').click();
+    return launches;
+  });
+  check(count === 1, 'Launch did not emit exactly once');
+}
+
+async function viewport(width, height, theme) {
+  const label = width + '-' + theme;
+  await withPage(label, width, height, theme, async page => {
+    await open(page, '?wxverify=1&wxtier=t2', theme);
+    if (width === 1440 && (flags['update-posters'] || mode === 'posters')) await poster(page, theme);
+    if (mode === 'posters') return;
+    const first = await snap(page, label + '-idle');
+    await audit(page, label, true);
+    if (width === 1440) {
+      await step(page, 1.2);
+      check(first.equals(await page.screenshot()), label + ' repeat frame differs');
+      await chain(page, label);
+      await sections(page, label);
+    }
+  });
+}
+
+if (!fs.existsSync(path.join(root, 'dist/index.html'))) throw Error('Build dist first.');
+fs.mkdirSync(out, { recursive:true });
+const bin = process.env.PATH.split(path.delimiter).find(dir => fs.existsSync(path.join(dir, 'playwright-core')));
+const pw = bin ? require(path.resolve(bin, '../playwright-core')) : detectPlaywright(root).module;
+if (!pw) throw Error('Use npx -p playwright-core or PLAYWRIGHT_MODULE_PATH.');
+const executable = detectChromium(pw, flags.chromium);
+if (!executable.ok) throw Error(executable.reason);
+const browser = await launchSwiftShaderBrowser(pw, executable.executablePath);
+const server = await startCspStaticServer(root);
+try {
+  const dimensions = mode === 'posters' ? [[1440, 900]] : [[1440, 900], [390, 844], [360, 800]];
+  if (matrix) dimensions.push([1280, 720], [1024, 768]);
+  if (mode !== 'posters') await withPage('smoke', 1440, 900, 'dark', smoke);
+  await Promise.all(['dark', 'light'].map(async theme => {
+    for (const [width, height] of dimensions) await viewport(width, height, theme);
+  }));
+  if (matrix) {
+    await withPage('reduced', 360, 800, 'dark', page => controls(page, true), true);
+    await withPage('off', 1280, 720, 'dark', page => controls(page, false));
+  }
+} finally {
+  fs.writeFileSync(path.join(out, mode + '.json'), JSON.stringify(report, null, 2));
+  await browser.close();
+  await server.close();
+}
+console.log(mode, report.screenshots.length, 'captures,', report.failures.length, 'failures');
+if (report.failures.length) process.exitCode = 1;

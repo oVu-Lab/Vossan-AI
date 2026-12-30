@@ -2,7 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { Pause, Play, RotateCcw } from 'lucide-react';
 import { easeOutExpo } from '../legacyCanvasMath';
 import type { FocusState } from '../engine/demoEngine';
-import { drawFocusDial } from './focusLegacyCanvas';
+import { drawFocusGauge } from './focusLegacyCanvas';
 
 interface FocusModeProps {
   focus: FocusState;
@@ -65,7 +65,7 @@ export const FocusMode: React.FC<FocusModeProps> = ({
       const tSec = reducedMotion ? 0.8 : (now - startT) / 1000;
       ctx.save();
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      drawFocusDial(ctx, cssW, cssH, curSplit, tSec, focusRunning, remainingRatio, isDark);
+      drawFocusGauge(ctx, cssW, cssH, curSplit, tSec, focusRunning, remainingRatio, isDark);
       ctx.restore();
 
       const stillSplitting = Math.abs(curSplit - targetSplit) > 0.005;
@@ -88,11 +88,11 @@ export const FocusMode: React.FC<FocusModeProps> = ({
   }, [focusCanvasRef, focusRunning, remainingRatio, reducedMotion]);
 
   return (
-    <div className="obs-stack-module grid lg:grid-cols-12 items-center">
+    <div className="wx-playspace grid lg:grid-cols-12 items-center">
       <div
         data-testid="focus-overdrive-chamber"
         data-running={focusRunning ? 'true' : 'false'}
-        className="obs-focus-stage relative lg:col-span-7 flex flex-col items-center justify-center min-h-[216px] sm:min-h-[288px] lg:min-h-[312px]"
+        className="wx-timer relative lg:col-span-7 flex flex-col items-center justify-center min-h-[216px] sm:min-h-[288px] lg:min-h-[312px]"
       >
         <canvas
           ref={focusCanvasRef}
@@ -174,7 +174,7 @@ export const FocusMode: React.FC<FocusModeProps> = ({
             type="button"
             data-testid="demo-focus-toggle"
             onClick={(e) => onToggleFocus(e.currentTarget)}
-            className="rounded-full bg-[var(--wx-ignite)] text-[var(--wx-on-ignite)] active:scale-95 obs-stack-tight inline-flex items-center min-h-[44px] px-6 font-mono text-xs font-bold uppercase tracking-[0.12em] cursor-pointer"
+            className="wx-action obs-stack-tight inline-flex items-center min-h-[44px] px-6 font-mono text-xs font-bold uppercase tracking-[0.12em] cursor-pointer"
           >
             {focusRunning ? (
               <>

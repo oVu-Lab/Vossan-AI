@@ -19,5 +19,5 @@ demoSession.subscribeTransition(({ state, xpEffect, firstMatch }, action) => {
 });
 
 export function handleSkill(suffix: string | null) {
-  demoSession.dispatch(suffix === null ? { type: 'CYCLE_TARGET' } : { type: 'PICK_SKILL', suffix });
+  return demoSession.dispatch(suffix === null ? { type: 'CYCLE_TARGET' } : { type: 'PICK_SKILL', suffix });
 }

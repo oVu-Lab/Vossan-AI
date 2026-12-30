@@ -1,5 +1,5 @@
-/** Open timer dial. The DOM owns the digits and the session owns elapsed time. */
-export function drawFocusDial(
+/** The DOM owns the digits. Twin banks of timing marks drain as the deadline approaches. */
+export function drawFocusGauge(
   ctx: CanvasRenderingContext2D,
   w: number,
   h: number,
@@ -7,47 +7,54 @@ export function drawFocusDial(
   tSec: number,
   running: boolean,
   remainingRatio: number,
-  isDark: boolean,
+  dark: boolean,
 ) {
   ctx.clearRect(0, 0, w, h);
-  ctx.translate(w / 2, h / 2);
-  const radius = Math.min(w, h) * 0.42;
-  const start = Math.PI * 0.74;
-  const sweep = Math.PI * 1.52;
-  const end = start + sweep * remainingRatio;
-  const accent = isDark ? '#ff5928' : '#aa2a00';
-  const ink = isDark ? '#f8f9fa' : '#101010';
-  const muted = isDark ? '#484848' : '#bdbcb8';
-
-  ctx.lineCap = 'round';
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = muted;
-  ctx.beginPath();
-  ctx.arc(0, 0, radius, start, start + sweep);
-  ctx.stroke();
-
-  for (let i = 0; i <= 60; i++) {
-    const angle = start + i / 60 * sweep;
-    const major = i % 5 === 0;
-    const inner = radius + 6;
-    const outer = inner + (major ? 7 + split * 2 : 2);
-    ctx.lineWidth = major ? 1.5 : 1;
-    ctx.strokeStyle = angle <= end ? ink : muted;
+  const ice = dark ? '#50eaff' : '#0046ce';
+  const hot = dark ? '#ff8b50' : '#b22c00';
+  const seam = dark ? '#3a475a' : '#bdcce0';
+  const count = 60;
+  const pitch = (w - 54) / count;
+  const active = Math.ceil(remainingRatio * count);
+  for (const edge of [-1, 1]) {
+    const y = h * .5 + edge * (h * .32 + split * 6);
+    ctx.strokeStyle = seam;
+    ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(Math.cos(angle) * inner, Math.sin(angle) * inner);
-    ctx.lineTo(Math.cos(angle) * outer, Math.sin(angle) * outer);
+    ctx.moveTo(12, y);
+    ctx.lineTo(w - 12, y);
     ctx.stroke();
+    for (let i = 0; i < count; i++) {
+      const x = 23 + i * pitch;
+      const major = i % 5 === 0;
+      const len = edge * (major ? 16 : 7);
+      ctx.strokeStyle = i < active ? (i < 10 ? hot : ice) : seam;
+      ctx.lineWidth = pitch * .65;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x - len * .45, y + len);
+      ctx.stroke();
+    }
+    if (running) {
+      const x = 23 + active * pitch;
+      ctx.fillStyle = hot;
+      ctx.shadowColor = hot;
+      ctx.shadowBlur = 6 + Math.sin(tSec * 3) * 2;
+      ctx.fillRect(x - 18, y - 2, 20, 4);
+      ctx.shadowBlur = 0;
+    }
   }
-
-  ctx.strokeStyle = accent;
-  ctx.lineWidth = 3 + split;
-  ctx.beginPath();
-  ctx.arc(0, 0, radius, start, end);
-  ctx.stroke();
-  ctx.fillStyle = accent;
-  ctx.shadowColor = accent;
-  ctx.shadowBlur = running ? 8 + 3 * Math.sin(tSec * 3) : 0;
-  ctx.beginPath();
-  ctx.arc(radius * Math.cos(end), radius * Math.sin(end), 4 + split, 0, Math.PI * 2);
-  ctx.fill();
+  for (const edge of [-1, 1]) {
+    const tip = edge < 0 ? 15 : w - 15;
+    for (let i = 0; i < 3; i++) {
+      const x = tip - edge * (i * 10 + split * 4);
+      ctx.strokeStyle = i === 2 ? hot : seam;
+      ctx.lineWidth = i === 2 ? 3 : 1;
+      ctx.beginPath();
+      ctx.moveTo(x, h * .37);
+      ctx.lineTo(x - edge * 14, h * .5);
+      ctx.lineTo(x, h * .63);
+      ctx.stroke();
+    }
+  }
 }

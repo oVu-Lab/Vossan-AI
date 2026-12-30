@@ -13,10 +13,13 @@ test('cold skill picks drain in order, direct demo changes sync, and reset cance
   const unsubscribe = subscribeHeroBoard(() => seen.push(getHeroBoardSnapshot().xp));
   welcomeClock.seekVerify(0);
   try {
-    pickSkill('focus');
-    pickSkill('rest');
+    const hits: string[] = [];
+    for (const skill of ['focus', 'habits', 'rest']) {
+      pickSkill(skill, tier => hits.push(skill + tier));
+    }
     await import('../welcome-demo');
-    assert.deepEqual(seen, [6400, 6465]);
+    assert.deepEqual(seen, [6400, 6400, 6465]);
+    assert.deepEqual(hits, ['focus1', 'habits2', 'rest3']);
     assert.equal(getHeroBoardSnapshot().firstMatch, true);
 
     demoSession.dispatch({ type: 'START_SPRINT', now: 0 });
@@ -49,11 +52,12 @@ test('linked hero shows the shared XP total without claiming a quest reward as a
   demoSession.resetSession();
   try {
     handleSkill('focus');
+    handleSkill('habits');
     handleSkill('rest');
-    assert.match(render(), /<strong>Flow linked \+65 XP<\/strong>/);
+    assert.match(render(), /<strong class="wx-hint">Overdrive \+65 XP<\/strong>/);
     demoSession.dispatch({ type: 'TOGGLE_TASK', taskId: 't1' });
     const html = render();
-    assert.match(html, /<strong>Flow linked<\/strong>/);
+    assert.match(html, /<strong class="wx-hint">Overdrive linked<\/strong>/);
     assert.match(html, /6480 XP/);
   } finally {
     demoSession.resetSession();

@@ -1,108 +1,164 @@
 import React, { useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
-import { useReducedMotionSafe } from '../../../design-system/motion';
-import { EXTRA_SYSTEMS, FEATURE_MODULES } from '../../featuresData';
+import { FEATURE_MODULES } from '../../featuresData';
 import { FEATURE_ICONS } from '../../featureIcons';
-import { ModuleArmamentSchematic, PrivacyVaultSchematic } from '../../WelcomeMechaVisuals';
+import { armPulse, pulse } from '../pulse';
 
-export const PRIVACY_PILLARS = [
-  { title: 'Local vault by default', text: 'Everything lives in IndexedDB on your device. No account or sign-up wall required.' },
-  { title: 'Direct AI connection', text: 'Connect your own API key directly from your browser. Requests never pass through Vossan servers.' },
-  { title: 'Optional end-to-end sync', text: 'Turn on cloud sync only if you want multi-device backup. Sensitive records are encrypted with AES-256-GCM before upload.' },
+const captions = [
+  'Choose which goals and habits to share with your coach. Bring your own key to ask for a plan or a weekly review.',
+  'See 91 days of activity at a glance. Log partial progress and adjust each habit’s schedule.',
+  'Turn a goal into milestones. Linked tasks and habits update your progress as you complete them.',
+  'Prioritize today’s tasks and reserve focus blocks. Check the whole week in your calendar.',
+  'Link a timed session to a goal and see your focused minutes in daily and weekly reports.',
+  'Build workout templates, run guided sessions and compare sets and reps across your training history.',
+  'Log a meal by hand or use your own AI key to estimate it from a photo. Review estimates before saving.',
+  'Use a guided breathing pattern or a brief posture check between blocks of deep work.',
 ] as const;
 
-export const ModulesBlueprintPanel: React.FC = () => {
-  const [activeSlug, setActiveSlug] = useState<string>(FEATURE_MODULES[0]?.slug ?? 'ai-coach');
-  const active = FEATURE_MODULES.find((m) => m.slug === activeSlug) ?? FEATURE_MODULES[0]!;
-  const ActiveIcon = FEATURE_ICONS[active.icon];
+const profiles = [
+  'M40 112H119L175 56H283L335 108H452L511 49H600',
+  'M40 148H112V125H195V103H276V84H356V58H430V35H600',
+  'M40 156H114L215 55L277 117L336 58L373 95L446 22H600',
+  'M40 145H101V91H258V120H328V43H495V112H600',
+  'M40 111H164L185 90L212 135L253 28L287 166L319 59L346 111H600',
+  'M40 145H96L142 56L188 145H248L294 43L340 145H400L446 26L492 145H600',
+  'M40 135H151L200 86H270L322 34H430L468 72H600',
+  'M40 142Q81 142 111 87T182 32T253 87T324 142T395 87T466 32T537 87T600 142',
+] as const;
+
+function OpticalTrace({ index }: { index: number }) {
+  const d = profiles[index];
   return (
-    <>
-      <div className="mt-6 grid lg:grid-cols-12 gap-5 lg:gap-0 items-stretch">
-        <ul data-testid="modules-grid" className="lg:col-span-4 flex lg:flex-col lg:justify-between lg:h-full gap-1.5 overflow-x-auto snap-x snap-mandatory pb-1 lg:pb-0 lg:pr-5">
-          {FEATURE_MODULES.map((m, idx) => {
-            const Icon = FEATURE_ICONS[m.icon];
-            const isActive = m.slug === active.slug;
-            return (
-              <li key={m.slug} className="relative shrink-0 snap-start min-w-[164px] lg:min-w-0 flex items-center">
-                <Link to={`/features/${m.slug}`} data-testid={`module-card-${m.slug}`} data-active={isActive ? 'true' : 'false'} onMouseEnter={() => setActiveSlug(m.slug)} onFocus={() => setActiveSlug(m.slug)} className="group flex items-center w-full justify-between min-h-[44px] px-2 focus-visible:outline-2 focus-visible:outline-[var(--obs-cryo)]">
-                  <span className="flex items-center gap-2.5 lg:gap-3 min-w-0">
-                    <span className="font-mono text-[10px] font-bold tracking-[0.14em] text-[var(--obs-accent)] shrink-0">{String(idx + 1).padStart(2, '0')}</span>
-                    <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-[var(--obs-cryo)]' : 'text-[var(--obs-ink-muted)]'}`} aria-hidden="true" />
-                    <span className="font-display text-sm font-semibold text-[var(--obs-ink)] truncate">{m.name}</span>
-                  </span>
-                  <ArrowRight className={`hidden lg:block w-3.5 h-3.5 shrink-0 ${isActive ? 'text-[var(--obs-cryo)]' : 'text-[var(--obs-ink-muted)]'}`} aria-hidden="true" />
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-        <div data-testid="modules-active-bay" data-active-module={active.slug} className="lg:col-span-8 min-w-0 lg:pl-8 flex flex-col justify-between gap-6">
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div className="flex items-center gap-3 min-w-0"><ActiveIcon className="w-5 h-5 text-[var(--obs-accent)] shrink-0" aria-hidden="true" /><div className="min-w-0"><h3 data-testid="modules-active-title" className="font-display text-xl sm:text-2xl font-bold text-[var(--obs-ink)] truncate">{active.name}</h3><p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--obs-ink-muted)]">{active.tagline}</p></div></div>
-              <Link to={`/features/${active.slug}`} data-testid="modules-active-spec-link" className="obs-cta-sm obs-stack-tight inline-flex items-center min-h-[44px] px-5 font-mono text-xs font-bold uppercase tracking-[0.1em] shrink-0"><span>Explore {active.name.split(' ')[0]}</span><ArrowRight className="w-4 h-4" aria-hidden="true" /></Link>
-            </div>
-            <ModuleArmamentSchematic icon={active.icon} code={active.code} />
-            <div className="pt-5 grid sm:grid-cols-2 gap-6 items-start">
-              <p className="text-xs sm:text-sm leading-relaxed text-[var(--obs-ink-secondary)]">{active.summary}</p>
-              <ul className="obs-stack-tight flex flex-col sm:pl-5">{active.highlights.slice(0, 2).map((h) => <li key={h} className="obs-stack-tight flex items-start text-xs sm:text-sm leading-relaxed text-[var(--obs-ink-secondary)]"><span aria-hidden="true" className="mt-2 h-1.5 w-1.5 shrink-0 bg-[var(--obs-cryo)]" /><span>{h}</span></li>)}</ul>
-            </div>
+    <svg viewBox="0 0 640 192" className="wx-trace" data-testid="modules-optical-canvas" aria-hidden="true">
+      <defs>
+        <pattern id="wx-ticks" width="32" height="32" patternUnits="userSpaceOnUse">
+          <path d="M32 0H0V32" fill="none" stroke="currentColor" opacity=".32" />
+          <path d="M0 0H3M0 0V3" stroke="currentColor" opacity=".7" />
+        </pattern>
+        <linearGradient id="wx-trail" x1="0%" x2="0%" y1="0%" y2="100%">
+          <stop stopColor="currentColor" stopOpacity=".55" />
+          <stop offset="1" stopColor="currentColor" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <path fill="url(#wx-ticks)" d="M0 0H640V192H0Z" />
+      <g fill="none" stroke="currentColor">
+        <path d="M0 28V1H28M612 1H639V28M0 164V191H28M612 191H639V164" strokeWidth="3" />
+        {Array.from({ length: 12 }, (_, n) => (
+          <path key={n} d={d} opacity={.38 - n * .025} transform={`translate(${-n * 1.4} ${n * 3.1})`} />
+        ))}
+        <path d={`${d} V192 H40Z`} fill="url(#wx-trail)" stroke="none" />
+        <path d={d} strokeWidth="3" />
+        <path className="wx-stream" pathLength="100" d={d} strokeWidth="5" strokeDasharray="12 88" />
+      </g>
+    </svg>
+  );
+}
+
+function fire(e: React.MouseEvent<HTMLButtonElement>) {
+  armPulse(e.nativeEvent);
+  pulse(1, e.currentTarget);
+}
+
+export const ModulesBlueprintPanel: React.FC = () => {
+  const [index, setIndex] = useState(0);
+  const active = FEATURE_MODULES[index]!;
+  return (
+    <div className="wx-bay">
+      <ul data-testid="modules-grid" className="wx-catalog" aria-label="Module previews">
+        {FEATURE_MODULES.map((m, i) => {
+          const Icon = FEATURE_ICONS[m.icon];
+          return (
+            <li key={m.slug}>
+              <button type="button" data-testid={`module-card-${m.slug}`} aria-pressed={i === index}
+                aria-controls="module-preview" data-active={i === index}
+                onClick={e => { setIndex(i); fire(e); }}>
+                <b>0{i + 1}</b><Icon className="h-5 w-5 shrink-0" /><span>{m.name}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      <article id="module-preview" data-testid="modules-active-bay" data-active-module={active.slug} aria-live="polite">
+        <div className="flex justify-between gap-3 items-center">
+          <h3 data-testid="modules-active-title">{active.name}</h3>
+          <b>{active.code}</b>
         </div>
-      </div>
-      <div className="obs-stack-group mt-6 pt-4 flex flex-wrap items-center">
-        <span className="font-mono text-xs font-semibold uppercase tracking-[0.12em] text-[var(--obs-ink-muted)]">Also built in:</span>
-        {EXTRA_SYSTEMS.map((s) => <span key={s} className="font-mono text-xs text-[var(--obs-ink-secondary)]">{s}</span>)}
-      </div>
-    </>
+        <OpticalTrace index={index} />
+        <div className="flex gap-3 md:gap-6 flex-wrap items-center justify-between">
+          <p>{captions[index]}</p>
+          <Link to={`/features/${active.slug}`} data-testid="modules-active-spec-link" className="wx-spec">
+            Explore <ArrowRight size={17} aria-hidden />
+          </Link>
+        </div>
+      </article>
+    </div>
   );
 };
 
-export const PrivacyBlueprintPanel: React.FC = () => {
-  const { search } = useLocation();
-  const reducedMotion = useReducedMotionSafe() || new URLSearchParams(search).get('vfx') === 'off';
-  const [mode, setMode] = useState<'local' | 'e2ee'>('local');
-  const modeButton = (value: typeof mode) =>
-    `min-h-[44px] font-mono text-xs font-semibold uppercase cursor-pointer ${
-      mode === value ? 'text-[var(--wx-ignite-text)] underline underline-offset-8' : 'text-[var(--obs-ink-muted)]'
-    }`;
+function DataFlow({ sync }: { sync: boolean }) {
   return (
-    <div className="obs-stack-module mt-8 grid lg:grid-cols-12 items-center">
-      <div className="lg:col-span-8 flex flex-col gap-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="inline-flex items-center gap-4" role="group" aria-label="Privacy preview">
-            <button
-              type="button"
-              data-testid="privacy-mode-local"
-              aria-pressed={mode === 'local'}
-              onClick={() => setMode('local')}
-              className={modeButton('local')}
-            >
-              Local only
-            </button>
-            <button
-              type="button"
-              data-testid="privacy-mode-e2ee"
-              aria-pressed={mode === 'e2ee'}
-              onClick={() => setMode('e2ee')}
-              className={modeButton('e2ee')}
-            >
-              Encrypted sync
-            </button>
-          </div>
-          <span data-testid="privacy-mode-status" className="font-mono text-xs text-[var(--obs-ink-secondary)]">
-            {mode === 'local' ? 'Preview · Stored on this device' : 'Preview · Encrypted before upload'}
-          </span>
+    <svg viewBox="0 0 640 204" data-testid="privacy-airgap-svg" className="wx-trace" aria-hidden="true">
+      <defs>
+        <g id="wx-memory">
+          <path d="M0 0L74 -35L148 0V9L74 44L0 9Z" fill="var(--wx-plate-1)" stroke="currentColor" />
+          <path d="M0 0L74 -35L148 0L74 35Z" fill="currentColor" opacity=".16" />
+          <path d="M0 0L74 35L148 0M74 35V44" fill="none" stroke="currentColor" />
+          <path d="M12 8L36 19M40 21L46 24" stroke="currentColor" strokeWidth="3" />
+        </g>
+      </defs>
+      <path d="M14 77H625M14 108H625M14 139H625" stroke="currentColor" strokeDasharray="2 6" opacity=".36" />
+      <g fill="none" stroke="currentColor">
+        <path d="M122 85H290" />
+        <path d="M122 85H290" className="wx-stream" strokeWidth="4" strokeDasharray="21 79" />
+        {sync && <>
+          <path d="M358 85H535" />
+          <path d="M358 85H535" className="wx-stream" strokeWidth="4" strokeDasharray="21 79" />
+        </>}
+      </g>
+      <g transform="translate(25 64)">
+        <use href="#wx-memory" y="31" />
+        <use href="#wx-memory" y="15" />
+        <use href="#wx-memory" />
+        <path d="M48 0L74 -12L100 0L74 12Z" fill="currentColor" />
+      </g>
+      <g transform="translate(320 85)" className="wx-lock">
+        <path d="M0 -57L49 -33V20L16 51H-16L-49 20V-33Z" fill="var(--wx-plate-1)" stroke="currentColor" strokeWidth="2" />
+        <path d="M-14 -4V-15L-8 -21H8L14 -15V-4M-20 -4H20V23H-20ZM0 4V15" fill="none" stroke="currentColor" strokeWidth="5" />
+      </g>
+      <g transform="translate(470 63)" opacity={sync ? 1 : .45}>
+        <use href="#wx-memory" y="31" />
+        <use href="#wx-memory" y="15" />
+        <use href="#wx-memory" />
+      </g>
+      {!sync && <path d="M503 134L584 36" stroke="var(--wx-ignite-text)" strokeWidth="5" />}
+      <g fontSize="21" fontWeight="700" textAnchor="middle" fill="var(--wx-ink)">
+        <text x="98" y="189">Browser</text>
+        <text x="320" y="189">{sync ? 'Encrypt' : 'Local vault'}</text>
+        <text x="545" y="189">{sync ? 'Sync' : 'Sync off'}</text>
+      </g>
+    </svg>
+  );
+}
+
+export const PrivacyBlueprintPanel: React.FC = () => {
+  const [sync, setSync] = useState(false);
+  return (
+    <div className="wx-split">
+      <div>
+        <div className="wx-choice" role="group" aria-label="Privacy preview">
+          <button type="button" data-testid="privacy-mode-local" aria-pressed={!sync}
+            onClick={e => { setSync(false); fire(e); }}>Local only</button>
+          <button type="button" data-testid="privacy-mode-e2ee" aria-pressed={sync}
+            onClick={e => { setSync(true); fire(e); }}>Encrypted sync</button>
         </div>
-        <PrivacyVaultSchematic mode={mode} reducedMotion={reducedMotion} />
+        <h3 role="status" data-testid="privacy-mode-status">{sync ? 'Encrypted before upload' : 'Stored on this device'}</h3>
+        <p>{sync
+          ? 'With sync enabled, your browser encrypts opted-in reflections and AI Coach history with AES-256-GCM before sending them to the cloud.'
+          : 'Your workspace runs in this browser using IndexedDB. No account is required. Export a copy before clearing site data.'}</p>
+        <Link className="wx-spec" to="/privacy">Read privacy policy <ArrowRight size={17} aria-hidden /></Link>
       </div>
-      <ul className="lg:col-span-4 flex flex-col gap-5">
-        {PRIVACY_PILLARS.map(({ title, text }) => (
-          <li key={title}>
-            <h3 className="font-display text-base font-bold text-[var(--obs-ink)]">{title}</h3>
-            <p className="text-sm leading-relaxed text-[var(--obs-ink-secondary)]">{text}</p>
-          </li>
-        ))}
-      </ul>
+      <DataFlow sync={sync} />
     </div>
   );
 };

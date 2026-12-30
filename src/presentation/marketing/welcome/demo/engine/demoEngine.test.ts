@@ -53,7 +53,7 @@ test('initial state matches 6400/500 baseline constants and rank helpers', () =>
   assert.equal(state.focus.todayMin, INITIAL_FOCUS_TODAY_MIN);
   assert.equal(state.focus.sessions, INITIAL_FOCUS_SESSIONS);
   assert.equal(CONSOLE_TABS.length, 3);
-  assert.deepEqual(Object.keys(HABIT_SPARK_HISTORY), ['stretch', 'read', 'hydrate', 'run', 'journal']);
+  assert.deepEqual(Object.keys(HABIT_SPARK_HISTORY), ['build', 'read', 'sprint', 'run', 'journal']);
   assert.deepEqual(HEAT_HEIGHTS, [5, 11, 19, 29, 41]);
 });
 
@@ -69,7 +69,7 @@ test('unchecking initially-done t3 and historical habits grants zero XP', () => 
   assert.equal(back.state.totalXp, BASE_TOTAL_XP);
   assert.equal(back.xpEffect, null);
 
-  for (const id of ['stretch', 'read', 'hydrate']) {
+  for (const id of ['build', 'read', 'sprint']) {
     const off = reduceDemoWithEffect(initial, { type: 'TOGGLE_HABIT', habitId: id });
     assert.equal(off.state.totalXp, BASE_TOTAL_XP);
     const on = reduceDemoWithEffect(off.state, { type: 'TOGGLE_HABIT', habitId: id });
@@ -243,7 +243,7 @@ test('strict clock settlement ignores bare FOCUS_DONE and stale epochs', () => {
 
 test('a linked build plus the first sprint reaches level 13, without manufacturing minutes or extra XP', () => {
   let state = createInitialDemoState();
-  for (const suffix of ['focus', 'rest']) {
+  for (const suffix of ['focus', 'habits', 'rest']) {
     state = demoReducer(state, { type: 'PICK_SKILL', suffix });
   }
   assert.equal(state.totalXp, 6465);

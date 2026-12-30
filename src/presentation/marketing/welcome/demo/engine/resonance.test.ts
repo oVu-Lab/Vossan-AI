@@ -6,49 +6,49 @@ import { emptyBuild, link } from './resonance';
 
 const pick = (suffix: string) => ({ type: 'PICK_SKILL', suffix } as const);
 
-test('all 36 ordered pairs across three targets give exactly the intended builds and handoffs', () => {
-  const recipes = [
-    ['focus+rest', 'habits+level'],
-    ['focus+level'],
-    ['habits+rest'],
-  ];
-  let base = createInitialDemoState();
-  for (const [index, solutions] of recipes.entries()) {
-    assert.equal(base.build.target, index);
-    for (const a of HERO_CHIP_SEEDS) {
-      for (const b of HERO_CHIP_SEEDS) {
-        if (a === b) continue;
-        const first = demoReducer(base, pick(a.suffix));
-        const { state, xpEffect, firstMatch } = reduceDemoWithEffect(first, pick(b.suffix));
-        const win = solutions.includes([a.suffix, b.suffix].sort().join('+'));
-        assert.equal(state.build.drive + state.build.calm, 6);
-        assert.equal(state.build.matched, win);
-        assert.equal(firstMatch, win);
-        assert.equal(xpEffect?.delta ?? 0, win ? 65 : 0);
-        assert.equal(state.activeMode, win ? ['planner', 'focus', 'habits'][index] : base.activeMode);
-      }
-    }
-    base = demoReducer(base, { type: 'CYCLE_TARGET' });
+test('only the three legal orders out of 64 three-key paths fire a chain and select the right tab', () => {
+  const paths = new Map([
+    ['level/focus/rest', 'planner'],
+    ['focus/habits/rest', 'focus'],
+    ['habits/level/rest', 'habits'],
+  ]);
+  let wins = 0;
+  for (const a of HERO_CHIP_SEEDS) for (const b of HERO_CHIP_SEEDS) for (const c of HERO_CHIP_SEEDS) {
+    const pre = demoReducer(demoReducer(createInitialDemoState(), pick(a.suffix)), pick(b.suffix));
+    assert.equal(pre.totalXp, 6400);
+    const { state, xpEffect, firstMatch } = reduceDemoWithEffect(pre, pick(c.suffix));
+    const tab = paths.get([a.suffix, b.suffix, c.suffix].join('/'));
+    assert.equal(state.build.matched, !!tab);
+    assert.equal(firstMatch, !!tab);
+    assert.equal(xpEffect?.delta ?? 0, tab ? 65 : 0);
+    assert.equal(state.activeMode, tab ?? 'planner');
+    if (tab) wins++;
   }
-  assert.equal(base.build.target, 0);
+  assert.equal(wins, 3);
 });
 
-test('tapping again removes, third pick replaces oldest, changing target clears and revokes', () => {
+test('premature surge breaks, a different lead redirects, rewind releases XP and a rebuild cannot farm', () => {
   const initial = emptyBuild();
   assert.equal(link(initial, pick('unknown')), initial);
-  let state = demoReducer(createInitialDemoState(), pick('rest'));
-  state = demoReducer(state, pick('focus'));
-  assert.equal(state.totalXp, 6465);
+  let state = demoReducer(createInitialDemoState(), pick('level'));
+  state = demoReducer(state, pick('rest'));
+  assert.deepEqual(state.build.selected, []);
+  assert.ok(state.build.broken);
+  state = demoReducer(state, pick('level'));
   state = demoReducer(state, pick('habits'));
-  assert.deepEqual(state.build.selected, ['focus', 'habits']);
-  assert.equal(state.totalXp, 6400);
-  state = demoReducer(state, pick('focus'));
   assert.deepEqual(state.build.selected, ['habits']);
-  const second = reduceDemoWithEffect(state, pick('level'));
+  state = demoReducer(state, pick('level'));
+  state = demoReducer(state, pick('rest'));
+  assert.equal(state.totalXp, 6465);
+  state = demoReducer(state, pick('level'));
+  assert.deepEqual(state.build.selected, ['habits']);
+  assert.equal(state.totalXp, 6400);
+  state = demoReducer(state, pick('level'));
+  const second = reduceDemoWithEffect(state, pick('rest'));
   assert.equal(second.firstMatch, false);
   assert.equal(second.state.totalXp, 6465);
   const cycle = reduceDemoWithEffect(second.state, { type: 'CYCLE_TARGET' });
   assert.equal(cycle.xpEffect?.delta, -65);
   assert.equal(cycle.state.totalXp, 6400);
-  assert.deepEqual(cycle.state.build, emptyBuild(1));
+  assert.deepEqual(cycle.state.build, emptyBuild(0));
 });

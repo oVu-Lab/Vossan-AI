@@ -1,5 +1,5 @@
 /**
- * Singleton session store unifying the skill ring and #demo console.
+ * Singleton session store unifying the skill chain and #demo console.
  * Owns the single deadline timer via welcomeClock.schedule and pushes pure numeric scene state.
  */
 import { welcomeClock } from '../../clock';

@@ -1,11 +1,6 @@
-import { BASE_TOTAL_XP, INITIAL_IN_LEVEL, INITIAL_LEVEL, INITIAL_PCT, type Target } from './demoSeed';
+import { BASE_TOTAL_XP, INITIAL_IN_LEVEL, INITIAL_LEVEL, INITIAL_PCT, type Build } from './demoSeed';
 
-export interface HeroBoardSnapshot {
-  target: Target;
-  selected: readonly string[];
-  drive: number;
-  calm: number;
-  matched: boolean;
+export interface HeroBoardSnapshot extends Build {
   xp: number;
   level: number;
   inLevel: number;
@@ -19,7 +14,7 @@ export interface HeroBoardSnapshot {
 }
 
 let snapshot: HeroBoardSnapshot = {
-  target: 0, selected: [], drive: 0, calm: 0, matched: false,
+  target: 0, selected: [], broken: false, matched: false,
   xp: BASE_TOTAL_XP, level: INITIAL_LEVEL, inLevel: INITIAL_IN_LEVEL, xpPct: INITIAL_PCT,
   rank: 'WAYFINDER', delta: 0, firstMatch: false, levelUp: false, revision: 0, source: 'hero',
 };

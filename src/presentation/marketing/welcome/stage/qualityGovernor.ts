@@ -134,12 +134,14 @@ export class QualityGovernor {
   demandOnly = false;
   belowStepUpMs = 0;
   private readonly enabled: boolean;
+  private readonly ceiling: WxTierCode;
   private aboveStepDownMs = 0;
   private aboveDemandOnlyMs = 0;
   private lastTimestampMs: number | null = null;
 
   constructor(opts: QualityGovernorOptions) {
     this.tier = opts.tier;
+    this.ceiling = opts.tier;
     this.dpr = clampDpr(opts.dpr);
     this.enabled = opts.enabled ?? opts.governorEnabled ?? true;
   }
@@ -191,7 +193,7 @@ export class QualityGovernor {
           this.demandOnly = false;
           this.belowStepUpMs = 0;
           changed = true;
-        } else if (this.tier === 't1' || this.tier === 't2') {
+        } else if (TIER_ORDER.indexOf(this.tier) < TIER_ORDER.indexOf(this.ceiling)) {
           this.tier = TIER_ORDER[TIER_ORDER.indexOf(this.tier) + 1];
           this.belowStepUpMs = 0;
           changed = true;

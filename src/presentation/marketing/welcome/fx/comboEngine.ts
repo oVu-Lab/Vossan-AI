@@ -11,12 +11,14 @@ export const SIGNALS = {
 export function createPulseGate() {
   let lastWave = -Infinity;
   let lastPulse = -Infinity;
+  let protectedUntil = -Infinity;
   return (tier: Tier, atMs: number) => {
     if (!Number.isFinite(atMs) || atMs < lastPulse) return false;
     if (tier >= 3) {
       if (atMs - lastWave < 1800) return false;
       lastWave = atMs;
-    } else if (atMs - lastPulse < 150) return false;
+      protectedUntil = atMs + SIGNALS[tier].duration;
+    } else if (atMs < protectedUntil || atMs - lastPulse < 150) return false;
     lastPulse = atMs;
     return true;
   };

@@ -14,15 +14,22 @@ import { HabitsMode } from './modes/HabitsMode';
 export type { ConsoleTabId };
 
 const hints = [
-  'Flow · Pick a quest and take it into focus.',
-  'Sprint · Try the short burst, then set a longer focus timer.',
-  'Sustain · Keep a habit alive and watch your streak grow.',
+  'Launch · Take your next quest into focus.',
+  'Overdrive · Start the 3s sprint to push your level.',
+  'Momentum · Extend your streak with a daily win.',
 ];
 const { dispatch } = demoSession;
 
 export const DemoConsole: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) => {
   const { search } = useLocation();
-  const reducedMotion = useReducedMotionSafe() || new URLSearchParams(search).get('vfx') === 'off';
+  const [lite, setLite] = useState(() => typeof document !== 'undefined' && document.documentElement.dataset.wxVfx === 'lite');
+  useEffect(() => {
+    const root = document.documentElement;
+    const observer = new MutationObserver(() => setLite(root.dataset.wxVfx === 'lite'));
+    observer.observe(root, { attributes: true, attributeFilter: ['data-wx-vfx'] });
+    return () => observer.disconnect();
+  }, []);
+  const reducedMotion = useReducedMotionSafe() || lite || new URLSearchParams(search).get('vfx') === 'off';
   const baseId = useId();
   const state = useSyncExternalStore(demoSession.subscribe, demoSession.getState, demoSession.getState);
   const xpTarget = useRef<HTMLDivElement>(null);
@@ -30,10 +37,12 @@ export const DemoConsole: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) =>
   const focusCanvas = useRef<HTMLCanvasElement>(null);
   const tabs = useRef<Partial<Record<ConsoleTabId, HTMLButtonElement | null>>>({});
   const [message, setMessage] = useState('');
+  const [celebrate, setCelebrate] = useState(false);
 
   // Only settled transitions drive rewards. Timer ticks have no audio or animation.
   useEffect(() => demoSession.subscribeTransition((tx, action) => {
     if (action.type === 'PICK_SKILL' || action.type === 'CYCLE_TARGET') {
+      setCelebrate(false);
       setMessage('');
       return;
     }
@@ -43,6 +52,7 @@ export const DemoConsole: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) =>
     const { xpEffect: xp } = tx;
     if (el) pulse(xp?.forceCeremony ? 4 : (xp?.delta ?? 0) > 0 ? 2 : 1, el);
     const delta = xp ? `${xp.delta > 0 ? '+' : ''}${xp.delta} XP` : '';
+    setCelebrate(!!xp?.forceCeremony);
     const milestone = xp?.forceCeremony ? `Level ${getLevelFromXp(tx.state.totalXp)} · ` : '';
     setMessage(tx.rejected ?? (xp ? milestone + delta : timer ? 'Focus complete' : ''));
   }), []);
@@ -74,11 +84,11 @@ export const DemoConsole: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) =>
       data-focus-engaged={state.focus.status === 'running'}
       onPointerDownCapture={arm}
       onKeyDownCapture={arm}
-      className="relative mt-8 w-full flex flex-col gap-5"
+      className="wx-console" data-level-up={celebrate}
     >
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="wx-console-bar">
         <XpConduit total={state.totalXp} target={xpTarget} />
-        <div role="tablist" aria-label="Demo views" onKeyDown={onTabKeyDown} className="flex flex-wrap gap-2">
+        <div role="tablist" aria-label="Demo views" onKeyDown={onTabKeyDown} className="wx-tabs">
           {CONSOLE_TABS.map(t => (
             <button
               key={t.id}
@@ -91,22 +101,19 @@ export const DemoConsole: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) =>
               aria-controls={`${baseId}-panel`}
               tabIndex={t.id === state.activeMode ? 0 : -1}
               onClick={() => dispatch({ type: 'SELECT_TAB', tab: t.id })}
-              className={`min-h-[44px] px-3 font-mono text-xs font-bold uppercase cursor-pointer ${
-                t.id === state.activeMode ? 'text-[var(--wx-ignite-text)] underline underline-offset-8' : 'text-[var(--obs-ink-muted)]'
-              }`}
             >
-              {t.label}
+              <span aria-hidden>{t.code}</span> {t.label}
             </button>
           ))}
         </div>
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+      <div className="wx-callout">
         <p className="text-[var(--obs-ink-secondary)]">
-          {state.build.matched ? hints[state.build.target] : 'Link two skills above to shape this demo.'}
+          {state.build.matched ? hints[state.build.target] : 'Choose a quest, run a focus sprint or build a streak.'}
         </p>
-        <output aria-live="polite" className="font-mono font-bold text-[var(--wx-ignite-text)]">{message}</output>
+        <output key={message} aria-live="polite">{message}</output>
       </div>
-      <div id={`${baseId}-panel`} role="tabpanel" aria-labelledby={`${baseId}-tab-${state.activeMode}`} className="relative min-h-[296px]">
+      <div id={`${baseId}-panel`} role="tabpanel" aria-labelledby={`${baseId}-tab-${state.activeMode}`} className="wx-console-mode">
         {state.activeMode === 'planner' && (
           <PlannerMode
             baseId={baseId}
@@ -133,7 +140,7 @@ export const DemoConsole: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) =>
           <HabitsMode habits={state.habits} reducedMotion={reducedMotion} onToggleHabit={habitId => dispatch({ type: 'TOGGLE_HABIT', habitId })} />
         )}
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="wx-console-foot">
         <span className="text-sm text-[var(--obs-ink-muted)]">Demo only. Your new local workspace starts empty.</span>
         {state.interacted && (
           <button
@@ -150,7 +157,7 @@ export const DemoConsole: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) =>
           type="button"
           data-testid="demo-enter-workspace"
           onClick={onLaunch}
-          className="rounded-full bg-[var(--wx-ignite)] text-[var(--wx-on-ignite)] active:scale-95 obs-stack-tight inline-flex items-center min-h-[44px] px-6 font-mono text-xs font-bold uppercase tracking-[0.1em] cursor-pointer"
+          className="wx-action obs-stack-tight inline-flex items-center min-h-[44px] px-6 font-mono text-xs font-bold uppercase tracking-[0.1em] cursor-pointer"
         >
           Start fresh <ArrowRight className="w-4 h-4" aria-hidden="true" />
         </button>

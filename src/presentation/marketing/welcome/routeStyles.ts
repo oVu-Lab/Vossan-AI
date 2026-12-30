@@ -1,3 +1,23 @@
+import { resolveThemeColor } from '../../../domain/pwaContracts';
+
+// Public pages don't load the private workspace repository. This module is part
+// of the public entry, so it also restores a hard reload after following a link.
+const THEME_KEY = 'vossan_wx_theme';
+export function applyPublicTheme(dark: boolean, persist = true) {
+  document.documentElement.classList.toggle('dark', dark);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', resolveThemeColor(dark));
+  if (persist) {
+    try { localStorage.setItem(THEME_KEY, dark ? 'dark' : 'light'); } catch { /* memory only */ }
+  }
+}
+
+if (typeof window !== 'undefined' && /^\/(welcome|about|pricing|contact|features|legal)(?:\/|$)/.test(window.location?.pathname)) {
+  try {
+    const value = localStorage.getItem(THEME_KEY);
+    if (value === 'dark' || value === 'light') applyPublicTheme(value === 'dark', false);
+  } catch { /* keep the initial site theme */ }
+}
+
 let welcomeCssPromise: Promise<void> | null = null;
 
 function markFailed(): void {

@@ -1,46 +1,33 @@
 import React, { useRef } from 'react';
-import { ArrowDown } from 'lucide-react';
+import { ArrowDownRight } from 'lucide-react';
 import { CommandCore } from '../../CommandCore';
 import { LaunchCta } from '../../MarketingChrome';
 import { useStageView } from '../stageBridge';
 
-export interface HeroHangarProps {
-  onLaunch: () => void;
-}
+export interface HeroHangarProps { onLaunch: () => void }
 
 export const HeroHangar: React.FC<HeroHangarProps> = ({ onLaunch }) => {
   const stage = useRef<HTMLElement>(null);
   useStageView('heroTrack', stage);
-
   return (
-    <>
-      <section aria-labelledby="hero-title" className="wx-hero" ref={stage}>
-        <header data-testid="hero-anchor-slab" className="wx-title">
-          <p>Personal growth OS</p>
-          <h1 id="hero-title">VOSSAN <em>AI</em></h1>
-        </header>
-        <CommandCore />
+    <section ref={stage} aria-labelledby="hero-title" className="wx-hero">
+      <header className="wx-title" data-testid="hero-anchor-slab">
+        <p className="wx-label">Personal growth OS</p>
+        <h1 id="hero-title">Break<br />limits<span>.</span></h1>
+        <p className="wx-intro">Build a streak. Lock in your focus.<br />Turn real progress into XP.</p>
         <div className="wx-actions">
-          <LaunchCta
-            onLaunch={onLaunch}
-            label="Launch Vossan"
-            size="lg"
-            focalSweep
-            testId="welcome-launch"
-            className="wx-start"
-          />
-          <a href="#demo" data-testid="hero-try-live">Play demo <ArrowDown size={17} aria-hidden /></a>
-          <p>Demo XP stays here. Your local workspace starts empty.</p>
+          <LaunchCta onLaunch={onLaunch} label="Launch Vossan" size="lg" focalSweep
+            testId="welcome-launch" className="wx-start" />
+          <a href="#demo" data-testid="hero-try-live">Play demo <ArrowDownRight size={18} aria-hidden /></a>
         </div>
-      </section>
-      <aside data-testid="hero-outcomes-row" className="wx-traits" aria-label="Workspace benefits">
-        <span>Local by default</span>
-        <span>Bring your own AI key</span>
-        <span>Optional encrypted sync</span>
-        <span>Free &amp; open source</span>
-        <a href="#modules">Explore modules ↓</a>
-      </aside>
-    </>
+      </header>
+      <div className="wx-gate" aria-hidden="true" />
+      <CommandCore />
+      <div className="wx-caption" data-testid="hero-outcomes-row">
+        <span>Demo XP stays here. Your local workspace starts empty.</span>
+        <a href="#modules">Explore modules <ArrowDownRight size={15} aria-hidden /></a>
+      </div>
+    </section>
   );
 };
 

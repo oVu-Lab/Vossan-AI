@@ -109,7 +109,7 @@ export const PlannerMode: React.FC<PlannerModeProps> = ({
   };
 
   return (
-    <div className="obs-stack-module grid lg:grid-cols-12 items-stretch">
+    <div className="wx-playspace grid lg:grid-cols-12 items-stretch">
       <div className="obs-stack-group min-w-0 lg:col-span-7 flex flex-col">
         <div className="obs-stack-group flex flex-wrap items-center justify-between gap-2">
           <div className="obs-stack-tight flex items-baseline">
@@ -152,7 +152,7 @@ export const PlannerMode: React.FC<PlannerModeProps> = ({
               placeholder="Write a task and press Enter…"
               className="min-w-0 min-h-[44px] flex-1 bg-transparent px-1 text-sm text-[var(--obs-ink)] placeholder:text-[var(--obs-ink-muted)] focus:outline-none"
             />
-            <button type="submit" className="rounded-full bg-[var(--wx-ignite)] text-[var(--wx-on-ignite)] active:scale-95 px-4 min-h-[44px] font-mono text-xs font-bold uppercase tracking-[0.1em] cursor-pointer">
+            <button type="submit" className="wx-action px-4 min-h-[44px] font-mono text-xs font-bold uppercase tracking-[0.1em] cursor-pointer">
               <span>Add</span>
             </button>
           </form>
@@ -164,7 +164,7 @@ export const PlannerMode: React.FC<PlannerModeProps> = ({
               key={task.id}
               data-testid={`demo-task-row-${task.id}`}
               data-done={task.done ? 'true' : 'false'}
-              className="relative flex items-center justify-between gap-3 py-3 pl-7 pr-2"
+              className="relative flex items-center justify-between gap-2 py-2 pl-5 pr-1"
             >
               <span
                 aria-hidden="true"
@@ -177,7 +177,7 @@ export const PlannerMode: React.FC<PlannerModeProps> = ({
                 data-testid={`demo-task-${task.id}`}
                 aria-pressed={task.done}
                 onClick={(e) => onToggleTask(task.id, e.currentTarget)}
-                className="min-h-[44px] flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer group"
+                className="min-h-[44px] flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer group"
               >
                 <span className="hidden sm:inline-block w-11 shrink-0 font-mono text-[11px] tabular-nums text-[var(--obs-ink-muted)]">
                   {task.slot}
@@ -230,7 +230,7 @@ export const PlannerMode: React.FC<PlannerModeProps> = ({
           <canvas
             ref={canvasRef}
             data-testid="planner-prism-canvas"
-            aria-label={`3D stepped obsidian prism array showing ${doneTasks} of ${tasks.length} tasks elevated`}
+            aria-label={`Quest fins. ${doneTasks} of ${tasks.length} complete`}
             className="block w-full h-full"
           />
         </div>
@@ -239,7 +239,7 @@ export const PlannerMode: React.FC<PlannerModeProps> = ({
             UP NEXT
           </span>
           <div className="flex items-baseline justify-between gap-2">
-            <span className="text-sm font-semibold text-[var(--obs-ink)] truncate">
+            <span className="min-w-0 text-sm font-semibold text-[var(--obs-ink)] truncate">
               {nextArmedTask?.title ?? focusTaskTitle}
             </span>
             <span className="font-mono text-xs tabular-nums text-[var(--obs-accent)] shrink-0">
