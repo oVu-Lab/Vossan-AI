@@ -82,7 +82,7 @@ void main() {
     vec2 nrm = vec2(-dir.y, dir.x);
     px = ctr + dir * position.x * a_shape.x * (1.0 - 0.35 * age) + nrm * position.y * a_shape.z;
   } else if (kind == 3) {
-    float maxR = min(220.0, 0.39 * min(u_css.x, u_css.y));
+    float maxR = mix(1., 1.42, vCoherence) * min(220.0, 0.39 * min(u_css.x, u_css.y));
     float rad = mix(12.0, maxR, 1.0 - pow(1.0 - age, 3.0)) + 10.0;
     px = a_p01.xy + position * rad;
   }
@@ -111,6 +111,7 @@ uniform float u_darkMix;
 uniform float u_phase;
 uniform vec4 u_clip;
 uniform float u_feather;
+uniform vec3 u_dial;
 
 out vec4 fragColor;
 
@@ -125,7 +126,7 @@ vec4 premul(vec3 c, float a) {
 
 vec4 wave(vec2 p, vec2 o, float t, vec3 rgb) {
   vec2 v = p - o;
-  float radius = mix(12.0, min(220.0, 0.39 * min(u_css.x, u_css.y)), 1.0 - pow(1.0 - t, 3.0));
+  float radius = mix(12.0, mix(1., 1.42, vCoherence) * min(220.0, 0.39 * min(u_css.x, u_css.y)), 1.0 - pow(1.0 - t, 3.0));
   float gate = smoothstep(-0.35, 0.35, dot(v / max(length(v), 0.001), vec2(0.8, -0.6)));
   float a = 0.72 * band(length(v) - radius, 1.2) * gate * (1.0 - t);
   return premul(rgb, a);
@@ -134,6 +135,8 @@ vec4 wave(vec2 p, vec2 o, float t, vec3 rgb) {
 void main() {
   vec2 g = min(vScreen - u_clip.xy, u_clip.zw - vScreen);
   float gate = smoothstep(0.0, max(u_feather, 0.001), min(g.x, g.y));
+  // Keep moving particles outside the target name and its live resource readout.
+  if (u_dial.z > 0.) gate *= smoothstep(.113, .135, length(vScreen - u_dial.xy) / u_dial.z);
   if (gate <= 0.001) discard;
 
   int kind = int(floor(vKind + 0.5));

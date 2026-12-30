@@ -1,10 +1,10 @@
 /**
- * Singleton session store unifying Hero Make Room board and #demo console.
+ * Singleton session store unifying the skill ring and #demo console.
  * Owns the single deadline timer via welcomeClock.schedule and pushes pure numeric scene state.
  */
 import { welcomeClock } from '../../clock';
 import { setStageSceneState } from '../../stageBridge';
-import { encodeActionMask, project } from './board';
+import { HERO_CHIP_SEEDS } from '../../demoSeed';
 import {
   createInitialDemoState,
   getXpPctFromXp,
@@ -18,7 +18,7 @@ export interface DemoSession {
   getState(): DemoState;
   getLastTransition(): DemoTransition | null;
   subscribe(listener: () => void): () => void;
-  subscribeTransition(listener: (t: DemoTransition) => void): () => void;
+  subscribeTransition(listener: (t: DemoTransition, action: DemoAction) => void): () => void;
   dispatch(action: DemoAction): DemoTransition;
   resetSession(): void;
 }
@@ -26,11 +26,11 @@ export interface DemoSession {
 function computeHabitMask(state: DemoState): [number, number] {
   const doneCount = state.habits.filter((h) => h.done).length;
   const word0 = ((1 << Math.min(18, doneCount * 3)) - 1) >>> 0;
-  return [word0, state.kept ? 1 : 0];
+  return [word0, state.build.matched ? 1 : 0];
 }
 
 function pushSceneState(state: DemoState): void {
-  const proj = project(state.draft.board);
+  const { selected } = state.build;
   const running = state.focus.status === 'running';
   const totalMs = state.focus.kind === 'sprint' ? 3000 : state.focus.presetMin * 60_000;
   const elapsedMs = running && state.focus.focusEndAt !== null
@@ -39,12 +39,10 @@ function pushSceneState(state: DemoState): void {
       ? totalMs
       : 0;
   setStageSceneState({
-    actionMask: encodeActionMask(state.draft.board),
-    cut: state.draft.board.cut,
-    activeSide: state.draft.board.active === 'a' ? 0 : 1,
+    actionMask: HERO_CHIP_SEEDS.reduce((mask, skill, i) =>
+      selected.includes(skill.suffix) ? mask | (1 << i) : mask, 0),
     rehearsalElapsedSec: state.focus.kind === 'sprint' && running ? elapsedMs / 1000 : -1,
-    linksMask: [proj.mask, state.seenEdges],
-    sweep: [running ? Math.min(1, elapsedMs / Math.max(1, totalMs)) : state.focus.status === 'done' ? 1 : 0, state.kept ? 1 : 0],
+    sweep: [running ? Math.min(1, elapsedMs / Math.max(1, totalMs)) : state.focus.status === 'done' ? 1 : 0, state.build.matched ? 1 : 0],
     xpRatio: getXpPctFromXp(state.totalXp) / 100,
     focusCoherence: running ? 1 : state.focus.status === 'done' ? 0.8 : 0,
     habitMask: computeHabitMask(state),
@@ -59,7 +57,7 @@ export function createDemoSession(): DemoSession {
   let visibilityBound = false;
 
   const stateListeners = new Set<() => void>();
-  const txListeners = new Set<(t: DemoTransition) => void>();
+  const txListeners = new Set<(t: DemoTransition, action: DemoAction) => void>();
 
   const clearTimers = (): void => {
     cancelDeadline?.();
@@ -140,8 +138,8 @@ export function createDemoSession(): DemoSession {
       pushSceneState(state);
       for (const l of stateListeners) l();
     }
-    if (changed || tx.result?.rejected) {
-      for (const l of txListeners) l(tx);
+    if (changed || tx.rejected) {
+      for (const l of txListeners) l(tx, action);
     }
     return tx;
   };

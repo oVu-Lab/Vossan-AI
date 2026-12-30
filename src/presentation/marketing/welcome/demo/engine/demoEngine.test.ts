@@ -85,7 +85,6 @@ test('task toggle awards exact 15 XP without allDone bonus, prevents farming, de
   assert.equal(state.totalXp, 6415);
   assert.equal(state.awardedItemXp['task:t1'], 15);
   assert.equal(first.xpEffect?.delta, 15);
-  assert.equal(first.xpEffect?.color, '#00E599');
   assert.equal(first.xpEffect?.forceCeremony, false);
 
   const second = reduceDemoWithEffect(state, { type: 'TOGGLE_TASK', taskId: 't2' });
@@ -96,7 +95,6 @@ test('task toggle awards exact 15 XP without allDone bonus, prevents farming, de
   assert.equal(getRankForLevel(getLevelFromXp(state.totalXp)), 'WAYFINDER');
   assert.equal(state.awardedItemXp['task:t2'], 15);
   assert.equal(second.xpEffect?.delta, 15);
-  assert.equal(second.xpEffect?.color, '#00E599');
   assert.equal(second.xpEffect?.forceCeremony, false);
 
   const undone = reduceDemoWithEffect(state, { type: 'TOGGLE_TASK', taskId: 't2' });
@@ -169,7 +167,7 @@ test('ADD_TASK validates blanks, duplicates, reserved IDs, and grants 0 XP even 
   const dup = demoReducer(added, { type: 'ADD_TASK', id: 't-new', title: 'Duplicate ID' });
   assert.equal(dup.tasks.length, 4);
 
-  const sameTitle = demoReducer(added, { type: 'ADD_TASK', id: 't-spoof', title: 'Draft Q1 learning roadmap' });
+  const sameTitle = demoReducer(added, { type: 'ADD_TASK', id: 't-spoof', title: INITIAL_FOCUS_TASK_TITLE });
   const toggled = reduceDemoWithEffect(sameTitle, { type: 'TOGGLE_TASK', taskId: 't-spoof' });
   assert.equal(toggled.state.totalXp, BASE_TOTAL_XP);
   assert.equal(toggled.xpEffect, null);
@@ -211,7 +209,7 @@ test('FOCUS_HANDOFF, SET_FOCUS_PRESET, millisecond pause (1275->1725ms), and tab
   assert.equal(state.focus.remainingSec, 1500);
 });
 
-test('strict credentialed settlement, bare FOCUS_DONE no-op, sprint+plan atomic fit, REMOVE_KEPT, and RESET epoch+1', () => {
+test('strict clock settlement ignores bare FOCUS_DONE and stale epochs', () => {
   const t0 = 2_000_000;
   let state = createInitialDemoState();
   state = demoReducer(state, { type: 'TOGGLE_FOCUS', now: t0 });
@@ -239,39 +237,37 @@ test('strict credentialed settlement, bare FOCUS_DONE no-op, sprint+plan atomic 
   assert.deepEqual(done.xpEffect, {
     delta: 35,
     forceCeremony: false,
-    color: '#00E599',
     source: 'focus',
   });
+});
 
-  // Draft Run 3s on PF/C yields atomic +75 (focus:slot + plan:fit) and REMOVE_KEPT deducts 40
-  let runState = createInitialDemoState();
-  for (const piece of ['F', 'P', 'C'] as const) {
-    runState = demoReducer(runState, { type: 'EDIT_PIECE', piece });
+test('a linked build plus the first sprint reaches level 13, without manufacturing minutes or extra XP', () => {
+  let state = createInitialDemoState();
+  for (const suffix of ['focus', 'rest']) {
+    state = demoReducer(state, { type: 'PICK_SKILL', suffix });
   }
-  runState = demoReducer(runState, { type: 'RUN_DRAFT', now: 5000 });
-  const settled = reduceDemoWithEffect(runState, {
-    type: 'FOCUS_DONE',
-    now: 8000,
-    epoch: runState.epoch,
-    runId: runState.focus.runId!,
-    revision: runState.revision,
-  });
-  assert.equal(settled.state.totalXp, 6475);
-  assert.equal(settled.state.kept?.toolTitle, 'Recall first');
+  assert.equal(state.totalXp, 6465);
+  state = demoReducer(state, { type: 'START_SPRINT', now: 5000 });
+  const done = {
+    type: 'FOCUS_DONE', epoch: state.epoch, runId: state.focus.runId!, revision: state.revision, now: 8000,
+  } as const;
+  assert.equal(demoReducer(state, { ...done, now: 7999 }), state);
+  assert.equal(demoReducer(state, { ...done, revision: 0 }), state);
+  assert.equal(demoReducer(state, { ...done, runId: 99 }), state);
+  const settled = reduceDemoWithEffect(state, done);
+  assert.equal(settled.xpEffect?.forceCeremony, true);
+  assert.equal(settled.state.totalXp, 6500);
   assert.equal(settled.state.focus.sprintCount, 1);
-
-  const removed = reduceDemoWithEffect(settled.state, { type: 'REMOVE_KEPT' });
-  assert.equal(removed.state.kept, null);
-  assert.equal(removed.state.totalXp, 6435);
-  assert.equal(removed.xpEffect?.source, 'none');
-  assert.equal(removed.xpEffect?.delta, -40);
-
-  const reset = demoReducer(removed.state, { type: 'RESET' });
-  assert.equal(reset.epoch, removed.state.epoch + 1);
+  assert.equal(settled.state.focus.todayMin, INITIAL_FOCUS_TODAY_MIN);
+  assert.equal(settled.state.focus.sessions, INITIAL_FOCUS_SESSIONS);
+  assert.equal(demoReducer(settled.state, done), settled.state);
+  const restart = demoReducer(settled.state, { type: 'START_SPRINT', now: 9000 });
+  const repeated = reduceDemoWithEffect(restart, { type: 'TICK_FOCUS', now: 12000 });
+  assert.equal(repeated.xpEffect, null);
+  assert.equal(repeated.state.totalXp, 6500);
+  const reset = demoReducer(restart, { type: 'RESET' });
+  assert.equal(reset.epoch, restart.epoch + 1);
   assert.equal(reset.totalXp, BASE_TOTAL_XP);
-  assert.equal(reset.kept, null);
-  assert.equal(reset.draft.mode, 'snap');
-  assert.deepEqual(reset.draft.board.a, []);
-  assert.equal(reset.activeMode, removed.state.activeMode);
-  assert.equal(reset.tabDir, removed.state.tabDir);
+  assert.deepEqual(reset.build.selected, []);
+  assert.equal(demoReducer(reset, done), reset);
 });

@@ -73,7 +73,6 @@ export function createPostChain(gl: OGLRenderingContext, opts: PostChainOptions)
     const black = makeTarget(1, 1, { ...c, internalFormat: gl.RGBA8, type: gl.UNSIGNED_BYTE, format: 'rgba8', isHdr: false });
     const targets: RenderTarget[] = [scene, black];
     let extract: RenderTarget | null = null;
-    let half: RenderTarget | null = null;
     let quarter: RenderTarget | null = null;
     let upHalf: RenderTarget | null = null;
     if (withBloom) {
@@ -82,17 +81,16 @@ export function createPostChain(gl: OGLRenderingContext, opts: PostChainOptions)
       const qw = Math.max(1, Math.ceil(w / 4));
       const qh = Math.max(1, Math.ceil(h / 4));
       extract = makeTarget(hw, hh, c);
-      half = makeTarget(hw, hh, c);
       quarter = makeTarget(qw, qh, c);
       upHalf = makeTarget(hw, hh, c);
-      targets.push(extract, half, quarter, upHalf);
+      targets.push(extract, quarter, upHalf);
     }
     const ok = targets.every((t) => verifyTargetComplete(gl, t));
     if (!ok) {
       for (const t of targets) disposeTarget(gl, t);
       return null;
     }
-    return { scene, black, extract, half, quarter, upHalf };
+    return { scene, black, extract, quarter, upHalf };
   };
 
   let set = allocateSet(width, height, caps, bloomEnabled);
@@ -115,7 +113,6 @@ export function createPostChain(gl: OGLRenderingContext, opts: PostChainOptions)
     disposeTarget(gl, set.scene);
     disposeTarget(gl, set.black);
     disposeTarget(gl, set.extract);
-    disposeTarget(gl, set.half);
     disposeTarget(gl, set.quarter);
     disposeTarget(gl, set.upHalf);
     set = null;
@@ -135,8 +132,9 @@ export function createPostChain(gl: OGLRenderingContext, opts: PostChainOptions)
     u_base: { value: [0, 0, 0] as [number, number, number] },
     u_bloomStrength: { value: 0 },
     u_contrastCount: { value: 0 },
-    u_contrastRects: { value: new Float32Array(32) },
-    u_visibleRects: { value: new Float32Array(24) },
+    // OGL resolves GLSL array uniform names ending in [0] only for JS arrays.
+    u_contrastRects: { value: new Array<number>(32).fill(0) },
+    u_visibleRects: { value: new Array<number>(24).fill(0) },
     u_burstOrigin: { value: [0.5, 0.5] as [number, number] },
     u_impactAge: { value: -1 },
     u_impactOn: { value: 0 },
@@ -182,7 +180,7 @@ export function createPostChain(gl: OGLRenderingContext, opts: PostChainOptions)
       const cal = p.darkMix >= 0.5 ? caps.bloom.dark : caps.bloom.light;
       let bloomTex = set.black.texture;
       let strength = 0;
-      if (bloomEnabled && !p.highContrast && set.extract && set.half && set.quarter && set.upHalf) {
+      if (bloomEnabled && !p.highContrast && set.extract && set.quarter && set.upHalf) {
         extractU.tMap.value = set.scene.texture;
         extractU.u_threshold.value = cal.threshold;
         extractU.u_knee.value = cal.knee;
@@ -204,8 +202,8 @@ export function createPostChain(gl: OGLRenderingContext, opts: PostChainOptions)
       compU.u_base.value[0] = p.baseRgb[0]; compU.u_base.value[1] = p.baseRgb[1]; compU.u_base.value[2] = p.baseRgb[2];
       compU.u_bloomStrength.value = strength;
       compU.u_contrastCount.value = p.contrastCount;
-      compU.u_contrastRects.value.set(p.contrastRects);
-      compU.u_visibleRects.value.set(p.visibleRects);
+      Object.assign(compU.u_contrastRects.value, p.contrastRects);
+      Object.assign(compU.u_visibleRects.value, p.visibleRects);
       compU.u_burstOrigin.value[0] = p.burstOrigin[0]; compU.u_burstOrigin.value[1] = p.burstOrigin[1];
       compU.u_impactAge.value = p.impactAgeSec;
       compU.u_impactOn.value = p.impactOn ? 1 : 0;

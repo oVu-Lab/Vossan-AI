@@ -1,111 +1,46 @@
-import React, { useEffect, useRef, useSyncExternalStore } from 'react';
+import React, { useRef } from 'react';
 import { ArrowDown } from 'lucide-react';
 import { CommandCore } from '../../CommandCore';
 import { LaunchCta } from '../../MarketingChrome';
-import { DEFAULT_DEMO_CTA, DEFAULT_DEMO_CTA_MOBILE } from '../demoSeed';
-import { getHeroBoardSnapshot, subscribeHeroBoard } from '../heroSessionState';
-import { requestStageActivation } from '../stageBridge';
-
-const HERO_OUTCOMES: ReadonlyArray<readonly [string, string, string]> = [
-  ['01', 'Private locally', 'Stays on your device'],
-  ['02', 'Zero lock-in', 'Bring your own AI key'],
-  ['03', 'Encrypted sync', 'Optional encrypted sync'],
-  ['04', 'Free forever', 'Free & open source'],
-];
+import { useStageView } from '../stageBridge';
 
 export interface HeroHangarProps {
   onLaunch: () => void;
 }
 
 export const HeroHangar: React.FC<HeroHangarProps> = ({ onLaunch }) => {
-  const launchWrapRef = useRef<HTMLDivElement>(null);
-  const snap = useSyncExternalStore(subscribeHeroBoard, getHeroBoardSnapshot, getHeroBoardSnapshot);
-
-  useEffect(() => {
-    const wrap = launchWrapRef.current;
-    if (!wrap) return;
-    let cancelled = false;
-    let armed = false;
-    let cleanup: (() => void) | undefined;
-
-    const arm = () => {
-      if (armed) return;
-      armed = true;
-      requestStageActivation();
-      const btn = wrap.querySelector<HTMLElement>('[data-testid="welcome-launch"]');
-      if (!btn) return;
-      void import('../fx/welcome-fx')
-        .then((mod) => {
-          if (cancelled) return;
-          cleanup = mod.attachHoldCharge(btn, onLaunch);
-        })
-        .catch(() => {
-          /* Native click launch remains active without lazy hold-charge enhancement */
-        });
-    };
-
-    wrap.addEventListener('pointerdown', arm, { once: true, passive: true });
-    wrap.addEventListener('keydown', arm, { once: true });
-
-    return () => {
-      cancelled = true;
-      wrap.removeEventListener('pointerdown', arm);
-      wrap.removeEventListener('keydown', arm);
-      cleanup?.();
-    };
-  }, [onLaunch]);
-
-  const demoCtaLabel = snap.keptLabel ?? DEFAULT_DEMO_CTA;
-  const demoCtaMobile = snap.keptLabel ?? DEFAULT_DEMO_CTA_MOBILE;
+  const stage = useRef<HTMLElement>(null);
+  useStageView('heroTrack', stage);
 
   return (
-    <section aria-labelledby="hero-title" className="wx-hero">
-      <div className="wx-hero-inner">
-        <header data-testid="hero-anchor-slab" className="wx-hero-header">
-          <h1 id="hero-title" className="wx-hero-h1">
-            VOSSAN AI
-          </h1>
-          <p className="wx-hero-kicker">Personal growth OS</p>
+    <>
+      <section aria-labelledby="hero-title" className="wx-hero" ref={stage}>
+        <header data-testid="hero-anchor-slab" className="wx-title">
+          <p>Personal growth OS</p>
+          <h1 id="hero-title">VOSSAN <em>AI</em></h1>
         </header>
-
-        <ul data-testid="hero-outcomes-row" className="wx-hero-outcomes" aria-label="Core benefits">
-          {HERO_OUTCOMES.map(([idx, label, detail]) => (
-            <li key={idx} className="wx-hero-outcome">
-              <span className="wx-hero-outcome-idx">{idx}</span>
-              <span className="wx-hero-outcome-label">{label}</span>
-              <span className="wx-hero-outcome-detail">{detail}</span>
-            </li>
-          ))}
-        </ul>
-
-        <a href="#modules" className="wx-hero-modules-link">
-          <span className="wx-hero-label-full">Explore 8 workspace modules</span>
-          <span className="wx-hero-label-short">8 modules</span>
-        </a>
-
-        <div data-command-core="true" className="wx-hero-board-slot">
-          <CommandCore poweredOn />
-        </div>
-
-        <div ref={launchWrapRef} className="wx-hero-actions">
+        <CommandCore />
+        <div className="wx-actions">
           <LaunchCta
             onLaunch={onLaunch}
-            label="LAUNCH VOSSAN"
+            label="Launch Vossan"
             size="lg"
             focalSweep
             testId="welcome-launch"
-            className="wx-hero-launch-btn"
+            className="wx-start"
           />
-          <a href="#demo" data-testid="hero-try-live" className="wx-hero-secondary">
-            <span className="wx-hero-label-full">{demoCtaLabel}</span>
-            <span className="wx-hero-label-short">{demoCtaMobile}</span>
-            <ArrowDown className="wx-hero-secondary-icon" aria-hidden="true" />
-          </a>
+          <a href="#demo" data-testid="hero-try-live">Play demo <ArrowDown size={17} aria-hidden /></a>
+          <p>Demo XP stays here. Your local workspace starts empty.</p>
         </div>
-
-        <p className="wx-hero-note">Demo only. A new workspace is empty.</p>
-      </div>
-    </section>
+      </section>
+      <aside data-testid="hero-outcomes-row" className="wx-traits" aria-label="Workspace benefits">
+        <span>Local by default</span>
+        <span>Bring your own AI key</span>
+        <span>Optional encrypted sync</span>
+        <span>Free &amp; open source</span>
+        <a href="#modules">Explore modules ↓</a>
+      </aside>
+    </>
   );
 };
 

@@ -1,13 +1,13 @@
-import React, { Suspense, useCallback, useEffect, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { MarketingLayout } from '../marketing/MarketingChrome';
+import { MarketingLayout } from '../marketing/welcome/sections/MarketingLayout';
 import { Seo } from '../seo/Seo';
 import { buildOrganizationJsonLd, buildSoftwareApplicationJsonLd, buildFaqJsonLd } from '../seo/structuredData';
 import { trackMarketingEvent } from '../marketing/analytics';
 import { ensureWelcomeStylesheet } from '../marketing/welcome/routeStyles';
 import { HeroHangar } from '../marketing/welcome/sections/HeroHangar';
-import { OpeningSequence } from '../marketing/welcome/sections/OpeningSequence';
-import { isStageActivated, requestStageActivation, subscribeStageActivation } from '../marketing/welcome/stageBridge';
+import { mountPulses } from '../marketing/welcome/pulse';
+import { useStageView } from '../marketing/welcome/stageBridge';
 import {
   FaqSection,
   FinalCtaSection,
@@ -19,17 +19,15 @@ import {
   SocialProofSection,
 } from '../marketing/WelcomeSections';
 
-const WelcomeStageHost = React.lazy(() => import('../marketing/welcome/stage/welcome-stage'));
+const WelcomeStageHost = React.lazy(() => import('../marketing/welcome/stage/welcome-stage').catch(() => ({ default: () => <></> })));
 
 let lastLaunchHashKey = '';
 
-function hasVerifyFlag(search: string): boolean {
-  return new URLSearchParams(search).get('wxverify') === '1';
-}
-
 export const WelcomePage: React.FC = () => {
   const location = useLocation();
-  const [stageActive, setStageActive] = useState<boolean>(() => isStageActivated());
+  const [stageActive, setStageActive] = useState(false);
+  const demo = useRef<HTMLDivElement>(null);
+  useStageView('demoPlanner', demo);
 
   const handleLaunch = useCallback(() => {
     trackMarketingEvent('hero_cta_click');
@@ -41,26 +39,14 @@ export const WelcomePage: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    if (hasVerifyFlag(location.search)) {
-      requestStageActivation();
-      setStageActive(true);
-      return;
-    }
-    const unsubStage = subscribeStageActivation(() => setStageActive(true));
-    const onIntent = (e: Event) => {
-      const target = e.target as HTMLElement | null;
-      if (target?.closest?.('[data-command-core], [data-testid="welcome-launch"]')) {
-        requestStageActivation();
-      }
-    };
-    window.addEventListener('pointerdown', onIntent, { passive: true, capture: true });
-    window.addEventListener('keydown', onIntent, { capture: true });
-    return () => {
-      unsubStage();
-      window.removeEventListener('pointerdown', onIntent, true);
-      window.removeEventListener('keydown', onIntent, true);
-    };
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const sync = () => setStageActive(!reduced.matches && new URLSearchParams(location.search).get('vfx') !== 'off');
+    sync();
+    reduced.addEventListener('change', sync);
+    return () => reduced.removeEventListener('change', sync);
   }, [location.search]);
+
+  useEffect(mountPulses, []);
 
   // Hash navigation (#faq, #modules, #demo) + deep link #launch from other public pages.
   useEffect(() => {
@@ -81,7 +67,7 @@ export const WelcomePage: React.FC = () => {
   return (
     <MarketingLayout
       onLaunch={handleLaunch}
-      rootClassName="wx-root"
+      staticMode={!stageActive}
       backdrop={
         <>
           <div aria-hidden="true" className="wx-hero-poster" />
@@ -90,7 +76,6 @@ export const WelcomePage: React.FC = () => {
               <WelcomeStageHost />
             </Suspense>
           )}
-          <OpeningSequence />
         </>
       }
     >
@@ -103,7 +88,7 @@ export const WelcomePage: React.FC = () => {
 
       <HeroHangar onLaunch={handleLaunch} />
 
-      <div className="vossan-cv-auto"><LiveDemoSection onLaunch={handleLaunch} /></div>
+      <div ref={demo} className="vossan-cv-auto"><LiveDemoSection onLaunch={handleLaunch} /></div>
       <div className="vossan-cv-auto"><ModulesSection /></div>
       <div className="vossan-cv-auto"><PrivacySection /></div>
       <div className="vossan-cv-auto"><HowItWorksSection /></div>

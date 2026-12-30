@@ -24,19 +24,19 @@ export function hexToLinear(hex: string): [number, number, number] {
 }
 
 export const DARK_PALETTE: PaletteLinear = {
-  base: hexToLinear('#070A21'),
-  blue: hexToLinear('#2D5BFF'),
-  hot: hexToLinear('#FF4F79'),
-  sun: hexToLinear('#FFD166'),
-  mint: hexToLinear('#2CF2B0'),
+  base: hexToLinear('#090909'),
+  blue: hexToLinear('#FAFAFA'),
+  hot: hexToLinear('#FF5928'),
+  sun: hexToLinear('#FFD093'),
+  mint: hexToLinear('#85FFDA'),
 };
 
 export const LIGHT_PALETTE: PaletteLinear = {
-  base: hexToLinear('#FFFAE8'),
-  blue: hexToLinear('#2339C2'),
-  hot: hexToLinear('#D92652'),
-  sun: hexToLinear('#D98B00'),
-  mint: hexToLinear('#007A57'),
+  base: hexToLinear('#FAF9F6'),
+  blue: hexToLinear('#101010'),
+  hot: hexToLinear('#B12C00'),
+  sun: hexToLinear('#903A00'),
+  mint: hexToLinear('#006348'),
 };
 
 export function mixRgb(
@@ -109,7 +109,7 @@ export function createRelayFieldScene(gl: OGLRenderingContext): RelayFieldScene 
     u_links: { value: [0, 0] as [number, number] },
     u_sweep: { value: [0, 0] as [number, number] },
     u_contrastCount: { value: 0 },
-    u_contrastRects: { value: new Float32Array(32) },
+    u_contrastRects: { value: new Array<number>(32).fill(0) },
   };
   const program = new Program(gl, { vertex: FIELD_VERT, fragment: RELAY_FIELD_FRAG, uniforms, depthTest: false, depthWrite: false, transparent: true });
   const mesh = new Mesh(gl, { geometry, program });
@@ -150,7 +150,7 @@ export function createRelayFieldScene(gl: OGLRenderingContext): RelayFieldScene 
       uniforms.u_links.value[0] = p.state.linksMask[0]; uniforms.u_links.value[1] = p.state.linksMask[1];
       uniforms.u_sweep.value[0] = p.state.sweep[0]; uniforms.u_sweep.value[1] = p.state.sweep[1];
       uniforms.u_contrastCount.value = p.contrastCount;
-      uniforms.u_contrastRects.value.set(p.contrastRects);
+      Object.assign(uniforms.u_contrastRects.value, p.contrastRects);
 
       gl.renderer.enable(gl.SCISSOR_TEST);
       gl.scissor(p.scissor[0], p.scissor[1], p.scissor[2], p.scissor[3]);

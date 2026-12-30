@@ -97,56 +97,122 @@ float gateAt(vec2 p) {
   return smoothstep(0.0, max(u_feather, 0.001), min(g.x, g.y));
 }
 
-vec4 relay(vec2 p) {
-  vec2 xy = p - u_viewRect.xy;
-  float W = max(u_viewRect.z, 1.0);
-  float H = max(u_viewRect.w, 1.0);
-  float cut = u_layout.x;
-  float gap = u_layout.y;
-  float pitch = max((W - gap) / 5.0, 1.0);
-  float seam = cut * pitch;
-  float side = step(seam + 0.5 * gap, xy.x);
-  float flatX = xy.x - side * gap;
-  float j = clamp(flatX / pitch, 0.0, 4.99999);
-  int i = int(floor(j));
-  int k = cellAt(i);
-  float s = sat(side < 0.5 ? j / max(cut, 0.001) : (j - cut) / max(5.0 - cut, 0.001));
-  float signY = mix(1.0, -1.0, side);
-  float breathe = 0.018 * sin(6.2831853 * u_time / 5.6) * u_motion;
-  float crest = sin(3.14159265 * s);
-  float tip = (s - 0.5) * 2.0;
-  float bend = u_links.y == 3 ? 0.105 : (u_links.y == 6 ? -0.075 : (u_links.y == 5 ? 0.088 : 0.048));
-  float small = 1.0 - step(768.0, u_css.x);
-  float baseline = mix(0.565, 0.643, small);
-  float amp = mix(1.0, 0.36, small);
-  float center = H * (baseline + amp * (signY * (0.055 - bend * crest) - 0.078 * tip + breathe * crest));
-  float faceH = H * (0.176 + 0.062 * crest + 0.035 * u_charge) * mix(1.0, 0.78, small);
-  float dy = xy.y - center;
-  float edgeX = abs(xy.x - seam - 0.5 * gap) - 0.5 * gap;
-  float bevel = edgeX - 0.21255656 * dy * signY;
-  float wing = smoothstep(0.0, 1.25, edgeX) * smoothstep(0.0, 1.25, bevel);
-  float active = 1.0 - step(0.5, abs(side - u_layout.z));
-  float body = band(dy, faceH);
-  float under = band(dy - signY * faceH * 0.79, 0.46 * faceH);
-  float hinge = band(dy + 0.61 * faceH, 0.65);
-  float hand = exp(-20.0 * abs(j - u_sweep.x)) * u_sweep.y;
-  float z = fract(1.75 * j - u_phase);
-  float glint = smoothstep(0.65, 0.91, z) * (1.0 - smoothstep(0.91, 1.0, z));
-  float confirmed = step(0.5, float(u_links.y));
-  vec3 pigment = u_blue;
-  if (k == 3) pigment = mix(pigment, u_hot, 0.20 + 0.52 * confirmed);
-  if (k == 4) pigment = mix(pigment, u_mint, 0.62);
-  if (k == 1) pigment = mix(pigment, u_sun, 0.18 + 0.16 * confirmed);
-  float emptyCell = 1.0 - step(0.5, float(k));
-  float booked = step(0.5, float(u_actionMask));
-  float hole = emptyCell * booked * smoothstep(0.08, 0.14, fract(j)) * (1.0 - smoothstep(0.86, 0.92, fract(j))) * band(dy, 0.55 * faceH);
-  float stripe = 0.62 + 0.30 * body + 0.06 * active + 0.02 * glint * u_heat;
-  vec3 hue = mix(pigment * stripe, vec3(0.72), 0.46 * hinge);
-  hue = mix(hue, u_sun, sat(0.48 * hand + 0.52 * u_win * emptyCell));
-  float a = wing * max(body, 0.84 * under) * (1.0 - hole);
-  return vec4(capPeak(hue, mix(0.85, 0.70, u_darkMix)) * a, a);
+// Analytic fluted torus. All distances are relative to the instrument, not the viewport.
+float filament(float d, float w) {
+  float px = max(fwidth(d), .00045);
+  return 1. - smoothstep(w, w + px, abs(d));
 }
-
+float noise21(vec2 a) {
+  vec3 k = fract(a.xyx * vec3(.1031,.1030,.0973));
+  k += dot(k, k.yzx + 33.33);
+  return fract((k.x + k.y) * k.z);
+}
+// A softbox, a dark flag and a narrow rim light reflected in brushed titanium.
+vec3 studio(vec3 n, float t) {
+  vec3 r = reflect(vec3(0.,0.,-1.),n);
+  float sky = r.y + .32*r.x + .12*sin(4.*r.x+t);
+  float strip = smoothstep(.51,.57,sky) * (.23+.76*exp(-3.*abs(sky-.64)));
+  float bar = smoothstep(-.75,-.71,sky) * (1.-smoothstep(-.71,-.27,sky));
+  float rim = pow(max(0., 1.-abs(sky-.08)), 52.);
+  float key = smoothstep(.76,.81,abs(r.x)) * (.46+.54*r.z);
+  return vec3(.85,.92,1.) * (.005 + .042*pow(.5+.5*r.y,4.) + strip + bar*.55 + rim*.8 + key);
+}
+vec4 relay(vec2 p) {
+  vec2 dim = u_viewRect.zw;
+  vec2 origin = u_viewRect.xy + dim * vec2(.5,.49);
+  float unit = min(dim.y,dim.x*1.52);
+  vec2 q = (p-origin)/unit;
+  float rad = length(q);
+  float a = atan(q.y,q.x);
+  float t = u_time * u_motion * .28;
+  float fire = clamp(u_win,0.,1.);
+  float heat = clamp(u_heat + fire*.37,0.,1.);
+  vec3 ember = vec3(1.,.089,.008);
+  vec3 steel = mix(vec3(.07,.06,.05),vec3(.55,.58,.62),u_darkMix);
+  float dust = noise21(floor(p))-.5;
+  float vignette = exp(-14.*dot(q*vec2(.78,1.45),q*vec2(.78,1.45)));
+  vec3 c = u_base + mix(vec3(-.15),vec3(.018,.019,.021),u_darkMix)*vignette;
+  c += dust*mix(.038,.0014,u_darkMix);
+  float lobe = pow(.5+.5*sin(a*3.-t*2.),4.);
+  float halo = exp(-abs(rad-.208)*34.);
+  c += mix(vec3(.04,-.21,-.29),ember*.22,u_darkMix)*halo*(.23+heat)*(.45+lobe);
+  // Precision indexing on stationary outer race. Keep the display and labels clear.
+  float major = 1.-smoothstep(.021,.045,abs(fract(a*3.819719+.5)-.5));
+  float marks = abs(fract(a*30.55775+.5)-.5);
+  float tick = (1.-smoothstep(.06,.18,marks)) * filament(rad-.252,.002+.004*major);
+  c = mix(c,steel,tick*(.24+.55*major));
+  c = mix(c,steel,filament(rad-.263,.00012)*(.12+.37*lobe));
+  float streak = fract((a+3.14159)*31.831);
+  float seed = noise21(vec2(floor((a+3.14159)*31.831),1.));
+  float mote = .256 + (.044+.19*fire)*pow(seed,2.) + .008*sin(t*4.+seed*33.);
+  float quiet = 1.-smoothstep(.245,.29,abs(q.y));
+  float spark = filament(rad-mote,.0006+.019*fire*seed)*(1.-smoothstep(.01,.16,abs(streak-.5)));
+  float wave = abs(rad-(.215+.24*(1.-fire)));
+  float hit = fire*(.42*exp(-wave*43.) + filament(wave,.0025))*(.22+lobe);
+  vec3 signal = mix(vec3(.02,-.43,-.56),ember,u_darkMix);
+  c += signal*(hit+spark*(.09+1.24*fire))*quiet;
+  float conduction = length(q-(cssPoint(u_activeNodeUv)-origin)/unit);
+  c += signal * heat*.062*exp(-12.*conduction);
+  if(rad>.102 && rad<.29) {
+    vec2 axis = q/rad;
+    vec2 side = vec2(-axis.y,axis.x);
+    float phase = a*3. + t*1.4 + .24*sin(2.*a-t);
+    float middle = .187 + .005*sin(2.*a-t);
+    float dist = rad-middle;
+    // Dark inner rotor and the recessed incandescent track beneath the vanes.
+    float track = abs(dist+.031);
+    float body = 1.-smoothstep(.045,.047,abs(dist));
+    vec3 core = vec3(.009,.011,.013) + .035*pow(.5+.5*sin(phase*2.),3.);
+    core += vec3(.65,.72,.8)*filament(dist+.043,.0005)*(.2+lobe);
+    core += ember*(.15+.6*heat)*exp(-track*140.);
+    core += ember*filament(dist+.031,.002);
+    c = mix(c,core,body);
+    // Three broad helical vanes with narrow rolled edges. Resolve actual occlusion
+    // by height so the far side of each ribbon stays dark under the next.
+    float front = -2.;
+    vec3 surface = c;
+    float coverage = 0.;
+    for(int j=0; j<3; ++j) {
+      float twist = phase + 2.094395*float(j);
+      float s = sin(twist);
+      float h = cos(twist);
+      float thick = .0205+.008*h;
+      float d = (dist-.032*s)/thick;
+      float u = clamp(d,-1.,1.);
+      float z = sqrt(max(0.,1.-u*u));
+      float height = h + z*.52;
+      float edge = pow(abs(u),12.);
+      float slope = .52*u + .47*u*edge + .27*s;
+      vec3 n = normalize(vec3(axis*slope - side*(.58*h*slope+.37*s),.19+.81*z));
+      vec3 metal = studio(n,t)*(.62+.38*h);
+      float grain = noise21(floor(vec2(u*130.,a*23.)));
+      metal *= .92+.14*grain;
+      metal += vec3(.42,.48,.55)*edge*(.24+.76*lobe);
+      float bevel = 1.-smoothstep(.02,.08,abs(u-.80));
+      metal *= 1.-.65*bevel;
+      float seam = abs(u+.83);
+      float glow = (.22+.78*smoothstep(-.4,.45,h))*exp(-seam*6.);
+      metal += ember*glow*(.22+heat*1.25) + ember*fire*.22;
+      metal += (ember+vec3(.13,.035,.003))*(1.-smoothstep(.032,.09,seam))*(.5+.5*h);
+      float cover = 1.-smoothstep(.96,1.02,abs(d));
+      if(cover>0. && height>front) {
+        front = height;
+        surface = metal;
+        coverage = cover;
+      }
+    }
+    c = mix(c,surface,coverage);
+    // A travelling hot edge, visible even against the light theme.
+    float lip = dist + .038 + .009*cos(phase);
+    float fil = filament(lip,.0013);
+    float flux = .25+.75*pow(.5+.5*cos(phase-t*5.),2.);
+    c = mix(c,ember*1.35+vec3(.08,.02,.002),fil*(.55+.45*flux));
+    c += ember*(.19+heat)*flux*exp(-abs(lip)*165.);
+    c += signal*(.08+.28*heat)*exp(-abs(dist+.045)*120.);
+  }
+  c = mix(u_base,c,smoothstep(.10,.144,rad));
+  return vec4(max(vec3(0.),c),1.);
+}
 float habitEdge(vec2 p) {
   vec2 a = p - u_habitsRect.xy;
   float s = (u_habitsRect.z - 24.0) / 7.0;
@@ -170,10 +236,6 @@ void main() {
   float lim = mix(0.85, 0.70, u_darkMix);
   if (u_view == 0) {
     outCol = relay(p);
-  } else if (u_view == 1) {
-    float rail = band(p.y - (u_viewRect.y + u_viewRect.w * 0.5), 1.0);
-    float a = rail * 0.24 * (0.6 + 0.4 * u_xp);
-    outCol = vec4(capPeak(u_blue, lim) * a, a);
   } else if (u_view == 2) {
     vec2 center = u_viewRect.xy + u_viewRect.zw * 0.5;
     float d = abs(p.y - center.y) - (u_viewRect.w * 0.34);

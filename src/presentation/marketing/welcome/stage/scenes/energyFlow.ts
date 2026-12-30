@@ -27,10 +27,11 @@ interface PoolEntry {
 export interface EnergyFlowScene {
   spawnConduit(srcCss: [number, number], dstCss: [number, number], tone: Tone, nowSec: number, durSec?: number): void;
   spawnBurst(originCss: [number, number], tone: Tone, nowSec: number, count: number, isMobile: boolean): void;
-  spawnWave(originCss: [number, number], tone: Tone, nowSec: number): void;
+  spawnWave(originCss: [number, number], tone: Tone, nowSec: number, levelUp: boolean): void;
   hasActive(nowSec: number): boolean;
   render(params: {
     cssW: number; cssH: number; timeSec: number; darkMix: number; phase: number;
+    dial: [number, number, number];
     clipRect: readonly [number, number, number, number];
     scissor: readonly [number, number, number, number];
   }): number;
@@ -79,12 +80,13 @@ export function createEnergyFlowScene(gl: OGLRenderingContext): EnergyFlowScene 
   const uniforms = {
     u_css: { value: [1, 1] as [number, number] },
     u_time: { value: 0 },
+    u_dial: { value: [0, 0, 0] },
     u_darkMix: { value: 1 },
     u_phase: { value: 0 },
     u_clip: { value: [0, 0, 1, 1] as [number, number, number, number] },
     u_feather: { value: 24 },
   };
-  const program = new Program(gl, { vertex: FLOW_VERT, fragment: FLOW_FRAG, uniforms, depthTest: false, depthWrite: false, transparent: true });
+  const program = new Program(gl, { vertex: FLOW_VERT, fragment: FLOW_FRAG, uniforms, depthTest: false, depthWrite: false, transparent: true, cullFace: false });
   const mesh = new Mesh(gl, { geometry, program });
 
   const allocSlot = (kind: number, nowSec: number): PoolEntry => {
@@ -101,7 +103,7 @@ export function createEnergyFlowScene(gl: OGLRenderingContext): EnergyFlowScene 
 
   return {
     spawnConduit(src, dst, tone, nowSec, durSec = 0.42) {
-      const rgb = toneLinear(tone, true);
+      const rgb = toneLinear(tone, document.documentElement.classList.contains('dark'));
       const midX = (src[0] + dst[0]) * 0.5;
       const lift = Math.max(-40, Math.min(40, (src[1] - dst[1]) * 0.25 - 18));
       for (let i = 0; i < 8; i++) {
@@ -109,7 +111,7 @@ export function createEnergyFlowScene(gl: OGLRenderingContext): EnergyFlowScene 
         e.active = true; e.kind = 0; e.birthSec = nowSec; e.durSec = durSec; e.seed = i / 8;
         e.p0x = src[0]; e.p0y = src[1]; e.p1x = midX; e.p1y = src[1] + lift;
         e.p2x = midX; e.p2y = dst[1] + lift; e.p3x = dst[0]; e.p3y = dst[1];
-        e.s0 = i / 8; e.s1 = (i + 1) / 8; e.width = 0.45 + 3.05 * ((i + 1) / 8);
+        e.s0 = i / 8; e.s1 = (i + 1) / 8; e.width = 0.65 + 4.25 * ((i + 1) / 8);
         e.alpha = 0.2 + 0.8 * Math.pow((i + 1) / 8, 2);
         e.r = rgb[0]; e.g = rgb[1]; e.b = rgb[2];
         e.kx = 0; e.ky = 0; e.kg = 0; e.kw = 0;
@@ -119,15 +121,15 @@ export function createEnergyFlowScene(gl: OGLRenderingContext): EnergyFlowScene 
       const cap = isMobile ? 36 : MAX_SPARKS;
       const n = Math.max(0, Math.min(cap, count));
       const baseSeq = seq.nextSeq();
-      const rgb = toneLinear(tone, true);
+      const rgb = toneLinear(tone, document.documentElement.classList.contains('dark'));
       for (let i = 0; i < n; i++) {
         const rng = createDeterministicRng(baseSeq, i);
-        const angle = rng.range(-0.5934, 0.5934) - Math.PI * 0.5;
-        const speed = rng.range(260, 820);
+        const angle = (i + rng.range(-.35, .35)) * Math.PI * 2 / n;
+        const speed = rng.range(520, isMobile ? 910 : 1500);
         const grav = rng.range(240, 560);
-        const len = rng.range(3, 12);
+        const len = rng.range(5, 18);
         const wid = rng.range(1, 2.5);
-        const dur = rng.range(0.18, 0.54);
+        const dur = rng.range(.32, .68);
         const e = allocSlot(2, nowSec);
         e.active = true; e.kind = 2; e.birthSec = nowSec; e.durSec = dur; e.seed = i / Math.max(1, n);
         e.p0x = origin[0]; e.p0y = origin[1]; e.p1x = 0; e.p1y = 0; e.p2x = 0; e.p2y = 0; e.p3x = 0; e.p3y = 0;
@@ -136,13 +138,13 @@ export function createEnergyFlowScene(gl: OGLRenderingContext): EnergyFlowScene 
         e.kx = Math.cos(angle) * speed; e.ky = Math.sin(angle) * speed; e.kg = grav; e.kw = 0;
       }
     },
-    spawnWave(origin, tone, nowSec) {
-      const rgb = toneLinear(tone, true);
+    spawnWave(origin, tone, nowSec, levelUp) {
+      const rgb = toneLinear(tone, document.documentElement.classList.contains('dark'));
       const e = allocSlot(3, nowSec);
-      e.active = true; e.kind = 3; e.birthSec = nowSec; e.durSec = 0.52; e.seed = 0;
+      e.active = true; e.kind = 3; e.birthSec = nowSec; e.durSec = levelUp ? .72 : .52; e.seed = 0;
       e.p0x = origin[0]; e.p0y = origin[1]; e.p1x = 0; e.p1y = 0; e.p2x = 0; e.p2y = 0; e.p3x = 0; e.p3y = 0;
       e.s0 = 0; e.s1 = 1; e.width = 1.2; e.alpha = 0.72;
-      e.r = rgb[0]; e.g = rgb[1]; e.b = rgb[2]; e.kx = 0; e.ky = 0; e.kg = 0; e.kw = 0;
+      e.r = rgb[0]; e.g = rgb[1]; e.b = rgb[2]; e.kx = 0; e.ky = 0; e.kg = 0; e.kw = levelUp ? 1 : 0;
     },
     hasActive(nowSec) {
       for (const e of entries) if (e.active && nowSec >= e.birthSec && nowSec < e.birthSec + e.durSec) return true;
@@ -175,6 +177,7 @@ export function createEnergyFlowScene(gl: OGLRenderingContext): EnergyFlowScene 
       geometry.attributes.a_color.needsUpdate = true;
       geometry.attributes.a_kick.needsUpdate = true;
       uniforms.u_css.value[0] = p.cssW; uniforms.u_css.value[1] = p.cssH;
+      uniforms.u_dial.value = p.dial;
       uniforms.u_time.value = p.timeSec; uniforms.u_darkMix.value = p.darkMix; uniforms.u_phase.value = p.phase;
       uniforms.u_clip.value[0] = p.clipRect[0]; uniforms.u_clip.value[1] = p.clipRect[1];
       uniforms.u_clip.value[2] = p.clipRect[2]; uniforms.u_clip.value[3] = p.clipRect[3];

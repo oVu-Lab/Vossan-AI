@@ -86,16 +86,16 @@ export const HabitsMode: React.FC<HabitsModeProps> = ({ habits, reducedMotion, o
           </span>
         </div>
 
-        <ul className="obs-runway-spine flex flex-col">
+        <ul className="flex flex-col">
           {habits.map((h) => {
             const prior = HABIT_SPARK_HISTORY[h.id] ?? [1, 1, 0, 1, 1, 1];
             const sparks = [...prior, h.done ? 1 : 0];
             return (
-              <li key={h.id} data-done={h.done ? 'true' : 'false'} className="obs-runway-row">
+              <li key={h.id} data-done={h.done ? 'true' : 'false'} className="relative">
                 <span
                   aria-hidden="true"
                   className={`pointer-events-none absolute left-[4px] top-1/2 -translate-y-1/2 w-2 h-2 rotate-45 ${
-                    h.done ? 'bg-[#00E599] shadow-[0_0_8px_rgba(0,229,153,0.65)]' : 'bg-[var(--obs-cobalt)]'
+                    h.done ? 'bg-[var(--obs-emerald)]' : 'bg-[var(--obs-cobalt)]'
                   }`}
                 />
                 <button
@@ -103,15 +103,15 @@ export const HabitsMode: React.FC<HabitsModeProps> = ({ habits, reducedMotion, o
                   data-testid={`demo-habit-${h.id}`}
                   aria-pressed={h.done}
                   onClick={(e) => onToggleHabit(h.id, e.currentTarget)}
-                  className="obs-runway-inner w-full flex items-center justify-between gap-3 py-3 pl-7 pr-2 text-left cursor-pointer"
+                  className="w-full flex items-center justify-between gap-3 py-3 pl-7 pr-2 text-left cursor-pointer"
                 >
                   <span className="flex items-center gap-3 min-w-0">
                     <span
                       aria-hidden="true"
                       data-checked={h.done ? 'true' : 'false'}
-                      className="obs-latch w-5 h-5 shrink-0 inline-flex items-center justify-center"
+                      className="w-5 h-5 shrink-0 inline-flex items-center justify-center"
                     >
-                      {h.done && <Check className="w-3.5 h-3.5 stroke-[2.8] text-[#F4FAFF]" />}
+                      {h.done && <Check className="w-3.5 h-3.5 stroke-[2.8] text-[var(--wx-ink)]" />}
                     </span>
                     <span className="text-sm sm:text-base font-medium text-[var(--obs-ink)] truncate">
                       {h.name}
@@ -123,14 +123,9 @@ export const HabitsMode: React.FC<HabitsModeProps> = ({ habits, reducedMotion, o
                       {sparks.map((on, si) => (
                         <span
                           key={si}
-                          className="block w-[3px] h-[10px]"
-                          style={{
-                            background: on
-                              ? si === 6
-                                ? 'var(--obs-emerald)'
-                                : 'var(--obs-cobalt)'
-                              : 'var(--obs-hairline)',
-                          }}
+                          className={`block w-[3px] h-[10px] ${
+                            !on ? 'bg-[var(--obs-hairline)]' : si === 6 ? 'bg-[var(--obs-emerald)]' : 'bg-[var(--obs-cobalt)]'
+                          }`}
                         />
                       ))}
                     </span>
@@ -147,10 +142,10 @@ export const HabitsMode: React.FC<HabitsModeProps> = ({ habits, reducedMotion, o
         </ul>
       </div>
 
-      <div className="relative lg:col-span-5 lg:border-l lg:border-[var(--obs-hairline)] lg:pl-7 py-1 flex flex-col justify-between gap-4">
+      <div className="relative lg:col-span-5 lg:pl-7 py-1 flex flex-col justify-between gap-4">
         <div className="obs-stack-tight flex items-center justify-between">
           <span className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--obs-accent)]">
-            35-DAY CRYSTAL MATRIX
+            LAST 35 DAYS
           </span>
           <span className="font-mono text-xs font-bold tabular-nums text-[var(--obs-ink)]">
             TODAY · {doneHabits}/{habits.length}

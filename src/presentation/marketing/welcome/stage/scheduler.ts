@@ -22,6 +22,16 @@ import { createRelayFieldScene, DARK_PALETTE, LIGHT_PALETTE, mixRgb, type RelayF
 import { installVerifyDriver, isVerifyMode, type WxVerifyStats } from './verifyDriver';
 import { ViewRegistry } from './viewRegistry';
 
+// OGL also calls setSize from its constructor. Keep presentation entirely in CSS.
+class StageRenderer extends Renderer {
+  override setSize(width: number, height: number) {
+    this.width = width;
+    this.height = height;
+    this.gl.canvas.width = Math.round(width * this.dpr);
+    this.gl.canvas.height = Math.round(height * this.dpr);
+  }
+}
+
 export interface StageSchedulerOptions {
   stageCanvas: HTMLCanvasElement;
   rootElement: HTMLElement;
@@ -75,6 +85,9 @@ export function startStageScheduler(opts: StageSchedulerOptions): StageScheduler
   let rafId = 0;
   let lastSec = 0;
   let lastBreatheSec = -1;
+  let heroVisible = false;
+  let holdUntil = 0;
+  let frozenTime = 0;
   let dirty = true;
   let darkMix = isDarkMode() ? 1 : 0;
   let lastContrastCount = 0;
@@ -111,7 +124,7 @@ export function startStageScheduler(opts: StageSchedulerOptions): StageScheduler
   const getSize = () => {
     const cssW = Math.max(1, window.innerWidth);
     const cssH = Math.max(1, window.innerHeight);
-    const dpr = governor ? governor.dpr : resolved.dpr;
+    const dpr = Math.min(1.5, Math.max(1, governor?.dpr ?? resolved.dpr));
     const isMobile = cssW < 768;
     const bufW = Math.max(1, Math.round(cssW * dpr * resolved.renderScale));
     const bufH = Math.max(1, Math.round(cssH * dpr * resolved.renderScale));
@@ -123,7 +136,7 @@ export function startStageScheduler(opts: StageSchedulerOptions): StageScheduler
     relayField?.dispose(); relayField = null;
     energyFlow?.dispose(); energyFlow = null;
     postChain?.dispose(); postChain = null;
-    if (gl) gl.getExtension('WEBGL_lose_context')?.loseContext();
+    // Do not force context loss on a canvas React may remount in Strict Mode.
     renderer = null; gl = null;
   };
 
@@ -132,8 +145,6 @@ export function startStageScheduler(opts: StageSchedulerOptions): StageScheduler
     const s = getSize();
     renderer.dpr = s.scale;
     renderer.setSize(s.cssW, s.cssH);
-    stageCanvas.style.width = `${s.cssW}px`;
-    stageCanvas.style.height = `${s.cssH}px`;
     postChain.resize(s.bufW, s.bufH, s.bloomEnabled, s.isMobile);
     viewRegistry.remeasure();
     dirty = true;
@@ -141,11 +152,12 @@ export function startStageScheduler(opts: StageSchedulerOptions): StageScheduler
 
   const initGl = (): boolean => {
     try {
-      renderer = new Renderer({
+      renderer = new StageRenderer({
         canvas: stageCanvas, webgl: 2, alpha: true, premultipliedAlpha: true,
         antialias: false, depth: false, stencil: false, powerPreference: 'default',
         preserveDrawingBuffer: verifyMode,
       });
+      if (!renderer.isWebgl2) throw new Error('WebGL2 unavailable');
       gl = renderer.gl;
     } catch {
       applyTier('t0p'); setStageReady(false); opts.onReadyChange?.(false); readyResolve?.();
@@ -157,8 +169,6 @@ export function startStageScheduler(opts: StageSchedulerOptions): StageScheduler
     const s = getSize();
     renderer.dpr = s.scale;
     renderer.setSize(s.cssW, s.cssH);
-    stageCanvas.style.width = `${s.cssW}px`;
-    stageCanvas.style.height = `${s.cssH}px`;
     postChain = createPostChain(gl, { width: s.bufW, height: s.bufH, bloomEnabled: s.bloomEnabled, isMobile: s.isMobile });
     if (!postChain) {
       disposeGl(); applyTier('t0p'); setStageReady(false); opts.onReadyChange?.(false); readyResolve?.();
@@ -190,15 +200,26 @@ export function startStageScheduler(opts: StageSchedulerOptions): StageScheduler
 
     let tris = 0;
     const slots = viewRegistry.getSlotEntries();
+    heroVisible = false;
+    const dial: [number, number, number] = [0, 0, 0];
     for (const item of slots) {
+      // The demo only receives transient XP effects. Keep its text plane clear.
+      if (item.slot === 1) continue;
       const phys = viewRegistry.getViewport(item.rect.id, s.cssW, s.cssH, s.scale, 64);
       if (!phys || !phys.visible) continue;
+      if (item.slot === 0) {
+        heroVisible = true;
+        const [left, top, right, bottom] = phys.clipRect;
+        dial[0] = (left + right) / 2;
+        dial[1] = top + (bottom - top) * .49;
+        dial[2] = Math.min(bottom - top, (right - left) * 1.52);
+      }
       relayField.renderView({
         viewIndex: item.slot,
         viewRect: [phys.clipRect[0], phys.clipRect[1], phys.clipRect[2] - phys.clipRect[0], phys.clipRect[3] - phys.clipRect[1]],
         clipRect: phys.clipRect,
         scissor: [phys.sx, phys.sy, phys.sw, phys.sh],
-        cssW: s.cssW, cssH: s.cssH, timeSec, dtSec, darkMix,
+        cssW: s.cssW, cssH: s.cssH, timeSec: Math.max(0, timeSec - frozenTime + Math.max(0, holdUntil - timeSec)), dtSec: timeSec < holdUntil ? 0 : dtSec, darkMix,
         highContrast: isHighContrast(),
         quality: resolved.tier === 't3' ? 2 : resolved.tier === 't2' ? 1 : 0,
         motion, state, contrastRects: contrast.data, contrastCount: contrast.count,
@@ -208,7 +229,7 @@ export function startStageScheduler(opts: StageSchedulerOptions): StageScheduler
 
     if (energyFlow.hasActive(timeSec)) {
       tris += energyFlow.render({
-        cssW: s.cssW, cssH: s.cssH, timeSec, darkMix, phase: relayField.getPhase(),
+        cssW: s.cssW, cssH: s.cssH, timeSec, darkMix, phase: relayField.getPhase(), dial,
         clipRect: [0, 0, s.cssW, s.cssH],
         scissor: [0, 0, postChain.sceneTarget.width, postChain.sceneTarget.height],
       });
@@ -228,24 +249,25 @@ export function startStageScheduler(opts: StageSchedulerOptions): StageScheduler
   const loop = () => {
     if (disposed || verifyMode) return;
     rafId = requestAnimationFrame(loop);
-    if (document.hidden) return;
+    if (document.hidden || !gl || gl.isContextLost()) return;
     const nowSec = welcomeClock.now() * 0.001;
     const dtSec = lastSec > 0 ? Math.min(0.1, nowSec - lastSec) : 0.0167;
     viewRegistry.tickScroll(nowSec * 1000);
-    const breathing = resolved.tier === 't3' && !isReducedMotion() && nowSec - lastBreatheSec >= 1 / 24;
+    const fps = resolved.isSoftwareRenderer ? 8 : resolved.tier === 't1' ? 12 : resolved.tier === 't2' ? 24 : 30;
+    const breathing = heroVisible && !governor?.demandOnly && !isReducedMotion() && nowSec - lastBreatheSec >= 1 / fps;
     if (!dirty && !energyFlow?.hasActive(nowSec) && !breathing) return;
     if (breathing) lastBreatheSec = nowSec;
     dirty = false;
     const t0 = performance.now();
     renderFrame(nowSec, dtSec);
-    if (governor) {
+    if (governor && resolved.governorEnabled) {
       const res = governor.recordFrame(performance.now() - t0, nowSec * 1000);
       if (res.changed) { resolved = { ...resolved, tier: res.tier, dpr: res.dpr }; applyTier(res.tier); updateSizes(); }
     }
   };
 
   const handleImpact = (evt: StageImpactEvent, atSec?: number) => {
-    if (!energyFlow) return;
+    if (!energyFlow || isReducedMotion() || document.hidden) return;
     const nowSec = atSec ?? welcomeClock.now() * 0.001;
     const cssW = Math.max(1, window.innerWidth);
     const cssH = Math.max(1, window.innerHeight);
@@ -256,10 +278,14 @@ export function startStageScheduler(opts: StageSchedulerOptions): StageScheduler
     const srcCss: [number, number] = [srcUv[0] * cssW, (1 - srcUv[1]) * cssH];
     const dstCss: [number, number] = [dstUv[0] * cssW, (1 - dstUv[1]) * cssH];
     if (evt.kind === 'sparks') {
-      energyFlow.spawnBurst(dstCss, tone, nowSec, resolved.maxSparks, isMobile);
+      const count = evt.intensity === 4 ? resolved.maxSparks : Math.ceil(resolved.maxSparks * .65);
+      energyFlow.spawnBurst(dstCss, tone, nowSec, count, isMobile);
     } else if (evt.kind === 'shockwave') {
-      if (impactGate.triggerWave(nowSec * 1000, isReducedMotion())) energyFlow.spawnWave(dstCss, tone, nowSec);
+      if (impactGate.triggerWave(nowSec * 1000, isReducedMotion())) energyFlow.spawnWave(dstCss, tone, nowSec, evt.intensity === 4);
     } else {
+      const hold = evt.intensity === 4 ? .046 : evt.intensity === 3 ? .034 : .012;
+      holdUntil = nowSec + hold;
+      frozenTime += hold;
       energyFlow.spawnConduit(srcCss, dstCss, tone, nowSec, (evt.durationMs ?? 420) * 0.001);
       if (evt.isT3 && impactGate.triggerImpact({ nowMs: nowSec * 1000, isT3: true, reducedMotion: isReducedMotion(), highContrast: isHighContrast(), frameStable: !governor?.demandOnly })) {
         burstOrigin = [dstUv[0], dstUv[1]];
@@ -271,7 +297,21 @@ export function startStageScheduler(opts: StageSchedulerOptions): StageScheduler
   const onContextLost = (e: Event) => { e.preventDefault(); contextLostCount += 1; setStageReady(false); opts.onReadyChange?.(false); applyTier('t0p'); };
   const onContextRestored = () => { if (contextLostCount > 1) { applyTier('t0p'); return; } initGl(); dirty = true; };
   const onResize = () => updateSizes();
-  const onVisibility = () => { if (!document.hidden) dirty = true; };
+  const markDirty = () => { dirty = true; };
+  const onVisibility = () => { if (document.hidden) energyFlow?.reset(); else markDirty(); };
+  const preferences = new MutationObserver(() => {
+    if (!gl) return;
+    const next = readQuality(getUnmaskedRenderer(gl as unknown as WebGL2RenderingContext));
+    if (next.tier !== resolved.tier) {
+      resolved = next;
+      governor = new QualityGovernor(next);
+      applyTier(next.tier);
+      updateSizes();
+    }
+    markDirty();
+  });
+  preferences.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-wx-vfx'] });
+  window.addEventListener('scroll', markDirty, { passive: true });
   const unsubViews = subscribeStageViews(syncViews);
   const unsubScene = subscribeStageSceneState(() => { dirty = true; });
   const unsubImpact = subscribeStageImpact((evt) => handleImpact(evt));
@@ -301,7 +341,7 @@ export function startStageScheduler(opts: StageSchedulerOptions): StageScheduler
     getTier: () => resolved.tier,
     getContexts: () => (gl ? 1 : 0),
     renderAt: (seconds) => { viewRegistry.remeasure(); renderFrame(seconds, Math.max(0, seconds - lastSec)); },
-    resetState: () => { impactGate.reset(); relayField?.reset(); energyFlow?.reset(); lastSec = 0; dirty = true; },
+    resetState: () => { impactGate.reset(); relayField?.reset(); energyFlow?.reset(); holdUntil = frozenTime = lastSec = 0; dirty = true; },
     setState: (patch) => setCoreState(patch),
     setSceneState: (patch) => setStageSceneState(patch),
     emitImpact: (event, atSeconds) => handleImpact(event, atSeconds),
@@ -314,6 +354,8 @@ export function startStageScheduler(opts: StageSchedulerOptions): StageScheduler
       if (rafId) cancelAnimationFrame(rafId);
       uninstallVerify();
       unsubViews(); unsubScene(); unsubImpact();
+      preferences.disconnect();
+      window.removeEventListener('scroll', markDirty);
       viewRegistry.dispose();
       stageCanvas.removeEventListener('webglcontextlost', onContextLost, false);
       stageCanvas.removeEventListener('webglcontextrestored', onContextRestored, false);

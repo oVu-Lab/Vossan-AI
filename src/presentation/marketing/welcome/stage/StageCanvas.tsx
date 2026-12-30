@@ -6,12 +6,8 @@ export interface StageCanvasProps {
 }
 
 export const StageCanvas: React.FC<StageCanvasProps> = ({ canvasRef, ready }) => (
-  <canvas
-    ref={canvasRef}
-    data-testid="obsidian-prism-backdrop"
-    data-obsidian-backdrop="true"
-    data-stage-ready={ready ? 'true' : 'false'}
-    aria-hidden="true"
-    className="wx-stage-canvas"
-  />
+  <div className="wx-stage-host" aria-hidden="true" data-testid="obsidian-prism-backdrop" data-obsidian-backdrop="true">
+    <canvas ref={canvasRef} data-testid="monolith-canvas"
+      data-stage-ready={ready ? 'true' : 'false'} className="wx-stage-canvas" />
+  </div>
 );

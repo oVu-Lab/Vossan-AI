@@ -66,7 +66,7 @@ export function resolveInitialQuality(env: InitialQualityEnv): ResolvedQuality {
 
   let tier: WxTierCode;
   let dpr: number;
-  let renderScale = 1;
+  const renderScale = 1;
   let governorEnabled: boolean;
   let verifyMode = false;
 
@@ -93,11 +93,11 @@ export function resolveInitialQuality(env: InitialQualityEnv): ResolvedQuality {
     }
     if (isSoftwareRenderer) {
       dpr = 1;
-      renderScale = 0.5;
+      // Preserve one physical sample per CSS pixel; the scheduler lowers cadence instead.
     } else {
       dpr = clampDpr(env.devicePixelRatio);
     }
-    governorEnabled = true;
+    governorEnabled = !isSoftwareRenderer;
   }
 
   return {

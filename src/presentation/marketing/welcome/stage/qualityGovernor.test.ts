@@ -60,7 +60,7 @@ describe('resolveInitialQuality (v5.0)', () => {
     assert.equal(resolveInitialQuality({ search: '', reducedMotion: false, vfxAttr: 'overdrive', hardwareConcurrency: 4, deviceMemory: 4 }).tier, 't1');
     assert.equal(SOFTWARE_RENDERER_RE.test('SwiftShader'), true);
     const sw = resolveInitialQuality({ search: '', reducedMotion: false, vfxAttr: 'overdrive', rendererString: 'SwiftShader', devicePixelRatio: 2 });
-    assert.equal(sw.tier, 't1'); assert.equal(sw.renderScale, 0.5); assert.equal(sw.dpr, 1); assert.equal(sw.governorEnabled, true);
+    assert.equal(sw.tier, 't1'); assert.equal(sw.renderScale, 1); assert.equal(sw.dpr, 1); assert.equal(sw.governorEnabled, false);
   });
 });
 

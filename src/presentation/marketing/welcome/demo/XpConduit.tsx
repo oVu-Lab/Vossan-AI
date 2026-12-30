@@ -1,76 +1,20 @@
 import React from 'react';
-import { getRankForLevel } from './engine/demoEngine';
+import { getLevelFromXp, getRankForLevel, getXpPctFromXp } from './engine/ledger';
 
-interface XpConduitProps {
-  level: number;
-  xpPct: number;
-  trailPct: number;
-  wrapping: boolean;
-  reducedMotion: boolean;
-  xpTargetRef: React.RefObject<HTMLDivElement | null>;
-}
-
-/**
- * Recessed optical XP conduit + level blade (500 XP per level).
- * Preserves data-vfx-xp-target="true" and exact percentage readout.
- */
-export const XpConduit: React.FC<XpConduitProps> = ({
-  level,
-  xpPct,
-  trailPct,
-  wrapping,
-  reducedMotion,
-  xpTargetRef,
-}) => {
-  const formattedPct = Number.isInteger(xpPct) ? String(xpPct) : xpPct.toFixed(1);
+export const XpConduit: React.FC<{ total: number; target: React.RefObject<HTMLDivElement | null> }> = ({ total, target }) => {
+  const level = getLevelFromXp(total);
+  const pct = getXpPctFromXp(total);
   return (
-    <div className="obs-stack-group flex flex-wrap items-center min-w-0">
-      <span
-        data-testid="demo-level-slab"
-        className="obs-index-blade font-mono text-xs font-bold uppercase tracking-[0.14em]"
-      >
-        <span className="obs-index-code">LV {level}</span>
-        <span aria-hidden="true" className="opacity-40">·</span>
-        <span>{getRankForLevel(level)}</span>
+    <div ref={target} data-vfx-xp-target="true" className="flex min-w-0 items-center gap-2 sm:gap-3 whitespace-nowrap font-mono text-xs font-bold tabular-nums">
+      <span data-testid="demo-level-slab" className="text-[var(--obs-ink)]">
+        LV {level} · {getRankForLevel(level)}
       </span>
-
-      <div
-        ref={xpTargetRef}
-        data-vfx-xp-target="true"
-        className="obs-stack-tight flex items-center min-w-[200px] sm:min-w-[250px]"
-      >
-        <div className="obs-xp-conduit relative h-2.5 w-36 sm:w-48 overflow-hidden border border-[var(--wx-ink,currentColor)]">
-          <div
-            data-testid="demo-xp-trail"
-            className="obs-xp-trail absolute inset-y-0 left-0"
-            style={{
-              width: `${trailPct}%`,
-              transition: wrapping || reducedMotion ? 'none' : 'width 160ms ease-out',
-            }}
-          />
-          <div
-            data-testid="demo-xp-fill"
-            className="absolute inset-y-0 left-0"
-            style={{
-              width: `${xpPct}%`,
-              background: 'var(--wx-cobalt, #2D5BFF)',
-              transition: wrapping || reducedMotion ? 'none' : 'width 240ms cubic-bezier(0.16, 1, 0.3, 1)',
-            }}
-          >
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute right-0 inset-y-0 w-[2px] bg-[var(--wx-ink,#12143F)]"
-            />
-          </div>
-          <span aria-hidden="true" className="obs-xp-ticks pointer-events-none absolute inset-0" />
-        </div>
-        <span
-          data-testid="demo-xp-pct"
-          className="font-mono text-xs font-bold tabular-nums text-[var(--obs-cryo)]"
-        >
-          {formattedPct}%
-        </span>
-      </div>
+      <svg className="min-w-0 shrink" width="128" height="6" viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true">
+        <rect data-testid="demo-xp-trail" width="100" height="6" fill="var(--wx-seam)" />
+        <rect data-testid="demo-xp-fill" width={pct} height="6" fill="var(--wx-ignite-text)" />
+      </svg>
+      <span className="text-[var(--obs-ink)]">{total} XP</span>
+      <span data-testid="demo-xp-pct" className="text-[var(--obs-ink-muted)]">{pct}%</span>
     </div>
   );
 };
