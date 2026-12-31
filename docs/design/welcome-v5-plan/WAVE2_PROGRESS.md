@@ -1,44 +1,34 @@
-# Wave 2 (v5.0 R3) Progress Checkpoint
+# Wave 2 · v7.6 最终验证记录
 
-- **Current Phase**: `Done` (`W2-A -> W2-B1 -> W2-B2 -> Verify/Polish` complete; stopped before Wave 3)
-- **Preflight Mode**: `CODE_AND_CI_ONLY` (Node `v22.23.5`, npm `12.2.2`, Chromium `/usr/bin/google-chrome`, `sharp@0.35.5` AVIF OK; Playwright JS package absent — zero install loops)
-- **Prep Base SHA**: `0d7c594bde58e46e4de15624e86d2c1f22961dc9`
-- **W2-A Commit SHA**: `aa7d193e5219057e300d663fc47a74ca399db760`
-- **W2-B1 Commit SHA**: `b000bc3804a49ee3f0e6ac76d54d5f8a62d5884b`
-- **W2-B2 Commit SHA**: `b390deed88bc2baa5d41243bb08c2edf68b346f7`
-- **Last Green Commit SHA**: this Verify/Polish commit (`git log -1 --format=%H`; parent `b390deed88bc2baa5d41243bb08c2edf68b346f7`)
-- **Handoff Status**: `docs/design/welcome-v5-plan/WAVE2_HANDOFF.md` (`[PENDING_LOCAL_VISUAL_AND_POSTER]`)
+PR #49 的运行代码和验证脚本已在 `102537204cd70ee4d7efcdc7fa505fbfa4319763` 完成，分支为 `feat/obsidian-cobalt-mecha`。后续交接提交只更新本目录两份记录。用 `git log -1 --format=%H -- docs/design/welcome-v5-plan/WAVE2_PROGRESS.md` 查询这份记录的提交。
 
-## Bundle Measurements (gzip-9, `BUNDLE_BUDGET_VERBOSE=true npm run build`)
+## 本次修复
 
-| Metric | Baseline (`0d7c594`) | W2-A (`aa7d193`) | W2-B1 (`b000bc3`) | W2-B2 (`b390dee`) | Delta vs Baseline | Delta vs W2-B1 | Gate Limit |
-|---|---:|---:|---:|---:|---:|---:|---|
-| `/welcome` initial JS (bare union) | `164,997 B` (`161.13 KB`) | `158,406 B` (`154.69 KB`) | `158,286 B` (`154.58 KB`) | **`158,634 B` (`154.92 KB`)** | **`-6,363 B`** | **`+348 B`** | `<= 161,701 B` & `<= 158,670 B` (`<= +384 B`) |
-| `/welcome` initial JS (+768 B reserve) | — | `159,174 B` (`155.44 KB`) | `159,054 B` (`155.33 KB`) | **`159,402 B` (`155.67 KB`)** | — | `+348 B` | `<= 162,469 B` (table `<= 162,475 B`) |
-| Margin to internal control `164,352 B` | — | bare `5,946 B` / reserve `5,178 B` | bare `6,066 B` / reserve `5,298 B` | bare **`5,718 B`** / reserve **`4,950 B`** | — | `-348 B` | `>= 1,536 B` |
-| Global CSS (`main-*.css`) | `51,289 B` (`50.09 KB`) | `51,158 B` (`49.96 KB`) | `51,114 B` (`49.92 KB`) | `51,114 B` (`49.92 KB`) | `-175 B` | `0 B` | `<= 55.00 KB` |
-| Route CSS (`welcome-css-*.css`) | `6,316 B` (`6.17 KB`) | `6,330 B` (`6.18 KB`) | `5,792 B` (`5.66 KB`) | `5,792 B` (`5.66 KB`) | `-524 B` | `0 B` | `<= 12.00 KB` target / `<= 14.00 KB` hard |
-| Lazy `welcome-stage` | `38,482 B` (`37.58 KB`) | `30,644 B` (`29.93 KB`) | `30,645 B` (`29.93 KB`) | `30,652 B` (`29.93 KB`) | `-7,830 B` | `+7 B` | `<= 34.00 KB` target / `<= 42.00 KB` hard |
-| Lazy `welcome-fx` | `1,493 B` (`1.46 KB`) | `1,494 B` (`1.46 KB`) | `1,549 B` (`1.51 KB`) | **`5,484 B` (`5.36 KB`)** | `+3,991 B` | `+3,935 B` | `<= 6.00 KB` (`6,144 B`) |
-| Lazy `welcome-demo` (`WelcomeLiveDemo` shim) | `13,350 B` (`13.04 KB`) | `13,344 B` (`13.03 KB`) | `18,410 B` (`17.98 KB`) (`95 B` shim) | `18,409 B` (`17.98 KB`) (`95 B` shim) | `+5,059 B` | `-1 B` | `<= 28.00 KB` |
-| Lazy `welcome-blueprints` | `8,303 B` (`8.11 KB` old) | `10,042 B` (`9.81 KB`) | `10,041 B` (`9.81 KB`) | `10,040 B` (`9.80 KB`) | `+1,737 B` | `-1 B` | `<= 14.00 KB` |
-| `eval` / `new Function` scan | `0` | **`0 hit(s)`** | **`0 hit(s)`** | **`0 hit(s)`** | — | — | `0` |
+- 控制台使用独立、穿透指针的瞬态画布。任务、习惯和专注结算从各自动作位置飞向 XP 槽。首次跨级增加扇形碎片与冲击光刃。演出结束释放画布缓冲。Hero 继续使用原 WebGL2 舞台。
+- XP 主条单调追赶已入账的目标。首次升级在 410 至 580 毫秒保持旧等级的金色满槽，随后从新等级的零点充到剩余进度。标签切换保留结算状态。
+- 断链、回退和拒绝在允许动态时给出 120 毫秒横向衰减和红色边缘反馈。合法更换起手保持正常确认。
+- 三条路线分别记录首次完成。三者共享一个可逆的 65 XP 位。满链锁定未选项并同步切换提示。视差离窗回中，Hero 与演示独立限流，低阶间隔为 80 毫秒。
+- 修正移动端尾屏光刃焦点与四组 SVG 实色标记的描边。
 
-## Gates Passed
+## 实测包体
 
-- `npm run typecheck`: PASS (`exit 0`)
-- `npm run test:architecture`: PASS (`exit 0`)
-- `BUNDLE_BUDGET_VERBOSE=true npm run build`: PASS (`exit 0`)
-- `node e2e/welcome-v5-budget.mjs --gate=W2-B2 --prev-bytes=158286 --parent-manifest=/tmp/vossan-wave2-artifacts/parent-manifest.json`: `BUDGET_GATE_PASS` (`exit 0`)
-- `node --check e2e/welcome-v5-verify.mjs && node e2e/welcome-v5-verify.mjs --help`: PASS (`exit 0`)
-- `npm test`: PASS (`841/841`, `119` suites, `0` fail, `0` skipped)
-- `npm run test:worker`: PASS (`241/241`, `33` suites, `0` fail, `0` skipped)
-- `npm run worker:bundle:check`: PASS (`exit 0`)
-- `npm run worker:config:check:deploy`: PASS (`exit 0`)
-- Protected & §6.1 frozen files diff vs `0d7c594bde58e46e4de15624e86d2c1f22961dc9`: **`PROTECTED_FILES_OK (0 bytes changed)`** & **`FROZEN_FILES_OK (0 bytes changed)`**
+生产构建使用 gzip-9，海报列原始文件大小。运行 `node e2e/welcome-v5-budget.mjs --gate=V7` 得到 `BUDGET_GATE_PASS`。
 
-## Open Deferred Items (`CODE_AND_CI_ONLY`)
+| 资源 | 字节 |
+|---|---:|
+| /welcome 首屏 JS | 159,700 |
+| 全局 CSS | 50,584 |
+| welcome.css | 6,571 |
+| welcome-stage | 31,616 |
+| welcome-demo | 10,986 |
+| WelcomeLiveDemo | 95 |
+| welcome-fx | 3,035 |
+| welcome-blueprints | 3,339 |
+| 暗色 AVIF | 53,614 |
+| 亮色 AVIF | 44,623 |
 
-- See `docs/design/welcome-v5-plan/WAVE2_HANDOFF.md` (`[PENDING_LOCAL_VISUAL_AND_POSTER]`): local Playwright strict-CSP `stepTo` screenshots, 5-breakpoint clearance/hit-target visual audits, deterministic double-replay check, and `1344x184` dual-theme AVIF poster re-capture into `src/presentation/marketing/welcome/fallback/`.
+## 验证结果
 
-STATUS: WAVE2_COMPLETE
+七项 CI 全部退出 0。应用测试 849/849，Worker 测试 241/241。对照 Prep Base `0d7c594bde58e46e4de15624e86d2c1f22961dc9` 得到 `PROTECTED_FILES_OK` 与 `FROZEN_FILES_OK`，改动均为 0 字节。
+
+生产 Matrix 使用隔离 Chromium，六个断点、双主题、60 张实拍、0 项失败。检查了手机首尾屏、模块蓝图、任务与习惯飞线、LV13 冲击与进度条、切换标签及减少动态路径。实拍与报告在本机 `/tmp/vossan-v76-snaps/`，未纳入版本控制。复验说明见 [Wave 2 交接](WAVE2_HANDOFF.md)。
