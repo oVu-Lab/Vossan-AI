@@ -18,7 +18,7 @@ if (flags.help || process.argv.includes('-h')) {
   process.exit(0);
 }
 const root = resolveRepoRoot(flags.root);
-const out = path.resolve(flags['snap-dir'] ?? '/tmp/vossan-v75-snaps');
+const out = path.resolve(flags['snap-dir'] ?? '/tmp/vossan-v76-snaps');
 const mode = flags['posters-only'] ? 'posters' : flags.mode ?? 'core';
 const matrix = mode === 'matrix';
 const require = createRequire(path.join(root, 'package.json'));
@@ -138,6 +138,33 @@ async function jump(page, section, time) {
   await step(page, time);
 }
 
+// Compare actual composited pixels with and without the transparent layer at
+// the same virtual time. A nonempty canvas hidden behind an opaque plate fails.
+async function visibleImpact(page, label) {
+  const overlay = id(page, 'demo-impact');
+  const painted = await snap(page, label);
+  const box = await overlay.boundingBox();
+  if (!box) throw Error('Impact canvas has no layout');
+  const pointer = await overlay.evaluate(el => getComputedStyle(el).pointerEvents);
+  check(pointer === 'none', label + ' intercepted controls');
+  const unpainted = await overlay.evaluate(el => {
+    el.hidden = true;
+  }).then(() => page.screenshot()).finally(() => overlay.evaluate(el => { el.hidden = false; }));
+  const sharp = require('sharp');
+  const { data, info } = await sharp(painted).removeAlpha().raw().toBuffer({ resolveWithObject:true });
+  const baseline = await sharp(unpainted).removeAlpha().raw().toBuffer();
+  let visible = 0;
+  for (let y = Math.max(0, Math.floor(box.y)); y < Math.min(info.height, box.y + box.height); y++) {
+    for (let x = Math.max(0, Math.floor(box.x)); x < Math.min(info.width, box.x + box.width); x++) {
+      const n = (y * info.width + x) * 3;
+      if (Math.max(Math.abs(data[n] - baseline[n]), Math.abs(data[n+1] - baseline[n+1]),
+        Math.abs(data[n+2] - baseline[n+2])) > 32) visible++;
+    }
+  }
+  report.metrics[label] = { visibleImpactPixels: visible };
+  check(visible >= 120, label + ' hidden impact, only ' + visible + ' changed pixels');
+}
+
 async function chain(page, label) {
   const skill = key => id(page, 'core-satellite-' + key);
   const read = id(page, 'armor-vault-readout');
@@ -179,6 +206,13 @@ async function chain(page, label) {
   check(/13/.test(await read.innerText()), label + ' did not reach Lv 13');
   await step(page, 7.78);
   check(await id(page, 'demo-xp-pct').innerText() === '100%', label + ' missed level cap');
+  await visibleImpact(page, label + '-lv13-impact');
+  await id(page, 'demo-tab-habits').click();
+  await step(page, 7.84);
+  check(await id(page, 'demo-xp-pct').innerText() === '100%', label + ' tab interrupted peak');
+  await id(page, 'demo-tab-focus').click();
+  await step(page, 7.95);
+  check(await id(page, 'demo-xp-pct').innerText() === '0%', label + ' new level did not start at zero');
   await step(page, 8.33);
   check(/13/.test(await id(page, 'demo-level-slab').innerText()), label + ' meter did not roll over');
   check(await id(page, 'demo-xp-pct').innerText() === '0%', label + ' meter did not settle');
@@ -195,16 +229,25 @@ async function chain(page, label) {
   await xp(6400);
   for (const tab of ['habits', 'planner']) {
     await id(page, 'demo-tab-' + tab).click();
-    await step(page, 11.65);
+    const at = tab === 'habits' ? 11.65 : 12.55;
+    await step(page, at);
     await snap(page, label + '-' + tab);
     await audit(page, label + '-' + tab);
+    const item = tab === 'habits' ? 'demo-habit-run' : 'demo-task-t1';
+    await id(page, item).click();
+    await step(page, at + .21);
+    await xp(6415);
+    await visibleImpact(page, label + '-' + tab + '-impact');
+    await step(page, at + .64);
+    await id(page, item).click();
+    await xp(6400);
   }
 }
 
 async function sections(page, label) {
   const anchors = ['modules', 'privacy', 'how', 'proof', 'pricing', 'faq', 'launch'];
   for (const [index, section] of anchors.entries()) {
-    await jump(page, section, 12 + index);
+    await jump(page, section, 14 + index);
     if (section === 'modules') {
       await id(page, 'module-card-habits').click();
       await page.locator('[data-testid=modules-active-bay][data-active-module=habits]').waitFor();
@@ -213,12 +256,12 @@ async function sections(page, label) {
       await id(page, 'privacy-mode-e2ee').click();
       check(/Encrypted before upload/i.test(await id(page, 'privacy-mode-status').innerText()), 'Missing E2EE path');
     }
-    await step(page, 12.35 + index);
+    await step(page, 14.35 + index);
     await snap(page, label + '-' + section);
     await audit(page, label + '-' + section);
   }
   await page.evaluate(() => scrollTo({ top:0, behavior:'instant' }));
-  await step(page, 20);
+  await step(page, 22);
   await snap(page, label + '-full', true);
 }
 
@@ -306,6 +349,14 @@ async function viewport(width, height, theme) {
       await step(page, 4);
       await audit(page, label + '-linked', true);
       await snap(page, label + '-linked');
+      const reroute = id(page, 'armor-vault-trigger');
+      check(await reroute.getAttribute('title') === 'Switch route and remove 65 XP' &&
+        await reroute.getAttribute('aria-label') === await reroute.getAttribute('title'), label + ' stale reroute warning');
+      if (width === 390) {
+        await jump(page, 'launch', 5);
+        await snap(page, label + '-launch');
+        await audit(page, label + '-launch');
+      }
     }
     if (width === 1440) {
       await step(page, 1.2);

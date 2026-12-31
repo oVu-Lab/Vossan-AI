@@ -86,7 +86,7 @@ test('new quests retain unique IDs across console subscriptions to the same sess
   assert.equal(session.getState().totalXp, initial.totalXp);
 });
 
-test('negative cues are reserved for a failed release, rewind or mismatched continuation', async () => {
+test('switching leads is neutral while premature release and rewind are blocked', async () => {
   await import('../welcome-demo');
   demoSession.resetSession();
   try {
@@ -97,7 +97,28 @@ test('negative cues are reserved for a failed release, rewind or mismatched cont
         resolve();
       }));
     }
-    assert.deepEqual(result, [[1, true], [1, false], [1, true], [2, false], [3, false], [1, true]]);
+    assert.deepEqual(result, [[1, true], [1, false], [1, false], [2, false], [3, false], [1, true]]);
+  } finally {
+    demoSession.resetSession();
+  }
+});
+
+test('all three first clears signal tier 3, while rebuilding only restores the same slot', async () => {
+  await import('../welcome-demo');
+  demoSession.resetSession();
+  const pick = (skill: string) => new Promise<number>(resolve => pickSkill(skill, resolve));
+  try {
+    for (const [lead, next] of [['focus','habits'], ['habits','level'], ['level','focus']]) {
+      await pick(lead);
+      await pick(next);
+      assert.equal(await pick('rest'), 3);
+      assert.equal(getHeroBoardSnapshot().xp, 6465);
+      await pick('rest');
+      assert.equal(await pick('rest'), 2);
+      assert.equal(getHeroBoardSnapshot().xp, 6465);
+      await pick(lead);
+      assert.equal(getHeroBoardSnapshot().xp, 6400);
+    }
   } finally {
     demoSession.resetSession();
   }

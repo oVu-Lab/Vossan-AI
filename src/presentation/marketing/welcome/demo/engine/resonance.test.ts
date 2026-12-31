@@ -52,3 +52,32 @@ test('premature surge breaks, a different lead redirects, rewind releases XP and
   assert.equal(cycle.state.totalXp, 6400);
   assert.deepEqual(cycle.state.build, emptyBuild(0));
 });
+
+test('each route celebrates once while all three share the same reversible award', () => {
+  let state = createInitialDemoState();
+  for (const [first, next] of [['level','focus'], ['focus','habits'], ['habits','level']]) {
+    for (const firstTime of [true, false]) {
+      state = demoReducer(demoReducer(state, pick(first)), pick(next));
+      const tx = reduceDemoWithEffect(state, pick('rest'));
+      assert.equal(tx.firstMatch, firstTime);
+      assert.equal(tx.state.totalXp, 6465);
+      assert.deepEqual(tx.state.awardedItemXp, { 'build:link': 65 });
+      state = demoReducer(tx.state, { type: 'CYCLE_TARGET' });
+      assert.equal(state.totalXp, 6400);
+    }
+  }
+  assert.equal(state.completedRoutes, 7);
+  assert.equal(demoReducer(state, { type: 'RESET' }).completedRoutes, 0);
+});
+
+test('a hero level crossing survives tab changes until the next XP transaction or reset', () => {
+  let state = demoReducer(createInitialDemoState(), { type: 'START_SPRINT', now: 0 });
+  state = demoReducer(state, { type:'FOCUS_DONE', now:3000, epoch:state.epoch, revision:state.revision, runId:state.focus.runId! });
+  for (const key of ['level','focus','rest']) state = demoReducer(state, pick(key));
+  assert.equal(state.totalXp, 6500);
+  assert.equal(state.levelCeremony, true);
+  state = demoReducer(state, { type: 'SELECT_TAB', tab: 'habits' });
+  assert.equal(state.levelCeremony, true);
+  assert.equal(demoReducer(state, pick('rest')).levelCeremony, false);
+  assert.equal(demoReducer(state, { type: 'RESET' }).levelCeremony, false);
+});

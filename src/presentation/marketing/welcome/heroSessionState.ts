@@ -11,7 +11,7 @@ function send(suffix: string | null, onResult?: OnResult) {
     const previous = getHeroBoardSnapshot().selected.length;
     const tx = demo.handleSkill(suffix);
     const len = tx.state.build.selected.length;
-    const blocked = tx.state.build.broken || (previous > 0 && len <= previous);
+    const blocked = tx.state.build.broken || len < previous;
     onResult?.(tx.xpEffect?.forceCeremony ? 4 : tx.firstMatch ? 3 : !blocked && len >= 2 ? 2 : 1, blocked);
   };
   if (ready) return run(ready);

@@ -22,6 +22,7 @@ export const CommandCore: React.FC = () => {
   const route = TARGETS[state.target];
   const count = state.selected.length;
   const next = route.steps[count];
+  const reroute = state.matched ? 'Switch route and remove 65 XP' : 'Switch route and clear chain';
   const delta = state.source === 'hero' ? state.delta : 0;
   const hint = state.matched
     ? state.levelUp ? 'LV ' + state.level + ' UNLOCKED' : route.label + (delta > 0 ? ' +' + delta + ' XP' : ' linked')
@@ -47,8 +48,8 @@ export const CommandCore: React.FC = () => {
         <output className="wx-xp" data-testid="armor-vault-readout">
           Lv {state.level} <b>/</b> <span key={state.xp}>{state.xp} XP</span>
         </output>
-        <button type="button" className="wx-reroute" data-testid="armor-vault-trigger" aria-label={state.matched ? "Switch route and remove 65 XP" : "Switch route and clear chain"}
-          title="Switch route and clear chain" onClick={e => activate(e)}>
+        <button type="button" className="wx-reroute" data-testid="armor-vault-trigger" aria-label={reroute}
+          title={reroute} onClick={e => activate(e)}>
           <RotateCcw size={18} aria-hidden />
         </button>
       </div>

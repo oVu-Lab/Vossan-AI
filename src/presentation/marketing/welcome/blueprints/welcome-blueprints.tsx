@@ -37,20 +37,20 @@ function TraceMarks({ index }: { index: number }) {
       </g>;
     case 1:
       return <g fill="currentColor">{Array.from({length: 35}, (_,i) =>
-        <rect key={i} x={458 + i%7*20} y={58 + Math.floor(i/7)*20} width="15" height="15" opacity={.2 + i%6*.15} />)}</g>;
+        <rect stroke="none" key={i} x={458 + i%7*20} y={58 + Math.floor(i/7)*20} width="15" height="15" opacity={.2 + i%6*.15} />)}</g>;
     case 2:
       return <path d="M114 156V94l30 9-30 10M277 117V55l30 9-30 10M446 22V4h34l-12 9 12 9Z" fill="var(--wx-ignite-text)" stroke="currentColor" strokeWidth="2" />;
     case 3:
       return <g fill="currentColor">{[106,162,218,334,390,446].map((x,i) =>
-        <rect key={x} x={x} y={i < 3 ? 98 : 50} width="44" height={i < 3 ? 16 : 52} opacity=".5" />)}</g>;
+        <rect stroke="none" key={x} x={x} y={i < 3 ? 98 : 50} width="44" height={i < 3 ? 16 : 52} opacity=".5" />)}</g>;
     case 4:
       return <path d="M252 14V181M223 28H283M69 157H572" stroke="var(--wx-ignite-text)" strokeDasharray="5 5" strokeWidth="2" />;
     case 5:
       return <g fill="currentColor">{[142,294,446].map((x,i) =>
-        <path key={x} d={`M${x-27} 145l27 -${78+i*13} 27 ${78+i*13}Z`} opacity=".62" />)}</g>;
+        <path stroke="none" key={x} d={`M${x-27} 145l27 -${78+i*13} 27 ${78+i*13}Z`} opacity=".62" />)}</g>;
     case 6:
       return <g fill="var(--wx-ignite-text)">{[60,85,115,92,104,71,52].map((value,i) =>
-        <rect key={i} x={360+i*31} y={158-value} height={value} width="18" opacity=".72" />)}</g>;
+        <rect stroke="none" key={i} x={360+i*31} y={158-value} height={value} width="18" opacity=".72" />)}</g>;
     default:
       return <path d={profiles[index]} transform="translate(0 182) scale(1 -1)" stroke="var(--wx-ignite-text)" strokeWidth="2" strokeDasharray="5 6" />;
   }

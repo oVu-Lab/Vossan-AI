@@ -34,7 +34,8 @@ export function strongestPulse(previous: Pulse | undefined, next: Pulse): Pulse 
 const load = () => import('./fx/welcome-fx');
 let sink: Awaited<ReturnType<typeof load>> | undefined;
 let loading: ReturnType<typeof load> | undefined;
-let pending: Pulse | undefined;
+// The two render surfaces are independent, including during the lazy import.
+const pending = new Map<'hero' | 'demo', Pulse>();
 
 export function preparePulses() {
   if (loading || sink) return;
@@ -43,16 +44,26 @@ export function preparePulses() {
     if (loading !== request) return;
     loading = undefined;
     sink = fx;
-    if (pending?.[1].isConnected) sink.play(...pending);
-    pending = undefined;
+    for (const event of pending.values()) {
+      if (event[1].isConnected) sink.play(...event);
+    }
+    pending.clear();
   }, () => {
-    if (loading === request) loading = pending = undefined;
+    if (loading === request) {
+      loading = undefined;
+      pending.clear();
+    }
   });
+}
+
+export function clearDemoPulse() {
+  pending.delete('demo');
+  sink?.clearDemo();
 }
 
 export function mountPulses() {
   const clear = () => {
-    pending = undefined;
+    pending.clear();
     sink?.clear();
     welcomeAudioPort.mute();
   };
@@ -71,7 +82,8 @@ export function mountPulses() {
 export function pulse(tier: Tier, source: HTMLElement, blocked = false) {
   if (sink) sink.play(tier, source, blocked);
   else {
-    pending = strongestPulse(pending, [tier, source, blocked]);
+    const key = source.closest('#demo') ? 'demo' : 'hero';
+    pending.set(key, strongestPulse(pending.get(key), [tier, source, blocked]));
     preparePulses();
   }
 }

@@ -1,3 +1,4 @@
+import type { Target } from '../demoSeed';
 import type { Tier, Tone } from '../juiceTypes';
 
 export const SIGNALS = {
@@ -9,17 +10,23 @@ export const SIGNALS = {
 
 // Local feedback is never a reward. Only a confirmed tier 3/4 event can spread a wave.
 export function createPulseGate() {
-  let lastWave = -Infinity;
-  let lastPulse = -Infinity;
-  let protectedUntil = -Infinity;
-  return (tier: Tier, atMs: number) => {
-    if (!Number.isFinite(atMs) || atMs < lastPulse) return false;
+  const limits = {
+    hero: { waves: [-Infinity, -Infinity, -Infinity], last: -Infinity, protectedUntil: -Infinity },
+    demo: { waves: [-Infinity], last: -Infinity, protectedUntil: -Infinity },
+  };
+
+  return (tier: Tier, atMs: number, area: keyof typeof limits = 'hero', route: Target = 0) => {
+    const gate = limits[area];
+    if (!Number.isFinite(atMs) || atMs < gate.last) return false;
     if (tier >= 3) {
-      if (atMs - lastWave < 1800) return false;
-      lastWave = atMs;
-      protectedUntil = atMs + SIGNALS[tier].duration;
-    } else if (atMs < protectedUntil || atMs - lastPulse < 150) return false;
-    lastPulse = atMs;
+      // Route discoveries are independent. The WebGL impact gate still caps
+      // physical flashes across all routes, even on rapid rebuilds.
+      const key = area === 'hero' ? route : 0;
+      if (atMs - gate.waves[key] < 1800) return false;
+      gate.waves[key] = atMs;
+      gate.protectedUntil = atMs + SIGNALS[tier].duration;
+    } else if (atMs < gate.protectedUntil || atMs - gate.last < 80) return false;
+    gate.last = atMs;
     return true;
   };
 }

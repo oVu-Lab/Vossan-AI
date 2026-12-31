@@ -40,6 +40,8 @@ export interface DemoState extends Ledger {
   activeMode: ConsoleTabId;
   interacted: boolean;
   build: Build;
+  completedRoutes: number;
+  levelCeremony: boolean;
   epoch: number;
   revision: number;
 }
@@ -135,6 +137,8 @@ export function createInitialDemoState(): DemoState {
     activeMode: 'planner',
     interacted: false,
     build: emptyBuild(),
+    completedRoutes: 0,
+    levelCeremony: false,
     ever: {},
     shown13: false,
     epoch: 1,
@@ -163,9 +167,15 @@ function award(
   itemId?: string,
 ): DemoTransition {
   const result = settle(state, Object.hasOwn(AWARDS, key) ? [[key as AwardKey, active]] : []);
+  // Route discoveries can replay the visual payoff, never mint another XP slot.
+  const route = source === 'link' && active ? 1 << state.build.target : 0;
   return {
-    state: { ...state, ...result.ledger, revision: state.revision + 1, interacted: true },
-    firstMatch: result.firstMatch,
+    state: {
+      ...state, ...result.ledger, revision: state.revision + 1, interacted: true,
+      completedRoutes: state.completedRoutes | route,
+      levelCeremony: result.actual ? result.ceremony : state.levelCeremony,
+    },
+    firstMatch: route !== 0 && (state.completedRoutes & route) === 0,
     xpEffect: result.actual === 0 ? null : {
       delta: result.actual,
       forceCeremony: result.ceremony,

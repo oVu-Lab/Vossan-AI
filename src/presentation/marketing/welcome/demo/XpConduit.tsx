@@ -1,6 +1,6 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { welcomeClock } from '../clock';
-import { getRankForLevel } from './engine/ledger';
+import { getLevelFromXp, getRankForLevel } from './engine/ledger';
 import { meterFrame } from './engine/meter';
 
 interface MeterProps {
@@ -32,7 +32,7 @@ export const XpConduit: React.FC<MeterProps> = ({ total, target, ceremony, reduc
   }, [total, reduced, ceremony]);
 
   return (
-    <div ref={target} data-vfx-xp-target="true" className="wx-meter" data-peak={bar.peak}>
+    <div ref={target} data-vfx-xp-target="true" className="wx-meter" data-peak={bar.peak} data-unlocked={ceremony && bar.level === getLevelFromXp(total)}>
       <span data-testid="demo-level-slab" key={bar.level} title={getRankForLevel(bar.level)}>LV {bar.level}</span>
       <svg width="200" height="12" viewBox="0 0 200 12" preserveAspectRatio="none" aria-hidden>
         <rect width="200" height="12" fill="var(--wx-seam)" />
@@ -43,7 +43,7 @@ export const XpConduit: React.FC<MeterProps> = ({ total, target, ceremony, reduc
         ))}
       </svg>
       <span key={total}>{total} XP</span>
-      <span data-testid="demo-xp-pct">{Math.round(bar.fill)}%</span>
+      <span data-testid="demo-xp-pct">{Math.floor(bar.fill)}%</span>
     </div>
   );
 };

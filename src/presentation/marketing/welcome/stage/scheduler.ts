@@ -117,6 +117,10 @@ export function startStageScheduler(opts: StageSchedulerOptions): StageScheduler
   const fine = window.matchMedia('(pointer: fine)');
   const pointer: [number, number] = [0, 0];
   const aim: [number, number] = [0, 0];
+  const recenter = () => {
+    aim[0] = aim[1] = 0;
+    dirty = true;
+  };
   const steer = (event: PointerEvent) => {
     if (!heroVisible || verifyMode || !fine.matches || preference === 'lite' || isReducedMotion()) return;
     aim[0] = event.clientX / window.innerWidth - .5;
@@ -229,6 +233,11 @@ export function startStageScheduler(opts: StageSchedulerOptions): StageScheduler
       for (let i = 0; i < 2; i++) {
         pointer[i] = parallax ? pointer[i] + (aim[i] - pointer[i]) * blend : 0;
       }
+      if (parallax && Math.hypot(aim[0] - pointer[0], aim[1] - pointer[1]) > .002) {
+        dirty = true;
+      } else if (parallax) {
+        [pointer[0], pointer[1]] = aim;
+      }
       relayField.renderView({
         art: frame.art, pointer,
         clipRect: phys.clipRect,
@@ -326,6 +335,8 @@ export function startStageScheduler(opts: StageSchedulerOptions): StageScheduler
     markDirty();
   });
   preferences.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-wx-vfx'] });
+  document.documentElement.addEventListener('pointerleave', recenter);
+  window.addEventListener('blur', recenter);
   window.addEventListener('pointermove', steer, { passive: true });
   window.addEventListener('scroll', markDirty, { passive: true });
   const unsubViews = subscribeStageViews(syncViews);
@@ -371,6 +382,8 @@ export function startStageScheduler(opts: StageSchedulerOptions): StageScheduler
       uninstallVerify();
       unsubViews(); unsubScene(); unsubImpact();
       preferences.disconnect();
+      document.documentElement.removeEventListener('pointerleave', recenter);
+      window.removeEventListener('blur', recenter);
       window.removeEventListener('pointermove', steer);
       window.removeEventListener('scroll', markDirty);
       viewRegistry.dispose();

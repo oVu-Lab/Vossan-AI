@@ -1,9 +1,11 @@
+import { getHeroBoardSnapshot } from '../heroSnapshot';
 import { bladeFrame } from '../bladeFrame';
 import { isSoundEnabled } from '../../../design-system/sound';
 import { welcomeAudioPort } from '../audioPort';
 import { welcomeClock } from '../clock';
 import type { Tier } from '../juiceTypes';
 import { emitStageImpact, isStageReady, subscribeStageReady, setStageSceneState, type UV } from '../stageBridge';
+import { drawDemoImpact } from './demoImpact';
 import { playCue } from './audioLadder';
 import { createPulseGate, samplePulse, SIGNALS } from './comboEngine';
 import { dampedShakeOffset } from './microChoreography';
@@ -14,7 +16,19 @@ let unseek: (() => void) | undefined;
 let unready: (() => void) | undefined;
 let shake: Animation | undefined;
 
+let stopDemo: (() => void) | undefined;
+
+export function clearDemo() {
+  stopDemo?.();
+  stopDemo = undefined;
+}
+
 export function clear() {
+  clearDemo();
+  clearHero();
+}
+
+function clearHero() {
   cancelAnimationFrame(raf);
   unseek?.();
   unseek = undefined;
@@ -42,9 +56,23 @@ export function play(tier: Tier, source: HTMLElement, blocked = false) {
   const gain = lite ? .25 : pref === 'overdrive' ? 1 : .76;
   if (isSoundEnabled() && !lite) playCue(welcomeAudioPort, tier, at, blocked);
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || new URLSearchParams(location.search).get('vfx') === 'off') return;
+  if (blocked) {
+    if (!lite) source.animate?.([0, -4, 3, -2, 1, 0].map((x, i) => ({
+      translate: x + 'px 0',
+      boxShadow: i === 5 ? 'inset 0 0 transparent' : 'inset 0 0 0 2px #ff4a32',
+    })), { duration: 120, composite: 'add' });
+    return;
+  }
   const hero = source.closest('.wx-hero');
   const meter = source.closest('#demo')?.querySelector('[data-vfx-xp-target="true"]');
-  if (!hero && !meter) {
+  if (meter && tier > 1) {
+    if (!lite && admit(tier, at, 'demo')) {
+      stopDemo?.();
+      stopDemo = drawDemoImpact(source, meter, tier, at);
+    }
+    return;
+  }
+  if (!hero) {
     // Local confirmation must not interrupt a pending reward on the main stage.
     if (!lite) source.animate?.([
       { scale: '.97', boxShadow: 'inset 0 -3px currentColor' },
@@ -53,11 +81,11 @@ export function play(tier: Tier, source: HTMLElement, blocked = false) {
     ], { duration: 210, easing: 'ease-out' });
     return;
   }
-  if (blocked || !admit(tier, at)) return;
-  clear();
+  if (!admit(tier, at, 'hero', getHeroBoardSnapshot().target)) return;
+  clearHero();
   const { hold, travel, duration, tone } = SIGNALS[tier];
   const srcUv = center(source);
-  const dstUv = hero ? hitPoint(hero) : center(meter!);
+  const dstUv = hitPoint(hero);
   const fire = () => {
     if (lite) return;
     emitStageImpact({ kind: 'slash', tone, srcUv, dstUv, durationMs: travel, isT3: tier >= 3, intensity: tier });
@@ -86,7 +114,7 @@ export function play(tier: Tier, source: HTMLElement, blocked = false) {
 
   const draw = (now: number) => {
     const elapsed = now - at;
-    if (elapsed >= (lite ? 190 : duration) || elapsed < 0 || document.hidden) { clear(); return; }
+    if (elapsed >= (lite ? 190 : duration) || elapsed < 0 || document.hidden) { clearHero(); return; }
     const value = samplePulse(tier, elapsed);
     setStageSceneState({ heat: value.heat * gain, winEnvelope: lite ? 0 : value.winEnvelope * gain });
     if (!welcomeClock.isVerifySeeking()) raf = requestAnimationFrame(() => draw(welcomeClock.now()));

@@ -3,7 +3,7 @@ import { useLocation } from 'react-router-dom';
 import { ArrowRight, RotateCcw } from 'lucide-react';
 import { useReducedMotionSafe } from '../../../design-system/motion';
 import { welcomeClock } from '../clock';
-import { armPulse, pulse } from '../pulse';
+import { armPulse, clearDemoPulse, pulse } from '../pulse';
 import { CONSOLE_TABS, getLevelFromXp, nextTaskId, type ConsoleTabId } from './engine/demoEngine';
 import { demoSession } from './engine/demoSession';
 import { XpConduit } from './XpConduit';
@@ -37,23 +37,25 @@ export const DemoConsole: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) =>
   const focusCanvas = useRef<HTMLCanvasElement>(null);
   const tabs = useRef<Partial<Record<ConsoleTabId, HTMLButtonElement | null>>>({});
   const [message, setMessage] = useState('');
-  const [celebrate, setCelebrate] = useState(false);
+  const celebrate = state.levelCeremony;
 
   // Only settled transitions drive rewards. Timer ticks have no audio or animation.
   useEffect(() => demoSession.subscribeTransition((tx, action) => {
-    if (action.type === 'PICK_SKILL' || action.type === 'CYCLE_TARGET') {
-      setCelebrate(false);
+    const hero = action.type === 'PICK_SKILL' || action.type === 'CYCLE_TARGET';
+    if (action.type === 'RESET') {
+      clearDemoPulse();
       setMessage('');
       return;
     }
+    if (hero && !tx.xpEffect) return;
     const timer = action.type === 'TICK_FOCUS' || action.type === 'FOCUS_DONE';
     if (timer && tx.state.focus.status !== 'done') return;
     const el = timer ? focusCanvas.current ?? xpTarget.current : origin.current;
     const { xpEffect: xp } = tx;
-    const blocked = !!tx.rejected || (xp?.delta ?? 0) < 0 || action.type === 'RESET';
-    if (el) pulse(xp?.forceCeremony ? 4 : (xp?.delta ?? 0) > 0 ? 2 : 1, el, blocked);
+    const blocked = !!tx.rejected || (xp?.delta ?? 0) < 0;
+    if (!hero && el) pulse(xp?.forceCeremony ? 4 : (xp?.delta ?? 0) > 0 ? 2 : 1, el, blocked);
     const delta = xp ? `${xp.delta > 0 ? '+' : ''}${xp.delta} XP` : '';
-    setCelebrate(!!xp?.forceCeremony);
+    if (!xp && !tx.rejected && (tx.state.levelCeremony || action.type === 'SELECT_TAB')) return;
     const milestone = xp?.forceCeremony ? `LV ${getLevelFromXp(tx.state.totalXp)} UNLOCKED · ` : '';
     setMessage(tx.rejected ?? (xp ? milestone + delta : timer ? 'Focus complete' : ''));
   }), []);
@@ -83,10 +85,12 @@ export const DemoConsole: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) =>
       data-testid="live-demo-deck"
       data-demo-stage="true"
       data-focus-engaged={state.focus.status === 'running'}
+      onClickCapture={arm}
       onPointerDownCapture={arm}
       onKeyDownCapture={arm}
       className="wx-console" data-level-up={celebrate}
     >
+      <canvas className="wx-demo-impact" data-testid="demo-impact" aria-hidden="true" width="1" height="1" />
       <div className="wx-console-bar">
         <XpConduit total={state.totalXp} target={xpTarget} ceremony={celebrate} reduced={reducedMotion} />
         <div role="tablist" aria-label="Demo views" onKeyDown={onTabKeyDown} className="wx-tabs">

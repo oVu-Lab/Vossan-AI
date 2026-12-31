@@ -25,11 +25,24 @@ test('first match and level hold briefly, then release and settle without residu
 test('a strong event may follow selection immediately, never bypassing the strong-event cooldown', () => {
   const admit = createPulseGate();
   assert.ok(admit(1, 0));
-  assert.equal(admit(2, 80), false);
+  assert.equal(admit(2, 79), false);
+  assert.ok(admit(2, 80));
   assert.ok(admit(3, 90));
   assert.equal(admit(1, 300), false);
+  assert.ok(admit(2, 300, 'demo'));
+  assert.equal(admit(1, 379, 'demo'), false);
+  assert.ok(admit(4, 380, 'demo'));
+  assert.equal(admit(2, 700, 'demo'), false);
   assert.equal(admit(4, 1889), false);
   assert.ok(admit(4, 1890));
   assert.equal(admit(1, 1200), false);
   assert.equal(admit(3, NaN), false);
+});
+
+test('first discoveries on other routes stay eligible inside the prior route cooldown', () => {
+  const admit = createPulseGate();
+  assert.ok(admit(3, 0, 'hero', 1));
+  assert.ok(admit(3, 620, 'hero', 2));
+  assert.ok(admit(3, 1200, 'hero', 0));
+  assert.equal(admit(3, 1280, 'hero', 1), false);
 });
