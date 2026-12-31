@@ -15,7 +15,7 @@ export function drawHabitsCrystalMatrix(
   const palette = dark
     ? ['#182334', '#193b78', '#155de0', '#168fe5', '#50eaff']
     : ['#dde9f6', '#a8d6ff', '#649cff', '#245fff', '#0046ce'];
-  const hot = dark ? '#ff7133' : '#e34c11';
+  const hot = dark ? '#ff8b50' : '#ff7133';
   ctx.save();
   for (let i = 0; i < DEMO_HEATMAP.length; i++) {
     const col = i % 7;
@@ -26,7 +26,7 @@ export function drawHabitsCrystalMatrix(
     const y = 12 + cellH * row;
     const width = cellW - 5;
     const height = cellH - 6;
-    const lift = today ? todayHeight / 10 : heat;
+    const lift = Math.min(6, today ? todayHeight / 10 : heat * 1.4);
     ctx.save();
     ctx.translate(x, y);
     ctx.transform(1, 0, -.1, 1, 0, 0);
@@ -36,11 +36,14 @@ export function drawHabitsCrystalMatrix(
     ctx.fillRect(0, -lift, width, height);
     ctx.fillStyle = dark ? '#ffffff80' : '#ffffffba';
     ctx.fillRect(0, -lift, width, 1.5);
+    ctx.fillStyle = '#06112845';
+    ctx.fillRect(width - 3, 1.5 - lift, 3, height - 1.5);
+    ctx.fillRect(0, height - lift - 3, width, 3);
     if (today) {
       ctx.fillStyle = '#070b14';
       ctx.textAlign = 'center';
-      ctx.font = 'bold 10px monospace';
-      ctx.fillText('NOW', width / 2, height * .5 - lift + 3);
+      ctx.font = 'bold 13px monospace';
+      ctx.fillText('NOW', width / 2, height * .5 - lift + 4, width - 4);
     }
     ctx.restore();
   }

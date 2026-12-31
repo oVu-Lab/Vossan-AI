@@ -17,35 +17,17 @@ in vec2 vUv;
 out vec4 fragColor;
 
 uniform vec2 u_css;
-uniform vec4 u_viewRect;
-uniform vec4 u_habitsRect;
+uniform vec4 u_art;
+uniform vec2 u_pointer;
+uniform float u_steps;
 uniform vec4 u_clip;
 uniform float u_feather;
-uniform int u_view;
-uniform int u_quality;
 uniform float u_time;
 uniform float u_darkMix;
-uniform int u_highContrast;
 uniform vec3 u_base;
-uniform vec3 u_blue;
-uniform vec3 u_hot;
-uniform vec3 u_sun;
-uniform vec3 u_mint;
 uniform float u_heat;
-uniform float u_charge;
-uniform float u_xp;
-uniform float u_focusCoherence;
-uniform float u_phase;
 uniform float u_motion;
 uniform float u_win;
-uniform vec2 u_pointerUv;
-uniform vec2 u_activeNodeUv;
-uniform vec2 u_launchCenter;
-uniform ivec2 u_habitMask;
-uniform int u_actionMask;
-uniform vec4 u_layout;
-uniform ivec2 u_links;
-uniform vec2 u_sweep;
 uniform int u_contrastCount;
 uniform vec4 u_contrastRects[8];
 
@@ -88,7 +70,7 @@ vec3 speed(vec2 p, float t, vec3 tint, float rate) {
   float r = hash21(vec2(id,rate));
   float z = fract(w.x*(.32+2.*r)+t*rate*(r+.45)+r*41.);
   float line = abs(fract(w.y*214.)-.5);
-  return tint * pow(z,9.) * (1.-edge(.04,.38,line)) * step(.66,r);
+  return tint * pow(z,9.) * (1.-edge(.04,.38,line)) * step(.66-.048*u_steps,r);
 }
 // A tapered glass lamina. Local longitudinal and transverse coordinates give
 // a polished bevel, dark internal reflection and an emissive ground edge.
@@ -106,11 +88,12 @@ vec3 blade(vec3 bg, vec2 p, vec2 a, vec2 b, float width, float side,
   float cut = (1.-smoothstep(-px,px,dist))*step(0.,u)*step(u,1.);
   float body = clamp(d,-1.,1.);
   float ridge = abs(body+.44-.26*u);
-  float reflection = .5+.5*sin(12.*body+17.*u+t*1.4);
+  float tilt = dot(u_pointer,vec2(side, .65));
+  float reflection = .5+.5*sin(12.*body+17.*u+t*1.4+tilt*1.35);
   float glass = .055 + .25*reflection*reflection + .39*pow(abs(body),4.);
   glass *= mix(.38,1.,step(.42,body+1.));
   vec3 c = mix(vec3(.002,.004,.011),tint,glass);
-  c += tint * (.22+heat*.27)*exp(-ridge*10.);
+  c += tint * (.22+heat*.37)*exp(-ridge*10.);
   c += mix(tint,vec3(1.),.72)*pow(max(0.,1.-ridge),85.);
   float gleam = .18+.8*pow(.5+.5*cos(14.*u+t*2.),3.);
   float bevel = (1.-smoothstep(.0002,.0025,abs(dist+.0021)));
@@ -123,20 +106,19 @@ vec3 blade(vec3 bg, vec2 p, vec2 a, vec2 b, float width, float side,
   return bg;
 }
 vec4 relay(vec2 p) {
-  vec2 dim = u_viewRect.zw;
-  vec2 uv = (p-u_viewRect.xy)/dim;
-  // Match the mobile poster crop, leaving the first 28% clear for the headline.
-  if(dim.x<=760.) {
-    uv = vec2((uv.x-.5)/1.37+.60,(uv.y-.28)/.365);
-    if(uv.y<=0. || uv.y>=1.) return vec4(u_base,1.);
-  }
-  vec2 v = uv*vec2(1.72249,1.);
+  vec2 screen = (p-u_clip.xy)/(u_clip.zw-u_clip.xy);
+  bool small = u_clip.z-u_clip.x <= 760.;
+  if(small && (screen.y < .28 || screen.y > .645)) return vec4(u_base,1.);
+  vec2 v = (p-u_art.xy)/u_art.w;
   float light = 1.-u_darkMix;
   float t = u_time*u_motion;
   float fire = sat(u_win);
-  float heat = sat(u_heat+fire*.54);
+  float load = u_steps / 3.;
+  float heat = sat(.52*load + u_heat + fire*.54);
   vec2 apex = vec2(1.046,.701);
   vec2 w = v-apex;
+  // Blade tips drift slightly, the shared point of impact remains fixed.
+  v += u_pointer * min(length(w),.9) * .034;
   float k = v.x+.964*v.y;
   vec3 blue = vec3(.002,.11,1.);
   vec3 ice = vec3(.018,.78,1.);
@@ -160,12 +142,11 @@ vec4 relay(vec2 p) {
     vec3 pigment=mix(blue,flame,step(1.83,k));
     c=mix(c,pigment,sat(line*mask*.48));
   }
-  vec3 specks = speed(v,t*.27,ice,1.)+speed(v,t*.38,flame,2.);
+  vec3 specks = speed(v,t*(.27+.13*load),ice,1.)+speed(v,t*(.38+.16*load),flame,2.);
   c += specks*mask*(.48+heat)*u_darkMix;
+  c = mix(c,blue,light*load*mask*.21*specks.b);
   // Cold left wing. Plate tips share a single impact point but shear in depth.
-  vec2 point=apex+vec2(0.,.012*fire);
-  float hover=.005*sin(t*1.23);
-  vec2 a=point+vec2(.002,hover);
+  vec2 a=apex;
   c=blade(c,v,a+vec2(.022,-.018),vec2(.703,.115),.092,1.,blue,t,heat,light);
   c=blade(c,v,a-vec2(.044,.059),vec2(.588,.029),.019,-1.,blue,t+.6,heat,light);
   c=blade(c,v,a-vec2(.051,.095),vec2(.699,.145),.014,-1.,ice,t,heat,light);
@@ -200,7 +181,8 @@ vec4 relay(vec2 p) {
   c=mix(c,u_base,edge(.72,.84,v.y));
   c=mix(c,u_base,1.-edge(.41,.8,v.x));
   c+=grain*mix(.0012,.016,light);
-  if(dim.x<=760.) c=mix(u_base,c,edge(0.,.06,uv.y));
+  if(small) c=mix(u_base,c,edge(.28,.302,screen.y)*(1.-edge(.61,.645,screen.y)));
+  else c=mix(u_base,c,edge(.29,.46,screen.x)*(1.-edge(.73,.83,screen.y)));
   return vec4(max(c,vec3(0.)),1.);
 }
 void main() {
@@ -210,6 +192,6 @@ void main() {
     fragColor = vec4(0.0);
     return;
   }
-  fragColor = u_view == 0 ? relay(p) * gate : vec4(0.);
+  fragColor = relay(p) * gate;
 }
 `;

@@ -10,8 +10,8 @@ const nameOf = (id: Skill) => HERO_CHIP_SEEDS.find(chip => chip.suffix === id)!.
 function activate(e: React.MouseEvent<HTMLButtonElement>, skill?: Skill) {
   armPulse(e.nativeEvent);
   const source = e.currentTarget;
-  const onResult = (tier: 1 | 2 | 3 | 4) => {
-    if (source.isConnected) pulse(tier, source);
+  const onResult = (tier: 1 | 2 | 3 | 4, blocked: boolean) => {
+    if (source.isConnected) pulse(tier, source, blocked);
   };
   if (skill) pickSkill(skill, onResult);
   else cycleTarget(onResult);
@@ -24,7 +24,7 @@ export const CommandCore: React.FC = () => {
   const next = route.steps[count];
   const delta = state.source === 'hero' ? state.delta : 0;
   const hint = state.matched
-    ? (state.levelUp && delta > 0 ? 'Level up!' : route.label) + (delta > 0 ? ' +' + delta + ' XP' : ' linked')
+    ? state.levelUp ? 'LV ' + state.level + ' UNLOCKED' : route.label + (delta > 0 ? ' +' + delta + ' XP' : ' linked')
     : state.broken ? 'Chain broke. Pick a lead.'
     : count === 0 ? 'Choose your lead skill'
     : count === 1 ? nameOf(next) + ' next for ' + route.label
@@ -43,10 +43,11 @@ export const CommandCore: React.FC = () => {
           ))}
         </span>
         <strong className="wx-hint" key={state.revision}>{hint}</strong>
+        {state.matched && <small className="wx-rewind">Surge to unlink (−65 XP)</small>}
         <output className="wx-xp" data-testid="armor-vault-readout">
           Lv {state.level} <b>/</b> <span key={state.xp}>{state.xp} XP</span>
         </output>
-        <button type="button" className="wx-reroute" data-testid="armor-vault-trigger" aria-label="Switch route and clear chain"
+        <button type="button" className="wx-reroute" data-testid="armor-vault-trigger" aria-label={state.matched ? "Switch route and remove 65 XP" : "Switch route and clear chain"}
           title="Switch route and clear chain" onClick={e => activate(e)}>
           <RotateCcw size={18} aria-hidden />
         </button>
@@ -57,6 +58,8 @@ export const CommandCore: React.FC = () => {
           const active = state.selected.includes(skill.suffix);
           return (
             <button type="button" key={skill.suffix} data-next={next === skill.suffix} aria-pressed={active}
+              disabled={state.matched && skill.suffix !== 'rest'}
+              aria-label={state.matched && skill.suffix === 'rest' ? 'Surge, unlink and remove 65 XP' : undefined}
               data-testid={`core-satellite-${skill.suffix}`} onClick={e => activate(e, skill.suffix)}>
               <span data-testid={`core-switch-led-${skill.suffix}`} className="wx-glyph">
                 <Icon size={26} strokeWidth={2} aria-hidden />

@@ -18,7 +18,7 @@ if (flags.help || process.argv.includes('-h')) {
   process.exit(0);
 }
 const root = resolveRepoRoot(flags.root);
-const out = path.resolve(flags['snap-dir'] ?? '/tmp/vossan-v7-snaps');
+const out = path.resolve(flags['snap-dir'] ?? '/tmp/vossan-v75-snaps');
 const mode = flags['posters-only'] ? 'posters' : flags.mode ?? 'core';
 const matrix = mode === 'matrix';
 const require = createRequire(path.join(root, 'package.json'));
@@ -160,6 +160,9 @@ async function chain(page, label) {
   await snap(page, label + '-burst');
   await xp(6465);
   await step(page, 3.8);
+  check(await skill('level').isDisabled(), label + ' accidental change not guarded');
+  check(/Run Overdrive/i.test(await id(page, 'hero-try-live').innerText()), label + ' route CTA missing');
+  await snap(page, label + '-overdrive');
   await skill('rest').click();
   await xp(6400);
   await skill('rest').click();
@@ -174,15 +177,25 @@ async function chain(page, label) {
   await step(page, 7.57);
   await xp(6500);
   check(/13/.test(await read.innerText()), label + ' did not reach Lv 13');
+  await step(page, 7.78);
+  check(await id(page, 'demo-xp-pct').innerText() === '100%', label + ' missed level cap');
+  await step(page, 8.33);
+  check(/13/.test(await id(page, 'demo-level-slab').innerText()), label + ' meter did not roll over');
+  check(await id(page, 'demo-xp-pct').innerText() === '0%', label + ' meter did not settle');
+  const badge = await page.locator('.wx-callout output').evaluate(el => {
+    const style = getComputedStyle(el);
+    return [style.color, style.backgroundColor];
+  });
+  check(badge[0] === 'rgb(7, 11, 20)' && badge[1] !== 'rgba(0, 0, 0, 0)', label + ' badge lost dark ink');
   await snap(page, label + '-lv13');
   await sprint.click();
-  await step(page, 10.7);
+  await step(page, 11.4);
   await xp(6500);
   await id(page, 'demo-reset-btn').click();
   await xp(6400);
   for (const tab of ['habits', 'planner']) {
     await id(page, 'demo-tab-' + tab).click();
-    await step(page, 11);
+    await step(page, 11.65);
     await snap(page, label + '-' + tab);
     await audit(page, label + '-' + tab);
   }
@@ -228,6 +241,19 @@ async function smoke(page) {
 
 async function controls(page, mobile) {
   await open(page, mobile ? '' : '?vfx=off');
+  if (!mobile) {
+    await page.keyboard.press('Tab');
+    for (const name of ['marketing-header-launch', 'welcome-launch']) {
+      const cta = id(page, name);
+      await cta.focus();
+      const inset = await cta.evaluate(el => {
+        const style = getComputedStyle(el.querySelector('.obs-cta-face') ?? el);
+        return el.matches(':focus-visible') && style.outlineStyle === 'solid' &&
+          parseFloat(style.outlineWidth) >= 2 && parseFloat(style.outlineOffset) <= -5;
+      });
+      check(inset, name + ' lacks a visible inset keyboard ring');
+    }
+  }
   const button = mobile ? page.getByRole('button', { name:'Open menu' }) : id(page, 'marketing-vfx-toggle');
   await button.press('Enter');
   const panel = mobile ? '#wx-nav' : '#wx-vfx-menu';
@@ -271,6 +297,16 @@ async function viewport(width, height, theme) {
     if (mode === 'posters') return;
     const first = await snap(page, label + '-idle');
     await audit(page, label, true);
+    if (matrix && width !== 1440) {
+      for (const [i, key] of ['focus','habits','rest'].entries()) {
+        await id(page, 'core-satellite-' + key).click();
+        await page.locator(`.wx-engine[data-steps="${i+1}"]`).waitFor();
+        await step(page, 1.6 + i * .4);
+      }
+      await step(page, 4);
+      await audit(page, label + '-linked', true);
+      await snap(page, label + '-linked');
+    }
     if (width === 1440) {
       await step(page, 1.2);
       check(first.equals(await page.screenshot()), label + ' repeat frame differs');
@@ -291,11 +327,11 @@ const browser = await launchSwiftShaderBrowser(pw, executable.executablePath);
 const server = await startCspStaticServer(root);
 try {
   const dimensions = mode === 'posters' ? [[1440, 900]] : [[1440, 900], [390, 844], [360, 800]];
-  if (matrix) dimensions.push([1280, 720], [1024, 768]);
+  if (matrix) dimensions.push([1280, 720], [1024, 768], [2100, 900]);
   if (mode !== 'posters') await withPage('smoke', 1440, 900, 'dark', smoke);
-  await Promise.all(['dark', 'light'].map(async theme => {
+  for (const theme of ['dark', 'light']) {
     for (const [width, height] of dimensions) await viewport(width, height, theme);
-  }));
+  }
   if (matrix) {
     await withPage('reduced', 360, 800, 'dark', page => controls(page, true), true);
     await withPage('off', 1280, 720, 'dark', page => controls(page, false));

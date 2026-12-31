@@ -1,3 +1,4 @@
+import { bladeFrame } from '../bladeFrame';
 import { Renderer, type OGLRenderingContext } from 'ogl';
 import { welcomeClock } from '../clock';
 import {
@@ -113,7 +114,15 @@ export function startStageScheduler(opts: StageSchedulerOptions): StageScheduler
     root: rootElement,
     onFastScrollChange: (fast) => { setFastScrolling(fast); dirty = true; },
   });
-  const gate = rootElement.querySelector('.wx-gate');
+  const fine = window.matchMedia('(pointer: fine)');
+  const pointer: [number, number] = [0, 0];
+  const aim: [number, number] = [0, 0];
+  const steer = (event: PointerEvent) => {
+    if (!heroVisible || verifyMode || !fine.matches || preference === 'lite' || isReducedMotion()) return;
+    aim[0] = event.clientX / window.innerWidth - .5;
+    aim[1] = event.clientY / window.innerHeight - .5;
+    dirty = true;
+  };
   const syncViews = () => { viewRegistry.setViews(getRegisteredStageViews()); dirty = true; };
   syncViews();
 
@@ -207,26 +216,25 @@ export function startStageScheduler(opts: StageSchedulerOptions): StageScheduler
     const dial: [number, number, number] = [0, 0, 0];
     for (const item of slots) {
       // The demo only receives transient XP effects. Keep its text plane clear.
-      if (item.slot === 1) continue;
+      if (item.slot !== 0) continue;
       const phys = viewRegistry.getViewport(item.rect.id, s.cssW, s.cssH, s.scale, 64);
       if (!phys || !phys.visible) continue;
-      if (item.slot === 0) {
-        heroVisible = true;
-        const [left, top, right, bottom] = phys.clipRect;
-        const r = gate?.getBoundingClientRect();
-        dial[0] = r ? r.left + r.width / 2 : (left + right) / 2;
-        dial[1] = r ? r.top + r.height / 2 : (top + bottom) / 2;
-        dial[2] = r ? Math.min(120, r.width) : 0;
+      heroVisible = true;
+      const [left, top, right, bottom] = phys.clipRect;
+      const frame = bladeFrame({ left, top, width: right - left, height: bottom - top });
+      [dial[0], dial[1]] = frame.apex;
+      dial[2] = frame.radius;
+      const parallax = fine.matches && preference !== 'lite' && motion && !verifyMode;
+      const blend = 1 - Math.exp(-12 * dtSec);
+      for (let i = 0; i < 2; i++) {
+        pointer[i] = parallax ? pointer[i] + (aim[i] - pointer[i]) * blend : 0;
       }
       relayField.renderView({
-        viewIndex: item.slot,
-        viewRect: [phys.clipRect[0], phys.clipRect[1], phys.clipRect[2] - phys.clipRect[0], phys.clipRect[3] - phys.clipRect[1]],
+        art: frame.art, pointer,
         clipRect: phys.clipRect,
         scissor: [phys.sx, phys.sy, phys.sw, phys.sh],
         cssW: s.cssW, cssH: s.cssH, timeSec: Math.max(0, timeSec - frozenTime + Math.max(0, holdUntil - timeSec)), dtSec: timeSec < holdUntil ? 0 : dtSec, darkMix,
-        highContrast: isHighContrast(),
-        quality: resolved.tier === 't3' ? 2 : resolved.tier === 't2' ? 1 : 0,
-        motion, state: { ...state, launchCenter: [dial[0] / s.cssW, 1 - dial[1] / s.cssH] }, contrastRects: contrast.data, contrastCount: contrast.count,
+        motion, state, contrastRects: contrast.data, contrastCount: contrast.count,
       });
       tris += 1;
     }
@@ -318,6 +326,7 @@ export function startStageScheduler(opts: StageSchedulerOptions): StageScheduler
     markDirty();
   });
   preferences.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-wx-vfx'] });
+  window.addEventListener('pointermove', steer, { passive: true });
   window.addEventListener('scroll', markDirty, { passive: true });
   const unsubViews = subscribeStageViews(syncViews);
   const unsubScene = subscribeStageSceneState(() => { dirty = true; });
@@ -362,6 +371,7 @@ export function startStageScheduler(opts: StageSchedulerOptions): StageScheduler
       uninstallVerify();
       unsubViews(); unsubScene(); unsubImpact();
       preferences.disconnect();
+      window.removeEventListener('pointermove', steer);
       window.removeEventListener('scroll', markDirty);
       viewRegistry.dispose();
       stageCanvas.removeEventListener('webglcontextlost', onContextLost, false);

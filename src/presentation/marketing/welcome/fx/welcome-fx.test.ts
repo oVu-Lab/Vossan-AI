@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { welcomeClock } from '../clock';
 import { getStageSceneState, subscribeStageImpact, type StageImpactEvent } from '../stageBridge';
+import { bladeFrame } from '../bladeFrame';
 import { clear, play } from './welcome-fx';
 
 test('a skill selection drives one conduit + wave + burst, clears and respects reduced motion', () => {
@@ -15,9 +16,10 @@ test('a skill selection drives one conduit + wave + burst, clears and respects r
     cancelAnimationFrame() {},
   };
   const saved = Object.getOwnPropertyDescriptors(globalThis);
-  const dial = { getBoundingClientRect: () => ({ left: 440, width: 120, top: 340, height: 120 }) };
+  const rect = { left: 0, width: 1000, top: 64, height: 736 };
+  const { apex } = bladeFrame(rect);
   const source = {
-    closest: (selector: string) => selector === '.wx-hero' ? { querySelector: () => dial } : null,
+    closest: (selector: string) => selector === '.wx-hero' ? { getBoundingClientRect: () => rect } : null,
     getBoundingClientRect: () => ({ left: 700, width: 100, top: 170, height: 60 }),
   } as unknown as HTMLElement;
   try {
@@ -26,12 +28,15 @@ test('a skill selection drives one conduit + wave + burst, clears and respects r
     play(3, source);
     assert.deepEqual(events.map(e => e.kind), ['slash', 'shockwave', 'sparks']);
     assert.deepEqual(events[0].srcUv, [.75, .75]);
-    assert.deepEqual(events[0].dstUv, [.5, .5]);
+    for (const e of events) assert.deepEqual(e.dstUv, [apex[0] / 1000, 1 - apex[1] / 800]);
     welcomeClock.seekVerify(220);
     assert.ok(getStageSceneState().winEnvelope > .5);
     welcomeClock.seekVerify(1100);
     assert.equal(getStageSceneState().heat, 0);
-    assert.deepEqual(getStageSceneState().activeNodeUv, [-1, -1]);
+    let confirmations = 0;
+    play(1, { closest: () => null, animate: () => confirmations++ } as unknown as HTMLElement);
+    assert.equal(confirmations, 1);
+    assert.equal(events.length, 3);
     welcomeClock.seekVerify(2300);
     reduced.matches = true;
     play(4, source);

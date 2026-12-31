@@ -142,7 +142,7 @@ void main() {
   vec2 g = min(vScreen - u_clip.xy, u_clip.zw - vScreen);
   float gate = smoothstep(0.0, max(u_feather, 0.001), min(g.x, g.y));
   // Protect the live gate readout.
-  if (u_dial.z > 0.) gate *= smoothstep(.24, .36, length(vScreen - u_dial.xy) / u_dial.z);
+  if (u_dial.z > 0.) gate *= smoothstep(.65, 1., length(vScreen - u_dial.xy) / u_dial.z);
   if (gate <= 0.001) discard;
 
   int kind = int(floor(vKind + 0.5));

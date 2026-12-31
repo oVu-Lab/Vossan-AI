@@ -48,12 +48,13 @@ export const DemoConsole: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) =>
     }
     const timer = action.type === 'TICK_FOCUS' || action.type === 'FOCUS_DONE';
     if (timer && tx.state.focus.status !== 'done') return;
-    const el = timer ? xpTarget.current : origin.current;
+    const el = timer ? focusCanvas.current ?? xpTarget.current : origin.current;
     const { xpEffect: xp } = tx;
-    if (el) pulse(xp?.forceCeremony ? 4 : (xp?.delta ?? 0) > 0 ? 2 : 1, el);
+    const blocked = !!tx.rejected || (xp?.delta ?? 0) < 0 || action.type === 'RESET';
+    if (el) pulse(xp?.forceCeremony ? 4 : (xp?.delta ?? 0) > 0 ? 2 : 1, el, blocked);
     const delta = xp ? `${xp.delta > 0 ? '+' : ''}${xp.delta} XP` : '';
     setCelebrate(!!xp?.forceCeremony);
-    const milestone = xp?.forceCeremony ? `Level ${getLevelFromXp(tx.state.totalXp)} · ` : '';
+    const milestone = xp?.forceCeremony ? `LV ${getLevelFromXp(tx.state.totalXp)} UNLOCKED · ` : '';
     setMessage(tx.rejected ?? (xp ? milestone + delta : timer ? 'Focus complete' : ''));
   }), []);
 
@@ -87,7 +88,7 @@ export const DemoConsole: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) =>
       className="wx-console" data-level-up={celebrate}
     >
       <div className="wx-console-bar">
-        <XpConduit total={state.totalXp} target={xpTarget} />
+        <XpConduit total={state.totalXp} target={xpTarget} ceremony={celebrate} reduced={reducedMotion} />
         <div role="tablist" aria-label="Demo views" onKeyDown={onTabKeyDown} className="wx-tabs">
           {CONSOLE_TABS.map(t => (
             <button

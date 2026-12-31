@@ -30,7 +30,7 @@ export const FocusMode: React.FC<FocusModeProps> = ({
   const focusRunning = focus.status === 'running';
   const focusSplitRef = useRef<number>(focusRunning ? 1 : 0);
   const totalFocusSec = focus.kind === 'sprint' ? 3 : focus.presetMin * 60;
-  const remainingRatio = Math.max(0, Math.min(1, focus.remainingSec / Math.max(1, totalFocusSec)));
+  const remainingRatio = Math.max(0, Math.min(1, focus.remainingMs / (1000 * totalFocusSec)));
   const focusMm = String(Math.floor(focus.remainingSec / 60)).padStart(2, '0');
   const focusSs = String(focus.remainingSec % 60).padStart(2, '0');
 

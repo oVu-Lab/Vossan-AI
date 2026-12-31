@@ -4,10 +4,8 @@
  */
 import { welcomeClock } from '../../clock';
 import { setStageSceneState } from '../../stageBridge';
-import { HERO_CHIP_SEEDS } from '../../demoSeed';
 import {
   createInitialDemoState,
-  getXpPctFromXp,
   reduceDemoWithEffect,
   type DemoAction,
   type DemoState,
@@ -21,32 +19,6 @@ export interface DemoSession {
   subscribeTransition(listener: (t: DemoTransition, action: DemoAction) => void): () => void;
   dispatch(action: DemoAction): DemoTransition;
   resetSession(): void;
-}
-
-function computeHabitMask(state: DemoState): [number, number] {
-  const doneCount = state.habits.filter((h) => h.done).length;
-  const word0 = ((1 << Math.min(18, doneCount * 3)) - 1) >>> 0;
-  return [word0, state.build.matched ? 1 : 0];
-}
-
-function pushSceneState(state: DemoState): void {
-  const { selected } = state.build;
-  const running = state.focus.status === 'running';
-  const totalMs = state.focus.kind === 'sprint' ? 3000 : state.focus.presetMin * 60_000;
-  const elapsedMs = running && state.focus.focusEndAt !== null
-    ? Math.max(0, totalMs - Math.max(0, state.focus.focusEndAt - welcomeClock.now()))
-    : state.focus.status === 'done'
-      ? totalMs
-      : 0;
-  setStageSceneState({
-    actionMask: HERO_CHIP_SEEDS.reduce((mask, skill, i) =>
-      selected.includes(skill.suffix) ? mask | (1 << i) : mask, 0),
-    rehearsalElapsedSec: state.focus.kind === 'sprint' && running ? elapsedMs / 1000 : -1,
-    sweep: [running ? Math.min(1, elapsedMs / Math.max(1, totalMs)) : state.focus.status === 'done' ? 1 : 0, state.build.matched ? 1 : 0],
-    xpRatio: getXpPctFromXp(state.totalXp) / 100,
-    focusCoherence: running ? 1 : state.focus.status === 'done' ? 0.8 : 0,
-    habitMask: computeHabitMask(state),
-  });
 }
 
 export function createDemoSession(): DemoSession {
@@ -135,7 +107,9 @@ export function createDemoSession(): DemoSession {
     if (prevFocusKey !== nextFocusKey) syncDeadlineTimer();
 
     if (changed) {
-      pushSceneState(state);
+      if (action.type === 'PICK_SKILL' || action.type === 'CYCLE_TARGET' || action.type === 'RESET') {
+        setStageSceneState({ steps: state.build.selected.length });
+      }
       for (const l of stateListeners) l();
     }
     if (changed || tx.rejected) {

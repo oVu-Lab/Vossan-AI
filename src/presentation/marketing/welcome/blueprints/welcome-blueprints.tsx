@@ -27,6 +27,35 @@ const profiles = [
   'M40 142Q81 142 111 87T182 32T253 87T324 142T395 87T466 32T537 87T600 142',
 ] as const;
 
+// Illustrative marks describe the tool, never fabricated user measurements.
+function TraceMarks({ index }: { index: number }) {
+  switch (index) {
+    case 0:
+      return <g fill="var(--wx-plate-2)" stroke="currentColor" strokeWidth="3">
+        {[[119,112],[175,56],[283,56],[335,108],[452,108],[511,49]].map(([x,y]) =>
+          <path key={x} d={`M${x} ${y-7}l7 7-7 7-7-7Z`} />)}
+      </g>;
+    case 1:
+      return <g fill="currentColor">{Array.from({length: 35}, (_,i) =>
+        <rect key={i} x={458 + i%7*20} y={58 + Math.floor(i/7)*20} width="15" height="15" opacity={.2 + i%6*.15} />)}</g>;
+    case 2:
+      return <path d="M114 156V94l30 9-30 10M277 117V55l30 9-30 10M446 22V4h34l-12 9 12 9Z" fill="var(--wx-ignite-text)" stroke="currentColor" strokeWidth="2" />;
+    case 3:
+      return <g fill="currentColor">{[106,162,218,334,390,446].map((x,i) =>
+        <rect key={x} x={x} y={i < 3 ? 98 : 50} width="44" height={i < 3 ? 16 : 52} opacity=".5" />)}</g>;
+    case 4:
+      return <path d="M252 14V181M223 28H283M69 157H572" stroke="var(--wx-ignite-text)" strokeDasharray="5 5" strokeWidth="2" />;
+    case 5:
+      return <g fill="currentColor">{[142,294,446].map((x,i) =>
+        <path key={x} d={`M${x-27} 145l27 -${78+i*13} 27 ${78+i*13}Z`} opacity=".62" />)}</g>;
+    case 6:
+      return <g fill="var(--wx-ignite-text)">{[60,85,115,92,104,71,52].map((value,i) =>
+        <rect key={i} x={360+i*31} y={158-value} height={value} width="18" opacity=".72" />)}</g>;
+    default:
+      return <path d={profiles[index]} transform="translate(0 182) scale(1 -1)" stroke="var(--wx-ignite-text)" strokeWidth="2" strokeDasharray="5 6" />;
+  }
+}
+
 function OpticalTrace({ index }: { index: number }) {
   const d = profiles[index];
   return (
@@ -49,6 +78,7 @@ function OpticalTrace({ index }: { index: number }) {
         ))}
         <path d={`${d} V192 H40Z`} fill="url(#wx-trail)" stroke="none" />
         <path d={d} strokeWidth="3" />
+        <TraceMarks index={index} />
         <path className="wx-stream" pathLength="100" d={d} strokeWidth="5" strokeDasharray="12 88" />
       </g>
     </svg>

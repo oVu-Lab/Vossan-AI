@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createPulseGate, samplePulse, SIGNALS } from './comboEngine';
 
-test('selection and mismatch warm the blades but cannot trigger a win', () => {
+test('selection and valid continuation warm the blades but cannot trigger a win', () => {
   for (const tier of [1, 2] as const) {
     assert.ok(samplePulse(tier, 20).heat > 0);
     assert.equal(samplePulse(tier, 80).winEnvelope, 0);

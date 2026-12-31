@@ -85,3 +85,20 @@ test('new quests retain unique IDs across console subscriptions to the same sess
   assert.equal(session.getState().tasks.length, initial.tasks.length + 2);
   assert.equal(session.getState().totalXp, initial.totalXp);
 });
+
+test('negative cues are reserved for a failed release, rewind or mismatched continuation', async () => {
+  await import('../welcome-demo');
+  demoSession.resetSession();
+  try {
+    const result: Array<[number, boolean]> = [];
+    for (const key of ['rest', 'focus', 'level', 'focus', 'rest', 'rest']) {
+      await new Promise<void>(resolve => pickSkill(key, (tier, blocked) => {
+        result.push([tier, blocked]);
+        resolve();
+      }));
+    }
+    assert.deepEqual(result, [[1, true], [1, false], [1, true], [2, false], [3, false], [1, true]]);
+  } finally {
+    demoSession.resetSession();
+  }
+});

@@ -40,7 +40,8 @@ export function drawPlannerPrismScene(
     ctx.stroke();
   }
   for (let i = 0; i < rows; i++) {
-    const p = progress[i];
+    const p = progress[i] ?? 0;
+    const sweep = sweeps[i] ?? 0;
     const color = tasks[i].done ? hot : ice;
     const x = 48 + (rows - i - 1) * w * .04;
     const y = 12 + i * pitch + (1 - p) * 6;
@@ -57,7 +58,7 @@ export function drawPlannerPrismScene(
     for (let j = 0; j < 5; j++) {
       blade(x + width - 4 - j * 6, y, 2.5, height, j < (tasks[i].done ? 5 : 2) ? color : line);
     }
-    if (sweeps[i] > 0) blade(x + sweeps[i] * width, y, 3, height, ink);
+    if (sweep > 0) blade(x + sweep * width, y, 3, height, ink);
     ctx.fillStyle = ink;
     ctx.font = 'bold 12px monospace';
     ctx.fillText(String(i + 1).padStart(2, '0'), x - 40, y + height * .45);

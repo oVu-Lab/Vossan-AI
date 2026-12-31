@@ -1,15 +1,16 @@
 import type { WelcomeAudioPort } from '../audioPort';
 import type { Tier } from '../juiceTypes';
 
-// A single pluck, a descending response, a fifth, and a resolved major sixth.
+// Negative feedback is independent of impact strength.
 export const TONES = {
   1: [392],
-  2: [329.63, 293.66],
+  2: [440, 587.33],
+  blocked: [329.63, 246.94],
   3: [523.25, 783.99],
-  4: [523.25, 659.25, 880],
+  4: [523.25, 659.25, 783.99, 880],
 } as const;
 
-export function playCue(port: WelcomeAudioPort, tier: Tier, at: number) {
+export function playCue(port: WelcomeAudioPort, tier: Tier, at: number, blocked = false) {
   const pair = port.getContext();
   if (!pair || !port.canPlay(at, tier >= 3 ? 70 : 120)) return;
   try {
@@ -17,11 +18,11 @@ export function playCue(port: WelcomeAudioPort, tier: Tier, at: number) {
     const now = ctx.currentTime;
     master.gain.cancelScheduledValues(now);
     master.gain.setValueAtTime(1, now);
-    TONES[tier].forEach((frequency, index) => {
+    TONES[blocked ? 'blocked' : tier].forEach((frequency, index) => {
       const osc = ctx.createOscillator();
       const node = ctx.createGain();
-      const start = now + index * (tier === 2 ? .035 : .008);
-      const stop = start + [.048, .072, .102, .104][tier - 1];
+      const start = now + index * (blocked ? .042 : tier === 2 ? .052 : .012);
+      const stop = start + (blocked ? .055 : [.072, .094, .18, .28][tier - 1]);
       osc.type = index || tier >= 3 ? 'sine' : 'triangle';
       osc.frequency.setValueAtTime(frequency, start);
       node.gain.setValueAtTime(.0001, start);

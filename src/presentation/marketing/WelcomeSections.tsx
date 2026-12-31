@@ -105,11 +105,18 @@ export const SocialProofSection: React.FC = () => (
   <section id="proof" aria-labelledby="proof-title" className="wx-zone wx-split">
     <Heading id="proof-title" code="05 / Open source" title="Inspect the code" />
     <div className="wx-proof">
+      <div><strong>$0</strong>Local core</div>
       <div><strong>70+</strong>Automated test suites</div>
       <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer">
         <strong>GitHub <ArrowUpRight aria-hidden /></strong>{LICENSE_NAME} license
       </a>
     </div>
+    <ul className="wx-safeguards">
+      <li>Strict CSP <span>Script loading</span></li>
+      <li>AES-256-GCM <span>Opt-in reflections &amp; AI chats</span></li>
+      <li>CSRF tokens <span>Request validation</span></li>
+      <li>Turnstile <span>Waitlist protection</span></li>
+    </ul>
   </section>
 );
 

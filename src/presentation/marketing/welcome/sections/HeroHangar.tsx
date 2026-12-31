@@ -1,7 +1,9 @@
-import React, { useRef } from 'react';
+import React, { useRef, useSyncExternalStore } from 'react';
 import { ArrowDownRight } from 'lucide-react';
 import { CommandCore } from '../../CommandCore';
 import { LaunchCta } from '../../MarketingChrome';
+import { TARGETS } from '../demoSeed';
+import { getHeroBoardSnapshot, subscribeHeroBoard } from '../heroSnapshot';
 import { useStageView } from '../stageBridge';
 
 export interface HeroHangarProps { onLaunch: () => void }
@@ -9,6 +11,8 @@ export interface HeroHangarProps { onLaunch: () => void }
 export const HeroHangar: React.FC<HeroHangarProps> = ({ onLaunch }) => {
   const stage = useRef<HTMLElement>(null);
   useStageView('heroTrack', stage);
+  const build = useSyncExternalStore(subscribeHeroBoard, getHeroBoardSnapshot, getHeroBoardSnapshot);
+  const route = TARGETS[build.target].label;
   return (
     <section ref={stage} aria-labelledby="hero-title" className="wx-hero">
       <header className="wx-title" data-testid="hero-anchor-slab">
@@ -18,12 +22,16 @@ export const HeroHangar: React.FC<HeroHangarProps> = ({ onLaunch }) => {
         <div className="wx-actions">
           <LaunchCta onLaunch={onLaunch} label="Launch Vossan" size="lg" focalSweep
             testId="welcome-launch" className="wx-start" />
-          <a href="#demo" data-testid="hero-try-live">Play demo <ArrowDownRight size={18} aria-hidden /></a>
+          <a href="#demo" data-testid="hero-try-live" data-linked={build.matched}>
+            {build.matched ? 'Run ' + route : 'Play demo'} <ArrowDownRight size={18} aria-hidden />
+          </a>
         </div>
       </header>
-      <div className="wx-gate" aria-hidden="true" />
       <CommandCore />
-      <div className="wx-caption" data-testid="hero-outcomes-row">
+      <div className="wx-caption">
+        <ul data-testid="hero-outcomes-row" className="wx-benefits" aria-label="Product features">
+          <li>Local-first</li><li>Free &amp; open source</li><li>BYOK AI</li><li>Optional E2EE</li>
+        </ul>
         <span>Demo XP stays here. Your local workspace starts empty.</span>
         <a href="#modules">Explore modules <ArrowDownRight size={15} aria-hidden /></a>
       </div>

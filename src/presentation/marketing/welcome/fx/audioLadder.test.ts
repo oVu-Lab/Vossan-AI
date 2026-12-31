@@ -3,16 +3,18 @@ import test from 'node:test';
 import { createWelcomeAudioPort } from '../audioPort';
 import { playCue, TONES } from './audioLadder';
 
-test('four cues distinguish a tap, mismatch, resonance and a wider level chord', () => {
-  assert.deepEqual(Object.values(TONES).map(chord => chord.length), [1, 2, 2, 3]);
-  assert.ok(TONES[2][0] > TONES[2][1]);
+test('success ascends, only a broken chain descends, then fifth and major sixth', () => {
+  assert.equal(TONES[1].length, 1);
+  assert.ok(TONES.blocked[0] > TONES.blocked[1]);
+  assert.ok(TONES[2][0] < TONES[2][1]);
   assert.ok(TONES[3][0] < TONES[3][1]);
-  assert.ok(TONES[4][2] > TONES[3][1]);
+  assert.ok(TONES[4][3] > TONES[3][1]);
 });
 
 test('audioPort and audioLadder enforce suspended non-backfill and cooldown throttles', () => {
   const prevWin = (globalThis as { window?: unknown }).window;
   let started = 0;
+  const played: number[] = [];
   let state: AudioContextState = 'suspended';
   const fakeParam = () => ({ value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {}, linearRampToValueAtTime() {}, cancelScheduledValues() {} });
   class FakeAudioContext {
@@ -21,7 +23,7 @@ test('audioPort and audioLadder enforce suspended non-backfill and cooldown thro
     destination = {};
     createGain() { return { gain: fakeParam(), connect() {}, disconnect() {} }; }
     createOscillator() {
-      return { type: 'sine', frequency: fakeParam(), connect() {}, disconnect() {}, onended: null, start() { started += 1; }, stop() {} };
+      return { type: 'sine', frequency: { setValueAtTime(hz: number) { played.push(hz); } }, connect() {}, disconnect() {}, onended: null, start() { started += 1; }, stop() {} };
     }
     resume() { return Promise.resolve(); }
     close() { this.state = 'closed'; return Promise.resolve(); }
@@ -53,11 +55,14 @@ test('audioPort and audioLadder enforce suspended non-backfill and cooldown thro
     playCue(port, 3, 500);
     assert.equal(started, 5);
     playCue(port, 4, 600);
-    assert.equal(started, 8);
+    assert.equal(started, 9);
+    playCue(port, 1, 750, true);
+    assert.equal(started, 11);
+    assert.deepEqual(played.slice(1), [...TONES[2], ...TONES[3], ...TONES[4], ...TONES.blocked]);
     port.mute();
     port.dispose();
     playCue(port, 4, 900);
-    assert.equal(started, 8, 'a disposed port cannot play cues');
+    assert.equal(started, 11, 'a disposed port cannot play cues');
   } finally {
     (globalThis as { window?: unknown }).window = prevWin;
   }

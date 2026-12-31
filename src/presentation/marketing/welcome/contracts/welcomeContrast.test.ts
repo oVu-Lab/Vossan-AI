@@ -122,6 +122,10 @@ describe('Welcome --wx-* WCAG 2.2 AA contrast matrix (v7.0)', () => {
     assert.equal(Object.keys(dark).filter((k) => k !== '--wx-edge').length, 25);
   });
 
+  it('keeps the NOW label above AA on both matrix faces', () => {
+    for (const face of ['#ff8b50', '#ff7133']) assert.ok(contrastRatio('#070b14', face) >= 4.5);
+  });
+
   it('passes 98 positive pairs, 40 outer-edge diagnostics, seam edges, and 4 negative guards', () => {
     const posKeys = new Set<string>();
     const edgeKeys = new Set<string>();

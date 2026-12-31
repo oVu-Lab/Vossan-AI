@@ -26,7 +26,7 @@ export function toggleSound(e: Event) {
   } else welcomeAudioPort.mute();
 }
 
-type Pulse = [Tier, HTMLElement];
+type Pulse = [Tier, HTMLElement, boolean?];
 export function strongestPulse(previous: Pulse | undefined, next: Pulse): Pulse {
   return previous && previous[0] > next[0] && previous[1].isConnected ? previous : next;
 }
@@ -68,10 +68,10 @@ export function mountPulses() {
   };
 }
 
-export function pulse(tier: Tier, source: HTMLElement) {
-  if (sink) sink.play(tier, source);
+export function pulse(tier: Tier, source: HTMLElement, blocked = false) {
+  if (sink) sink.play(tier, source, blocked);
   else {
-    pending = strongestPulse(pending, [tier, source]);
+    pending = strongestPulse(pending, [tier, source, blocked]);
     preparePulses();
   }
 }

@@ -41,22 +41,9 @@ export interface CoreVisualState {
 }
 
 export interface StageSceneState {
-  actionMask: number;
-  cut: number;
-  gapPx: number;
-  activeSide: 0 | 1;
-  rehearsalElapsedSec: number;
-  linksMask: [number, number];
-  sweep: [number, number];
+  steps: number;
   heat: number;
-  charge: number;
-  xpRatio: number;
-  focusCoherence: number;
   winEnvelope: number;
-  habitMask: [number, number];
-  habitsRect: [number, number, number, number];
-  activeNodeUv: UV;
-  launchCenter: UV;
 }
 
 export interface StageImpactEvent {
@@ -105,22 +92,9 @@ let coreState: CoreVisualState = {
 };
 
 let sceneState: StageSceneState = {
-  actionMask: 0,
-  cut: 3,
-  gapPx: 28,
-  activeSide: 0,
-  rehearsalElapsedSec: -1,
-  linksMask: [0, 0],
-  sweep: [0, 0],
+  steps: 0,
   heat: 0,
-  charge: 0,
-  xpRatio: 0.8,
-  focusCoherence: 0,
   winEnvelope: 0,
-  habitMask: [0, 0],
-  habitsRect: [0, 0, 0, 0],
-  activeNodeUv: [-1, -1],
-  launchCenter: [-1, -1],
 };
 
 function notifyAll(listeners: Set<VoidListener>): void {
@@ -202,19 +176,8 @@ export function getStageSceneState(): Readonly<StageSceneState> {
   return sceneState;
 }
 
-const copyTuple = <T extends number[]>(next: T | undefined, prev: T): T => (next ? ([...next] as T) : prev);
-
 export function setStageSceneState(patch: Partial<StageSceneState>): void {
-  sceneState = {
-    ...sceneState,
-    ...patch,
-    linksMask: copyTuple(patch.linksMask, sceneState.linksMask),
-    sweep: copyTuple(patch.sweep, sceneState.sweep),
-    habitMask: copyTuple(patch.habitMask, sceneState.habitMask),
-    habitsRect: copyTuple(patch.habitsRect, sceneState.habitsRect),
-    activeNodeUv: copyTuple(patch.activeNodeUv, sceneState.activeNodeUv),
-    launchCenter: copyTuple(patch.launchCenter, sceneState.launchCenter),
-  };
+  sceneState = { ...sceneState, ...patch };
   notifyAll(sceneListeners);
 }
 

@@ -1,3 +1,4 @@
+import { bladeFrame } from '../bladeFrame';
 import { isSoundEnabled } from '../../../design-system/sound';
 import { welcomeAudioPort } from '../audioPort';
 import { welcomeClock } from '../clock';
@@ -20,7 +21,7 @@ export function clear() {
   unready?.();
   unready = undefined;
   shake?.cancel();
-  setStageSceneState({ heat: 0, charge: 0, winEnvelope: 0, activeNodeUv: [-1, -1] });
+  setStageSceneState({ heat: 0, winEnvelope: 0 });
 }
 
 function center(el: Element): UV {
@@ -28,21 +29,35 @@ function center(el: Element): UV {
   return [(left + width / 2) / window.innerWidth, 1 - (top + height / 2) / window.innerHeight];
 }
 
-export function play(tier: Tier, source: HTMLElement) {
+function hitPoint(hero: Element): UV {
+  const { apex: [x, y] } = bladeFrame(hero.getBoundingClientRect());
+  return [x / window.innerWidth, 1 - y / window.innerHeight];
+}
+
+export function play(tier: Tier, source: HTMLElement, blocked = false) {
   if (document.hidden) return;
   const at = welcomeClock.now();
   const pref = document.documentElement?.dataset.wxVfx;
   const lite = pref === 'lite';
   const gain = lite ? .25 : pref === 'overdrive' ? 1 : .76;
-  if (isSoundEnabled() && !lite) playCue(welcomeAudioPort, tier, at);
+  if (isSoundEnabled() && !lite) playCue(welcomeAudioPort, tier, at, blocked);
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || new URLSearchParams(location.search).get('vfx') === 'off') return;
-  const demo = source.closest('#demo');
-  const target = demo ? demo.querySelector('[data-vfx-xp-target="true"]') : source.closest('.wx-hero')?.querySelector('.wx-gate');
-  if (!target || !admit(tier, at)) return;
+  const hero = source.closest('.wx-hero');
+  const meter = source.closest('#demo')?.querySelector('[data-vfx-xp-target="true"]');
+  if (!hero && !meter) {
+    // Local confirmation must not interrupt a pending reward on the main stage.
+    if (!lite) source.animate?.([
+      { scale: '.97', boxShadow: 'inset 0 -3px currentColor' },
+      { scale: '1.018', boxShadow: 'inset 0 -1px currentColor' },
+      { scale: '1', boxShadow: 'inset 0 0 transparent' },
+    ], { duration: 210, easing: 'ease-out' });
+    return;
+  }
+  if (blocked || !admit(tier, at)) return;
   clear();
   const { hold, travel, duration, tone } = SIGNALS[tier];
-  const srcUv = center(source), dstUv = center(target);
-  setStageSceneState({ activeNodeUv: srcUv });
+  const srcUv = center(source);
+  const dstUv = hero ? hitPoint(hero) : center(meter!);
   const fire = () => {
     if (lite) return;
     emitStageImpact({ kind: 'slash', tone, srcUv, dstUv, durationMs: travel, isT3: tier >= 3, intensity: tier });
@@ -73,7 +88,7 @@ export function play(tier: Tier, source: HTMLElement) {
     const elapsed = now - at;
     if (elapsed >= (lite ? 190 : duration) || elapsed < 0 || document.hidden) { clear(); return; }
     const value = samplePulse(tier, elapsed);
-    setStageSceneState({ heat: value.heat * gain, charge: value.charge * gain, winEnvelope: lite ? 0 : value.winEnvelope * gain });
+    setStageSceneState({ heat: value.heat * gain, winEnvelope: lite ? 0 : value.winEnvelope * gain });
     if (!welcomeClock.isVerifySeeking()) raf = requestAnimationFrame(() => draw(welcomeClock.now()));
   };
   unseek = welcomeClock.registerVerifySeekable(draw);

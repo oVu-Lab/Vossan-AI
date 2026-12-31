@@ -64,6 +64,7 @@ function Header({ onLaunch, tier, onTier }: Controls) {
     'aria-expanded': open === id,
     'aria-controls': id,
     onClick(e: React.MouseEvent<HTMLButtonElement>) {
+      feedback(e);
       trigger.current = e.currentTarget;
       setOpen(open === id ? null : id);
     },
@@ -84,7 +85,10 @@ function Header({ onLaunch, tier, onTier }: Controls) {
       }}>
       {TIERS.map(value => (
         <button key={value} role="radio" aria-checked={tier === value} tabIndex={tier === value ? 0 : -1}
-          onClick={e => { onTier(value); feedback(e); dismiss(); }}>{value}</button>
+          onClick={e => { onTier(value);
+            armPulse(e.nativeEvent);
+            pulse(1, trigger.current ?? e.currentTarget);
+            dismiss(); }}>{value}</button>
       ))}
     </div>
   );
@@ -109,7 +113,7 @@ function Header({ onLaunch, tier, onTier }: Controls) {
           </button>
           <button data-testid="marketing-vfx-toggle" aria-label={`Visual effects tier: ${tier}`} {...toggle('wx-vfx-menu')}><Zap size={18} /></button>
           {open === 'wx-vfx-menu' && <div id={open} ref={panel} className="wx-menu">{effects}</div>}
-          <button onClick={onLaunch} className="wx-launch-link" data-testid="marketing-header-launch">Launch</button>
+          <button onClick={e => { feedback(e); onLaunch(); }} className="wx-launch-link" data-testid="marketing-header-launch">Launch</button>
           <button className="wx-hamburger" aria-label={open === 'wx-nav' ? 'Close menu' : 'Open menu'} {...toggle('wx-nav')}><Menu size={20} /></button>
         </div>
         {open === 'wx-nav' && (
