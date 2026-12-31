@@ -63,7 +63,7 @@ export function play(tier: Tier, source: HTMLElement, blocked = false) {
     })), { duration: 120, composite: 'add' });
     return;
   }
-  const hero = source.closest('.wx-hero');
+  const hero = source.closest('.wx-field');
   const meter = source.closest('#demo')?.querySelector('[data-vfx-xp-target="true"]');
   if (meter && tier > 1) {
     if (!lite && admit(tier, at, 'demo')) {
@@ -84,7 +84,7 @@ export function play(tier: Tier, source: HTMLElement, blocked = false) {
   if (!admit(tier, at, 'hero', getHeroBoardSnapshot().target)) return;
   clearHero();
   const { hold, travel, duration, tone } = SIGNALS[tier];
-  const srcUv = center(source);
+  const srcUv = center(source.querySelector?.('i') ?? source);
   const dstUv = hitPoint(hero);
   const fire = () => {
     if (lite) return;

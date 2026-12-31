@@ -20,6 +20,7 @@ uniform vec2 u_css;
 uniform vec4 u_art;
 uniform vec2 u_pointer;
 uniform float u_steps;
+uniform float u_cursor;
 uniform vec4 u_clip;
 uniform float u_feather;
 uniform float u_time;
@@ -55,143 +56,128 @@ float gateAt(vec2 p) {
   return smoothstep(0.0, max(u_feather, 0.001), min(g.x, g.y));
 }
 
-// Stage coordinates match the uncropped 1440 x 836 first frame.
-float hash21(vec2 p) {
-  vec3 q = fract(p.xyx * vec3(.1031,.1030,.0973));
-  q += dot(q, q.yzx + 33.33);
-  return fract((q.x + q.y) * q.z);
+// Oblique elevation survey. Each scan line intersects a different depth
+// slice. The frontmost crossing occludes the ridges behind it.
+float hash(vec2 p) {
+  vec3 a = fract(p.xyx * vec3(.1031,.1030,.0973));
+  a += dot(a, a.yzx + 33.33);
+  return fract((a.x+a.y)*a.z);
 }
-float edge(float a, float b, float x) {
-  return smoothstep(a,b,x);
+float terrainNoise(vec2 p) {
+  vec2 i = floor(p), a = fract(p);
+  float l = hash(i), r = hash(i+vec2(1.,0.));
+  float b = hash(i+vec2(0.,1.)), h = hash(i+vec2(1.));
+  return a.x+a.y < 1. ? l+(r-l)*a.x+(b-l)*a.y : h+(b-h)*(1.-a.x)+(r-h)*(1.-a.y);
 }
-vec3 speed(vec2 p, float t, vec3 tint, float rate) {
-  vec2 w = vec2(p.x+.92*p.y,p.y-.51*p.x);
-  float id = floor(w.y*214.);
-  float r = hash21(vec2(id,rate));
-  float z = fract(w.x*(.32+2.*r)+t*rate*(r+.45)+r*41.);
-  float line = abs(fract(w.y*214.)-.5);
-  return tint * pow(z,9.) * (1.-edge(.04,.38,line)) * step(.66-.048*u_steps,r);
+float altitude(float x,float z,float focus) {
+  float ridge = 1. - abs(x+.11*(z-.51)) * 2.65 - abs(z-.51)*1.42;
+  float shoulder = .64-abs(x-.255+.16*z)*2.85-abs(z-.32)*1.13;
+  float foot = .49-abs(x+.21-.065*z)*3.9-abs(z-.7)*.85;
+  float field=max(.025,max(ridge,max(foot,shoulder)));
+  vec2 s=vec2(x*14.+focus*.33,z*7.7+focus*.24);
+  float detail = terrainNoise(s)*.22+terrainNoise(s*2.85)*.10+terrainNoise(s*6.)*.036;
+  return field*(.89+detail)+.37*detail;
 }
-// A tapered glass lamina. Local longitudinal and transverse coordinates give
-// a polished bevel, dark internal reflection and an emissive ground edge.
-vec3 blade(vec3 bg, vec2 p, vec2 a, vec2 b, float width, float side,
-           vec3 tint, float t, float heat, float light) {
-  vec2 v = b-a;
-  vec2 w = p-a;
-  float len = length(v);
-  float u = dot(v,w)/(len*len);
-  float y = (w.y*v.x-w.x*v.y)/len*side;
-  float shape = min(u/.16,(1.-u)/.84);
-  float d = y/(width*max(.001,shape));
-  float dist = abs(y)-width*shape;
-  float px = max(fwidth(dist),.00072);
-  float cut = (1.-smoothstep(-px,px,dist))*step(0.,u)*step(u,1.);
-  float body = clamp(d,-1.,1.);
-  float ridge = abs(body+.44-.26*u);
-  float tilt = dot(u_pointer,vec2(side, .65));
-  float reflection = .5+.5*sin(12.*body+17.*u+t*1.4+tilt*1.35);
-  float glass = .055 + .25*reflection*reflection + .39*pow(abs(body),4.);
-  glass *= mix(.38,1.,step(.42,body+1.));
-  vec3 c = mix(vec3(.002,.004,.011),tint,glass);
-  c += tint * (.22+heat*.37)*exp(-ridge*10.);
-  c += mix(tint,vec3(1.),.72)*pow(max(0.,1.-ridge),85.);
-  float gleam = .18+.8*pow(.5+.5*cos(14.*u+t*2.),3.);
-  float bevel = (1.-smoothstep(.0002,.0025,abs(dist+.0021)));
-  c += mix(tint,vec3(1.),.67)*bevel*gleam;
-  c += tint*.18*pow(abs(body),8.);
-  float shine = (.19+.81*pow(.5+.5*sin(7.*u+t),2.))*step(0.,u)*step(u,1.);
-  bg = mix(bg,c,cut);
-  float gleamLine = exp(-abs(dist)*810.)*shine;
-  bg += mix(tint,vec3(1.),.48)*gleamLine*(1.-light*.83);
-  return bg;
+float stroke(float v, float w) {
+  return 1.-smoothstep(w,w+max(.0008,fwidth(v)),abs(v));
 }
 vec4 relay(vec2 p) {
-  vec2 screen = (p-u_clip.xy)/(u_clip.zw-u_clip.xy);
-  bool small = u_clip.z-u_clip.x <= 760.;
-  if(small && (screen.y < .28 || screen.y > .645)) return vec4(u_base,1.);
-  vec2 v = (p-u_art.xy)/u_art.w;
-  float light = 1.-u_darkMix;
-  float t = u_time*u_motion;
-  float fire = sat(u_win);
-  float load = u_steps / 3.;
-  float heat = sat(.52*load + u_heat + fire*.54);
-  vec2 apex = vec2(1.046,.701);
-  vec2 w = v-apex;
-  // Blade tips drift slightly, the shared point of impact remains fixed.
-  v += u_pointer * min(length(w),.9) * .034;
-  float k = v.x+.964*v.y;
-  vec3 blue = vec3(.002,.11,1.);
-  vec3 ice = vec3(.018,.78,1.);
-  vec3 flame = vec3(1.,.093,.004);
-  vec3 gold = vec3(1.,.52,.034);
-  vec3 c = u_base;
-  float mask = edge(.36,.87,v.x)*(1.-edge(.63,.82,v.y));
-  float haze = exp(-abs(k-1.62)*4.7);
-  float grain = hash21(floor(p))-.5;
-  vec3 depth = mix(vec3(.007,.013,.031),vec3(.69,.82,1.),light);
-  float lane = fract(k*5.8+.15);
-  c = mix(c,depth,mask*(.3+.7*lane));
-  c = mix(c,mix(blue,vec3(.33,.68,1.),light),haze*.25*mask);
-  float hot = exp(-abs(k-1.91)*12.);
-  c = mix(c,mix(flame,vec3(1.,.59,.25),light),hot*mask*(.3+.4*heat));
-  // Vanishing planes and fine trajectories run behind the crest.
-  for(int j=0;j<4;j++){
-    float i=float(j);
-    float l=fract((k+i*.083)*3.3);
-    float line=pow(l,48.)*(.35+.65*cos(2.*v.x+i*3.+t*.45));
-    vec3 pigment=mix(blue,flame,step(1.83,k));
-    c=mix(c,pigment,sat(line*mask*.48));
+  vec2 uv=(p-u_art.xy)/u_art.zw;
+  float t=u_time*u_motion;
+  float focus=u_cursor;
+  float load=u_steps/3.;
+  float power=sat(u_heat*.5+load*.53+u_win*.48);
+  float dark=u_darkMix;
+  vec3 ink=mix(vec3(.048,.065,.093),vec3(.48,.72,.86),dark);
+  vec3 ice=mix(vec3(.001,.089,.78),vec3(.025,.72,1.),dark);
+  vec3 hot=vec3(1.,.114,.012);
+  vec3 signal=mix(ice,hot,sat(power*.88 + step(2.9,focus)*.54));
+  vec2 q=uv-vec2(.68,.50);
+  float x=q.x+u_pointer.x*q.y*.032;
+  float y=uv.y+u_pointer.y*abs(q.x)*.047;
+  // Slanted architectural facets in the far plane, receding towards the horizon.
+  float plane=uv.x+y*.247;
+  vec3 c=mix(vec3(.805,.85,.89),vec3(.002,.005,.011),dark);
+  vec3 slab=mix(vec3(.58,.65,.73),vec3(.015,.029,.048),dark);
+  c=mix(c,slab,step(.58,plane)*.36+step(.90,plane)*.28);
+  c=mix(c,slab,step(.73,plane)*.30);
+  c+=mix(vec3(.035),vec3(.013,.023,.033),dark)*exp(-abs(plane-.9)*70.);
+  vec2 grid=fract(vec2(x*34.+.5,(y-.38)*14.+.5))-.5;
+  float graph=stroke(min(abs(grid.x)/34.,abs(grid.y)/14.),.0003);
+  c=mix(c,ink,mix(.15,.067,dark)*graph);
+  float horizon=.53+.14*abs(x);
+  float ray=abs(y-horizon);
+  float floorZ=max(.015,y-.48);
+  float vanishing=fract((x+.023)/(.17+floorZ)*16.+.5)-.5;
+  float carpet=fract(4.2/(.38+floorZ)+.5)-.5;
+  float lattice=stroke(vanishing,.008)+stroke(carpet,.008);
+  c=mix(c,ice,.18*sat(lattice)*smoothstep(.48,.77,y));
+  c=mix(c,signal,.21*exp(-ray*12.-abs(x)*4.));
+  // Resolve a solid surface before laying down contours, projected meridians
+  // and moving scan bands. Keep the command-side negative space quiet.
+  if (uv.x>.285 && y>.14) {
+    float z=1.;
+    float elev=0.;
+    float found=0.;
+    float prior=1.;
+    for (int i=0;i<=36;++i) {
+      float layer=1.-float(i)/36.;
+      float h=altitude(x,layer,focus);
+      float delta=.57+.42*layer-h*.42-y;
+      if(delta<=0.) {
+        float f=i==0 ? 0. : -delta/max(.0001,prior-delta);
+        z=layer+f/36.;
+        elev=(.57+.42*z-y)/.42;
+        found=1.;
+        break;
+      }
+      prior=delta;
+    }
+    float u=abs(x);
+    float clipX=1.-smoothstep(.28,.40,u);
+    float coverage=found*clipX*(1.-smoothstep(.94,1.,y));
+    float gx=altitude(x+.002,z,focus)-altitude(x-.002,z,focus);
+    float gz=altitude(x,z+.004,focus)-altitude(x,z-.004,focus);
+    vec3 n=normalize(vec3(gx*100.,1.,gz*84.));
+    float key=sat(dot(n,normalize(vec3(-.87,.46,.25))));
+    float rim=sat(dot(n,normalize(vec3(.88,.12,-.42))));
+    vec3 stone=mix(vec3(.061,.105,.17),vec3(.001,.006,.014),dark);
+    vec3 peak=mix(vec3(.94,.97,1.),vec3(.082,.18,.305),dark);
+    vec3 surface=mix(stone,peak,.11+.82*key);
+    float contour=abs(fract(elev*22.)-.5);
+    float iso=1.-smoothstep(.018,.095,contour);
+    float wire=1.-smoothstep(.015,.075,abs(fract((x+.093*z)*93.)-.5));
+    float slice=exp(-abs(elev-fract(t*.13+focus*.17+.36))*50.);
+    surface=mix(surface,ice,sat(.28*rim+.14*iso+.12*wire+.24*slice+power*.22));
+    surface+=ice*(.24+.28*power)*iso*(.4+key)*dark;
+    surface = mix(surface,ink,.19*iso*(1.-dark));
+    // A high, narrow relief edge warms at lock. Keep shadow faces neutral in daylight.
+    float crest = pow(rim, 10.) * (.12+.46*power+.22*dark);
+    surface=mix(surface,hot,sat(crest + .5*power*slice));
+    surface+=signal*.24*exp(-abs(q.x)*18.)*dark;
+    c=mix(c,surface,coverage);
   }
-  vec3 specks = speed(v,t*(.27+.13*load),ice,1.)+speed(v,t*(.38+.16*load),flame,2.);
-  c += specks*mask*(.48+heat)*u_darkMix;
-  c = mix(c,blue,light*load*mask*.21*specks.b);
-  // Cold left wing. Plate tips share a single impact point but shear in depth.
-  vec2 a=apex;
-  c=blade(c,v,a+vec2(.022,-.018),vec2(.703,.115),.092,1.,blue,t,heat,light);
-  c=blade(c,v,a-vec2(.044,.059),vec2(.588,.029),.019,-1.,blue,t+.6,heat,light);
-  c=blade(c,v,a-vec2(.051,.095),vec2(.699,.145),.014,-1.,ice,t,heat,light);
-  c=blade(c,v,a,vec2(.827,.091),.088,-1.,blue,t*.8,heat,light);
-  c=blade(c,v,a-vec2(.005,.019),vec2(.818,.128),.023,1.,ice,t*.9,heat,light);
-  c=blade(c,v,a+vec2(.031,-.032),vec2(.965,.237),.023,1.,blue,t,heat,light);
-  // Offset parallel facets converge along the long, hot cutting edge.
-  c=blade(c,v,a-vec2(.025,.063),vec2(1.519,-.083),.093,-1.,blue,t+.4,heat,light);
-  c=blade(c,v,a-vec2(.006,.044),vec2(1.48,.018),.029,1.,ice,t+1.,heat,light);
-  c=blade(c,v,a,vec2(1.692,-.058),.094,1.,flame,t*.84,heat,light);
-  c=blade(c,v,a+vec2(.004,-.013),vec2(1.651,-.046),.028,1.,gold,t+.3,heat,light);
-  c=blade(c,v,a+vec2(.06,-.041),vec2(1.682,.123),.031,-1.,flame,t+.6,heat,light);
-  c=blade(c,v,a+vec2(.155,-.086),vec2(1.818,.095),.009,1.,gold,t,heat,light);
-  // Broken rays and orthogonal lens streaks follow the leading edge.
-  float arc=abs(w.y+w.x*1.17+.009*sin(w.x*56.+t*3.)*heat);
-  float run=exp(-abs(fract(w.x-.32*t+.5)-.5)*7.);
-  float stroke=exp(-arc*220.)*step(-.075,w.x)*(.33+run+heat);
-  vec3 rays=flame*stroke;
-  float flare=exp(-length(w)*21.);
-  rays+=mix(ice,flame,step(0.,w.x))*(.56+heat)*exp(-abs(w.y)*470.-abs(w.x)*5.);
-  rays+=mix(flame,vec3(1.),.33)*flare*(1.+fire*1.5);
-  float radius=length(w);
-  float angle=atan(w.y,w.x)*38.;
-  float seed=hash21(vec2(floor(angle),.7));
-  float dash=abs(fract(angle)-.5);
-  float spark=(1.-edge(.012,.11,dash))*exp(-abs(radius-(.06+.58*seed+.32*fire))*55.)*step(.51,seed);
-  vec3 shrapnel=mix(ice,gold,step(.76,seed))*spark;
-  rays+=shrapnel*(.68+fire*2.);
-  rays+=flame*exp(-abs(k-1.48-.5*fire)*41.)*fire;
-  vec3 lit=mix(c+rays,mix(c,flame,sat((stroke+flare)*.5))+rays*.32,light);
-  c=mix(c,lit,1.-edge(.71,.812,v.y));
-  c=mix(c,u_base,edge(.72,.84,v.y));
-  c=mix(c,u_base,1.-edge(.41,.8,v.x));
-  c+=grain*mix(.0012,.016,light);
-  if(small) c=mix(u_base,c,edge(.28,.302,screen.y)*(1.-edge(.61,.645,screen.y)));
-  else c=mix(u_base,c,edge(.29,.46,screen.x)*(1.-edge(.73,.83,screen.y)));
+  float pathY = mix(.125+.25*focus,.5,smoothstep(.39,.565,uv.x));
+  float wireGlow=exp(-abs(y-pathY)*36.)*(1.-smoothstep(.54,.69,uv.x));
+  c=mix(c,signal,(.15+power*.28)*wireGlow);
+  float sweep = fract(.25 + t*.12 + .17*focus);
+  float scan = exp(-abs(uv.x - (.38+sweep*.58))*380.) * smoothstep(.04,.22,y) * (1.-smoothstep(.8,.96,y));
+  c=mix(c,signal,scan*(.31+power*.45));
+  float lane=fract(uv.y*95.);
+  float seed=hash(vec2(floor(uv.y*95.),1.));
+  float dust=step(.73,seed)*(1.-smoothstep(.02,.19,abs(lane-.5)))*
+    pow(fract(uv.x*(1.25+seed*3.)-t*(.18+seed*.12)+seed*11.),29.);
+  c=mix(c,signal,dust*.7);
+  float r=length(q*vec2(2.,1.));
+  float shock=exp(-abs(r-(.08+.61*(1.-u_win)))*72.);
+  c=mix(c,hot,(.32+.33*power)*exp(-r*11.)+.48*u_win*shock);
+  c=mix(u_base,c,smoothstep(.18,.405,uv.x));
+  c+=(hash(floor(p))-.5)*mix(.03,.002,dark);
   return vec4(max(c,vec3(0.)),1.);
 }
 void main() {
-  vec2 p = cssPoint(vUv);
-  float gate = gateAt(p) * openSpace(p);
-  if (gate <= 0.001) {
-    fragColor = vec4(0.0);
-    return;
-  }
-  fragColor = relay(p) * gate;
+  vec2 p=cssPoint(vUv);
+  float gate=gateAt(p)*openSpace(p);
+  fragColor=gate<.001 ? vec4(0.) : relay(p)*gate;
 }
 `;

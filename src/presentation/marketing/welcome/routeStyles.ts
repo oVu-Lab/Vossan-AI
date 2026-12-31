@@ -1,5 +1,17 @@
 import { resolveThemeColor } from '../../../domain/pwaContracts';
 
+// Register before the app's global chunk-reload listener. A failed optional
+// module must reject into its local fallback without discarding the session.
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('vite:preloadError', event => {
+    const error = (event as Event & { payload?: Error }).payload;
+    if (window.location.pathname === '/welcome' &&
+        /\/(?:WelcomeLiveDemo|welcome-(?:demo|stage|fx|blueprints))-[\w-]+\.js/i.test(error?.message ?? '')) {
+      event.stopImmediatePropagation();
+    }
+  });
+}
+
 // Public pages don't load the private workspace repository. This module is part
 // of the public entry, so it also restores a hard reload after following a link.
 const THEME_KEY = 'vossan_wx_theme';

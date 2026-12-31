@@ -77,6 +77,7 @@ export function createRelayFieldScene(gl: OGLRenderingContext): RelayFieldScene 
     u_css: { value: [1, 1] as [number, number] },
     u_art: { value: [0, 0, 1, 1] as readonly number[] },
     u_steps: { value: 0 },
+    u_cursor: { value: 0 },
     u_pointer: { value: [0, 0] },
     u_clip: { value: [0, 0, 1, 1] as [number, number, number, number] },
     u_feather: { value: 24 },
@@ -98,6 +99,7 @@ export function createRelayFieldScene(gl: OGLRenderingContext): RelayFieldScene 
       if (p.scissor[2] <= 0 || p.scissor[3] <= 0) return;
       if (p.dtSec > 0 && p.motion > 0) phase += .12 * (1 + p.state.steps * .36) * p.motion * p.dtSec;
       uniforms.u_steps.value = p.state.steps;
+      uniforms.u_cursor.value = p.state.cursor;
       uniforms.u_pointer.value = p.pointer;
       uniforms.u_art.value = p.art;
       uniforms.u_css.value[0] = p.cssW; uniforms.u_css.value[1] = p.cssH;

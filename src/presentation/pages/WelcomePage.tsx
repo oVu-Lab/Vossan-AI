@@ -6,6 +6,7 @@ import { Seo } from '../seo/Seo';
 import { buildOrganizationJsonLd, buildSoftwareApplicationJsonLd, buildFaqJsonLd } from '../seo/structuredData';
 import { trackMarketingEvent } from '../marketing/analytics';
 import { ensureWelcomeStylesheet } from '../marketing/welcome/routeStyles';
+import { LocalBoundary } from '../marketing/welcome/sections/PreviewBoundary';
 import { HeroHangar } from '../marketing/welcome/sections/HeroHangar';
 import { mountPulses, preparePulses } from '../marketing/welcome/pulse';
 import { useStageView } from '../marketing/welcome/stageBridge';
@@ -111,9 +112,9 @@ export const WelcomePage: React.FC = () => {
       onTier={selectTier}
       backdrop={
         stageActive && (
-          <Suspense fallback={null}>
-            <WelcomeStageHost />
-          </Suspense>
+          <LocalBoundary fallback={null}>
+            <Suspense fallback={null}><WelcomeStageHost /></Suspense>
+          </LocalBoundary>
         )
       }
     >

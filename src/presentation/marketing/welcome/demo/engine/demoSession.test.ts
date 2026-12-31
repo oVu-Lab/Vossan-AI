@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { CommandCore } from '../../../CommandCore';
+import { HeroHangar } from '../../sections/HeroHangar';
 import { welcomeClock } from '../../clock';
-import { getHeroBoardSnapshot, pickSkill, subscribeHeroBoard } from '../../heroSessionState';
+import { cycleTarget, getHeroBoardSnapshot, pickSkill, resumeRoute, subscribeHeroBoard } from '../../heroSessionState';
 import { nextTaskId } from './demoEngine';
 import { createDemoSession, demoSession } from './demoSession';
 
@@ -14,13 +14,18 @@ test('cold skill picks drain in order, direct demo changes sync, and reset cance
   welcomeClock.seekVerify(0);
   try {
     const hits: string[] = [];
-    for (const skill of ['focus', 'habits', 'rest']) {
+    for (const skill of ['focus', 'habits', 'rest', 'level', 'rest']) {
       pickSkill(skill, tier => hits.push(skill + tier));
     }
     await import('../welcome-demo');
     assert.deepEqual(seen, [6400, 6400, 6465]);
     assert.deepEqual(hits, ['focus1', 'habits2', 'rest3']);
     assert.equal(getHeroBoardSnapshot().firstMatch, true);
+    assert.equal(getHeroBoardSnapshot().matched, true);
+    demoSession.dispatch({ type: 'SELECT_TAB', tab: 'planner' });
+    resumeRoute();
+    assert.equal(demoSession.getState().activeMode, 'focus');
+    assert.equal(demoSession.getState().totalXp, 6465);
 
     demoSession.dispatch({ type: 'START_SPRINT', now: 0 });
     welcomeClock.seekVerify(3000);
@@ -48,7 +53,7 @@ test('cold skill picks drain in order, direct demo changes sync, and reset cance
 
 test('linked hero shows the shared XP total without claiming a quest reward as a link bonus', async () => {
   const { handleSkill } = await import('../welcome-demo');
-  const render = () => renderToStaticMarkup(createElement(CommandCore));
+  const render = () => renderToStaticMarkup(createElement(HeroHangar, { onLaunch: () => {} }));
   demoSession.resetSession();
   try {
     handleSkill('focus');
@@ -116,7 +121,7 @@ test('all three first clears signal tier 3, while rebuilding only restores the s
       await pick('rest');
       assert.equal(await pick('rest'), 2);
       assert.equal(getHeroBoardSnapshot().xp, 6465);
-      await pick(lead);
+      cycleTarget();
       assert.equal(getHeroBoardSnapshot().xp, 6400);
     }
   } finally {

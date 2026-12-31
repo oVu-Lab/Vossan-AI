@@ -43,6 +43,7 @@ export function preparePulses() {
   void request.then(fx => {
     if (loading !== request) return;
     loading = undefined;
+    if (!fx) { pending.clear(); return; }
     sink = fx;
     for (const event of pending.values()) {
       if (event[1].isConnected) sink.play(...event);

@@ -1,3 +1,4 @@
+import { TARGETS } from '../demoSeed';
 import { publishHeroSnapshot } from '../heroSnapshot';
 import { demoSession } from './engine/demoSession';
 import { getLevelFromXp, getRankForLevel, getXpPctFromXp, inLevel } from './engine/ledger';
@@ -20,4 +21,9 @@ demoSession.subscribeTransition(({ state, xpEffect, firstMatch }, action) => {
 
 export function handleSkill(suffix: string | null) {
   return demoSession.dispatch(suffix === null ? { type: 'CYCLE_TARGET' } : { type: 'PICK_SKILL', suffix });
+}
+
+export function resumeBuild() {
+  const { build } = demoSession.getState();
+  if (build.matched) demoSession.dispatch({ type: 'SELECT_TAB', tab: TARGETS[build.target].mode });
 }

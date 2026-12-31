@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * v7 production checks. Run after build with an isolated Chromium executable.
+ * v8 production checks. Run after build with an isolated Chromium executable.
  * npx -p playwright-core -c 'node e2e/welcome-v5-verify.mjs --mode=matrix'
  * Keep the filename stable for existing automation.
  */
@@ -18,7 +18,7 @@ if (flags.help || process.argv.includes('-h')) {
   process.exit(0);
 }
 const root = resolveRepoRoot(flags.root);
-const out = path.resolve(flags['snap-dir'] ?? '/tmp/vossan-v76-snaps');
+const out = path.resolve(flags['snap-dir'] ?? '/tmp/vossan-v85-snaps');
 const mode = flags['posters-only'] ? 'posters' : flags.mode ?? 'core';
 const matrix = mode === 'matrix';
 const require = createRequire(path.join(root, 'package.json'));
@@ -43,7 +43,11 @@ async function withPage(label, width, height, theme, fn, reduced = false) {
   page.setDefaultTimeout(10000);
   const errors = new Set();
   page.on('pageerror', e => errors.add(e.message));
-  page.on('console', m => { if (m.type() === 'error') errors.add(m.text().slice(0, 300)); });
+  page.on('console', m => { if (m.type() !== 'error') return;
+    if (label.startsWith('missing-') && (/net::ERR_FAILED/.test(m.text()) ||
+      (/dynamically imported module/.test(m.text()) && (m.text().includes(label.slice(8)) ||
+        (label === 'missing-welcome-demo' && m.text().includes('/WelcomeLiveDemo-')))))) return;
+    errors.add(m.text().slice(0, 300)); });
   await page.route('**/*', async route => {
     const request = route.request();
     if (!request.url().startsWith(server.baseUrl)) return route.abort();
@@ -82,9 +86,11 @@ async function poster(page, theme) {
   const sharp = require('sharp');
   const url = await page.locator('canvas.wx-stage-canvas').evaluate(el => el.toDataURL());
   const texture = Buffer.from(url.split(',')[1], 'base64');
-  const box = await page.locator('.wx-hero').boundingBox();
-  if (box.y !== 64 || box.width !== 1440 || box.height !== 836) throw Error('Poster crop changed: ' + JSON.stringify(box));
-  const frame = await sharp(texture).extract({ left: 0, top: 64, width: 1440, height: 836 })
+  const box = await page.locator('.wx-field').boundingBox();
+  if (!box || box.width < 900 || box.height < 220 || box.y + box.height > 900) throw Error('Invalid command viewport');
+  const crop = { left:Math.round(box.x), top:Math.round(box.y), width:Math.round(box.width), height:Math.round(box.height) };
+  console.log('Command field', crop);
+  const frame = await sharp(texture).extract(crop)
     .flatten({ background: theme === 'dark' ? '#05070b' : '#f6fbff' }).png().toBuffer();
   const { channels } = await sharp(frame).stats();
   if (channels.every(c => c.max - c.min < 45)) throw Error('Blank stage');
@@ -116,8 +122,23 @@ async function audit(page, label, hero = false) {
       }
     }
     const hero = document.querySelector('.wx-hero').getBoundingClientRect();
+    const field = document.querySelector('.wx-field').getBoundingClientRect();
+    const node = document.querySelector('.wx-node').getBoundingClientRect();
+    const title = document.querySelector('.wx-title').getBoundingClientRect();
+    const command = document.querySelector('.wx-chain').getBoundingClientRect();
+    const nodeOffset = Math.hypot(node.x+node.width/2-field.x-.68*field.width, node.y+node.height/2-field.y-.5*field.height);
+    const heading = document.querySelector('.wx-title h1').getBoundingClientRect();
+    const xp = document.querySelector('.wx-xp').getBoundingClientRect();
+    const separated = heading.top >= xp.bottom || heading.right <= xp.left;
+    const aligned = separated && heading.left >= 0 && heading.right <= innerWidth && nodeOffset < 1 && node.left >= field.left && node.right <= field.right &&
+      title.bottom <= field.top + .5 && field.bottom <= command.top + .5 && node.top >= field.top && node.bottom <= field.bottom;
+    const ports = [...document.querySelectorAll('.wx-keys button i')].every((el,i) => {
+      const port = el.getBoundingClientRect();
+      return Math.hypot(port.x+port.width/2-field.x-.36*field.width,port.y+port.height/2-field.y-(i+.5)*field.height/4) < 1;
+    });
     const canvas = document.querySelector('canvas.wx-stage-canvas');
     return {
+      aligned, ports, nodeOffset,
       overflow: document.documentElement.scrollWidth - innerWidth,
       inline: document.querySelectorAll('style,[style]').length, small, occluded,
       clearance: innerHeight - hero.bottom, headerOverlap: document.querySelector('.obs-header').getBoundingClientRect().bottom - hero.top,
@@ -127,7 +148,7 @@ async function audit(page, label, hero = false) {
   }, hero);
   report.metrics[label] = data;
   check(!data.overflow && !data.inline && !data.small.length && !data.occluded.length, label + ' layout/CSP: ' + JSON.stringify(data));
-  if (hero) check(data.clearance >= -.01 && data.headerOverlap <= .01 && data.saira && data.rendered, label + ' hero: ' + JSON.stringify(data));
+  if (hero) check(data.aligned && data.ports && data.clearance >= -.01 && data.headerOverlap <= .01 && data.saira && data.rendered, label + ' hero: ' + JSON.stringify(data));
 }
 
 async function jump(page, section, time) {
@@ -174,6 +195,12 @@ async function chain(page, label) {
     if (await demo.count()) check((await demo.first().innerText()).includes(String(total)), label + ' demo score mismatch ' + total);
   };
   await xp(6400);
+  await skill('level').focus();
+  await page.keyboard.press('ArrowDown');
+  check(await skill('focus').evaluate(el => el.matches(':focus') && el.dataset.focus === 'true'), label + ' keyboard focus mismatch');
+  await skill('habits').hover();
+  check(await page.locator('.wx-field').getAttribute('data-cursor') === '2', label + ' hover failed to steer viewport');
+  await xp(6400);
   await skill('focus').click();
   await page.locator('.wx-engine[data-steps="1"]').waitFor({ state:'attached' });
   await step(page, 1.58);
@@ -188,6 +215,7 @@ async function chain(page, label) {
   await xp(6465);
   await step(page, 3.8);
   check(await skill('level').isDisabled(), label + ' accidental change not guarded');
+  check(/unlink −65/i.test(await skill('rest').innerText()), label + ' Surge lacks the withdrawal cost');
   check(/Run Overdrive/i.test(await id(page, 'hero-try-live').innerText()), label + ' route CTA missing');
   await snap(page, label + '-overdrive');
   await skill('rest').click();
@@ -332,6 +360,52 @@ async function controls(page, mobile) {
   check(count === 1, 'Launch did not emit exactly once');
 }
 
+async function delayedCommands(page) {
+  let resume;
+  const held = new Promise(resolve => { resume = resolve; });
+  let requests = 0;
+  await page.route('**/welcome-demo-*.js', async route => {
+    requests++;
+    await held;
+    await route.continue();
+  });
+  await open(page, '?vfx=off');
+  try {
+    for (const key of ['focus','habits','rest','level']) await id(page, 'core-satellite-' + key).click();
+    check(requests > 0 && await page.locator('.wx-engine').getAttribute('data-steps') === '0', 'Weak-network test did not hold the engine');
+  } finally { resume(); }
+  await page.locator('.wx-engine[data-match=true]').waitFor({ state:'attached' });
+  check(await id(page, 'core-satellite-level').isDisabled() && /6465/.test(await id(page, 'armor-vault-readout').innerText()), 'Fourth input bypassed the full chain');
+  await id(page, 'hero-try-live').click();
+  await id(page, 'demo-tab-planner').click();
+  await id(page, 'hero-try-live').click();
+  await page.locator('[data-testid=demo-tab-focus][aria-selected=true]').waitFor();
+  await page.waitForFunction(() => Math.abs(document.querySelector('#demo').getBoundingClientRect().top) < 100);
+  report.routeReplay = true;
+}
+
+async function unavailable(page, entry) {
+  let requests = 0, navigations = 0;
+  page.on('request', request => { if (request.resourceType() === 'document') navigations++; });
+  await page.route('**/' + entry + '-*.js', route => { requests++; return route.abort(); });
+  await open(page);
+  if (entry === 'welcome-blueprints') {
+    await page.locator('.wx-top nav a[href$="#modules"]').click();
+    await page.locator('[data-preview-unavailable=modules] a').first().waitFor();
+    await page.locator('#privacy').scrollIntoViewIfNeeded();
+    await page.locator('[data-preview-unavailable=privacy]').waitFor();
+  } else if (entry === 'WelcomeLiveDemo' || entry === 'welcome-demo') {
+    if (entry === 'welcome-demo') await id(page, 'core-satellite-focus').click();
+    await id(page, 'hero-try-live').click();
+    await page.locator('[data-preview-unavailable=demo]').waitFor();
+  } else {
+    await id(page, 'core-satellite-focus').click();
+    await page.locator('.wx-engine[data-steps="1"]').waitFor({ state:'attached' });
+  }
+  check(requests > 0 && navigations === 1, entry + ' missing chunk did not stay local');
+  check(await id(page,'welcome-launch').isVisible() && await page.locator('#launch').isVisible(), entry + ' lost the page');
+}
+
 async function viewport(width, height, theme) {
   const label = width + '-' + theme;
   await withPage(label, width, height, theme, async page => {
@@ -345,6 +419,10 @@ async function viewport(width, height, theme) {
         await id(page, 'core-satellite-' + key).click();
         await page.locator(`.wx-engine[data-steps="${i+1}"]`).waitFor();
         await step(page, 1.6 + i * .4);
+        if ([375,390].includes(width) && i < 2) {
+          await audit(page, label + '-step-' + (i + 1), true);
+          await snap(page, label + '-step-' + (i + 1));
+        }
       }
       await step(page, 4);
       await audit(page, label + '-linked', true);
@@ -378,12 +456,16 @@ const browser = await launchSwiftShaderBrowser(pw, executable.executablePath);
 const server = await startCspStaticServer(root);
 try {
   const dimensions = mode === 'posters' ? [[1440, 900]] : [[1440, 900], [390, 844], [360, 800]];
-  if (matrix) dimensions.push([1280, 720], [1024, 768], [2100, 900]);
+  if (matrix) dimensions.push([1280, 720], [1024, 768], [768, 1024], [375, 667], [2100, 900]);
   if (mode !== 'posters') await withPage('smoke', 1440, 900, 'dark', smoke);
   for (const theme of ['dark', 'light']) {
     for (const [width, height] of dimensions) await viewport(width, height, theme);
   }
   if (matrix) {
+    await withPage('slow-demo', 1024, 768, 'dark', delayedCommands);
+    for (const entry of ['WelcomeLiveDemo', 'welcome-demo', 'welcome-blueprints', 'welcome-stage', 'welcome-fx']) {
+      await withPage('missing-' + entry, 1280, 720, 'dark', page => unavailable(page, entry));
+    }
     await withPage('reduced', 360, 800, 'dark', page => controls(page, true), true);
     await withPage('off', 1280, 720, 'dark', page => controls(page, false));
   }

@@ -1,9 +1,17 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 
+/** Suspense covers pending imports. This boundary handles rejection and render errors. */
+export class LocalBoundary extends React.Component<React.PropsWithChildren<{ fallback: React.ReactNode }>> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  render() { return this.state.failed ? this.props.fallback : this.props.children; }
+}
+
 export interface PreviewBoundaryProps {
   anchorId: string;
   minHeightClass?: string;
   fallback: React.ReactNode;
+  failed?: React.ReactNode;
   renderActive: () => React.ReactNode;
 }
 
@@ -15,7 +23,7 @@ export interface PreviewBoundaryProps {
 export const PreviewBoundary: React.FC<PreviewBoundaryProps> = ({
   anchorId,
   minHeightClass,
-  fallback,
+  fallback, failed,
   renderActive,
 }) => {
   const ref = useRef<HTMLDivElement>(null);
@@ -32,7 +40,16 @@ export const PreviewBoundary: React.FC<PreviewBoundaryProps> = ({
       return;
     }
     const el = ref.current;
-    if (!el || typeof IntersectionObserver === 'undefined') return;
+    if (!el) return;
+    if (typeof IntersectionObserver === 'undefined') {
+      const check = () => {
+        const r = el.getBoundingClientRect();
+        if (r.top < window.innerHeight && r.bottom > 0) activate();
+      };
+      check();
+      window.addEventListener('scroll', check, { passive: true });
+      return () => window.removeEventListener('scroll', check);
+    }
     const io = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
@@ -47,7 +64,7 @@ export const PreviewBoundary: React.FC<PreviewBoundaryProps> = ({
     );
     io.observe(el);
     return () => io.disconnect();
-  }, [active, anchorId]);
+  }, [active, anchorId, activate]);
 
   return (
     <div
@@ -57,7 +74,7 @@ export const PreviewBoundary: React.FC<PreviewBoundaryProps> = ({
       onFocus={active ? undefined : activate}
       onClick={active ? undefined : activate}
     >
-      {active ? renderActive() : fallback}
+      {active ? <LocalBoundary fallback={failed ?? fallback}>{renderActive()}</LocalBoundary> : fallback}
     </div>
   );
 };

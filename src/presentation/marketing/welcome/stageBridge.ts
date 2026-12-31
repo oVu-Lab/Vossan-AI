@@ -41,6 +41,7 @@ export interface CoreVisualState {
 }
 
 export interface StageSceneState {
+  cursor: number;
   steps: number;
   heat: number;
   winEnvelope: number;
@@ -92,6 +93,7 @@ let coreState: CoreVisualState = {
 };
 
 let sceneState: StageSceneState = {
+  cursor: 0,
   steps: 0,
   heat: 0,
   winEnvelope: 0,

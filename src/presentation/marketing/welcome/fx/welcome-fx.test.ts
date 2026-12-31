@@ -19,7 +19,7 @@ test('a skill selection drives one conduit + wave + burst, clears and respects r
   const rect = { left: 0, width: 1000, top: 64, height: 736 };
   const { apex } = bladeFrame(rect);
   const source = {
-    closest: (selector: string) => selector === '.wx-hero' ? { getBoundingClientRect: () => rect } : null,
+    closest: (selector: string) => selector === '.wx-field' ? { getBoundingClientRect: () => rect } : null,
     getBoundingClientRect: () => ({ left: 700, width: 100, top: 170, height: 60 }),
   } as unknown as HTMLElement;
   try {

@@ -1,4 +1,5 @@
-import React, { Suspense, useState } from 'react';
+import { getHeroBoardSnapshot, subscribeHeroBoard } from './welcome/heroSnapshot';
+import React, { Suspense, useState, useSyncExternalStore } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, ArrowUpRight } from 'lucide-react';
 import { FAQ_ITEMS } from './faqData';
@@ -21,7 +22,7 @@ function Heading({ id, code, title, children }: {
   id: string; code: string; title: string; children?: React.ReactNode;
 }) {
   return (
-    <header className="wx-heading">
+    <header className="wx-heading" data-index={code.slice(0,2)}>
       <div>
         <span className="wx-datum">{code}</span>
         <h2 id={id}>{title}</h2>
@@ -36,6 +37,10 @@ function Preview({ id, fallback, children }: {
 }) {
   return (
     <PreviewBoundary anchorId={id} fallback={fallback}
+      failed={<div data-preview-unavailable={id}>
+        {id === 'demo' ? <p role="status">The interactive demo is offline. You can still launch your local workspace.</p> : fallback}
+        <a className="wx-spec" href={`/welcome#${id}`} onClick={e => { e.preventDefault(); window.location.reload(); }}>Reload page</a>
+      </div>}
       renderActive={() => <Suspense fallback={fallback}>{children}</Suspense>}
     />
   );
@@ -197,9 +202,24 @@ const WaitlistForm: React.FC = () => {
   );
 };
 
+function LaunchSignal() {
+  const state = useSyncExternalStore(subscribeHeroBoard, getHeroBoardSnapshot, getHeroBoardSnapshot);
+  return (
+    <div className="wx-exit">
+      <span>Demo · Lv {state.level} / {state.xp} XP</span>
+      <svg viewBox="0 0 500 88" preserveAspectRatio="none" aria-hidden>
+        <path d="M0 22H130L174 66H500M0 34H118L162 78H500" fill="none" stroke="currentColor" />
+        <path d="M0 22H130L174 66H500" className="wx-stream" strokeWidth="5" strokeDasharray="20 80" fill="none" />
+        {Array.from({length:3},(_,i)=><path key={i} d={`M${330+i*49} 3h30l-24 48h-30Z`} fill={state.selected.length > i ? 'var(--wx-ignite)' : 'currentColor'}/>)}
+      </svg>
+    </div>
+  );
+}
+
 export const FinalCtaSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) => (
   <section id="launch" aria-labelledby="final-cta-title" className="wx-zone">
     <Heading id="final-cta-title" code="08 / Workspace" title="Your first move" />
+    <LaunchSignal />
     <div>
       <p>Start with an empty workspace on this device. Demo XP stays in the preview.</p>
       <LaunchCta onLaunch={onLaunch} label="Launch Vossan" size="lg" className="wx-start" />
