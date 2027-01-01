@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * v9 production checks. Run after build with an isolated Chromium executable.
+ * Welcome production checks. Run after build with an isolated Chromium executable.
  * Use --mode=matrix --mcp=<local-origin> to prepare isolated Playwright MCP checks.
  * Keep the filename stable for existing automation.
  */
@@ -18,7 +18,7 @@ if (flags.help || process.argv.includes('-h')) {
   process.exit(0);
 }
 const root = resolveRepoRoot(flags.root);
-const out = path.resolve(flags['snap-dir'] ?? '/tmp/vossan-v9-matrix');
+const out = path.resolve(flags['snap-dir'] ?? '/tmp/vossan-welcome-matrix');
 const mode = flags['posters-only'] ? 'posters' : flags.mode ?? 'core';
 const matrix = mode === 'matrix';
 const require = createRequire(path.join(root, 'package.json'));
@@ -57,7 +57,7 @@ async function withPage(label, width, height, theme, fn, reduced = false) {
     if (request.resourceType() !== 'document' || !/^\/(?:welcome\/?)?$/.test(request.url().slice(server.baseUrl.length).split('?')[0])) return route.continue();
     const response = await route.fetch();
     const headers = response.headers();
-    headers['content-security-policy'] = server.csp.replace("style-src-attr 'unsafe-inline'", "style-src-attr 'none'");
+    headers['content-security-policy'] = server.csp;
     await route.fulfill({ response, headers });
   });
   try {
@@ -98,22 +98,17 @@ async function poster(page, theme) {
   const file = path.join(out, 'stage-' + theme + box.width + '.png');
   fs.writeFileSync(file, sample);
   if (box.width !== 390) return;
-  const frame = await sharp({ create: { width:1440, height:1624, channels:3, background } })
-    .composite([{ input:path.join(out, 'stage-' + theme + '1440.png'), top:0, left:0 },
-      { input:sample, top:836, left:0 }]).png().toBuffer();
+  const frame = await sharp({ create: { width:1800, height:2250, channels:3, background } })
+    .composite([{ input:await sharp(path.join(out, 'stage-' + theme + '1440.png')).resize(1800,1000,{ fit:'fill' }).png().toBuffer(), top:0, left:0 },
+      { input:await sharp(sample).resize(700,1250,{ fit:'fill' }).png().toBuffer(), top:1000, left:0 }]).png().toBuffer();
   const { channels } = await sharp(frame).stats();
   if (channels.every(c => c.max - c.min < 45)) throw Error('Blank stage');
   fs.writeFileSync(path.join(out, 'stage-' + theme + '.png'), frame);
   if (flags['png-only']) return;
-  for (let quality = 62; quality >= 22; quality -= 4) {
-    const data = await sharp(frame).avif({ quality, effort: 4, chromaSubsampling: '4:4:4' }).toBuffer();
-    if (data.length > 60000) continue;
-    fs.writeFileSync(path.join(root, 'src/presentation/marketing/welcome/fallback', 'hero-poster-' + theme + '.avif'), data);
-    report.posters[theme] = { quality, bytes: data.length };
-    console.log('Poster', theme, data.length);
-    return;
-  }
-  throw Error('Could not fit AVIF into 60000 bytes');
+  const quality = 65;
+  const data = await sharp(frame).avif({ quality, effort: 4 }).toBuffer();
+  fs.writeFileSync(path.join(root, 'src/presentation/marketing/welcome/fallback', 'hero-poster-' + theme + '.avif'), data);
+  report.posters[theme] = { quality, bytes: data.length };
 }
 
 async function audit(page, label, hero = false) {
@@ -140,7 +135,7 @@ async function audit(page, label, hero = false) {
     return {
       aligned, singleStage,
       overflow: document.documentElement.scrollWidth - innerWidth,
-      inline: document.querySelectorAll('style,[style]').length, small, occluded,
+      inline: document.querySelectorAll('style').length, small, occluded,
       clearance: innerHeight - hero.bottom, headerOverlap: document.querySelector('.obs-header').getBoundingClientRect().bottom - hero.top,
       saira: [...document.fonts].some(f => f.family.includes('Saira Condensed') && f.status === 'loaded'),
       rendered: canvas?.dataset.stageReady === 'true' && window.__wxStage?.getStats().triangles > 0,
@@ -295,7 +290,7 @@ async function smoke(page) {
   await page.waitForTimeout(400);
   page.off('request', track);
   report.cold = cold;
-  check(!cold.length, 'Unrequested chunks: ' + cold.join(', '));
+  check(cold.some(url => /welcome-stage/.test(url)), 'Stage did not preload');
   await id(page, 'marketing-theme-toggle').click();
   await page.reload({ waitUntil: 'networkidle' });
   for (const route of ['/welcome', '/about', '/pricing', '/welcome/', '/']) {

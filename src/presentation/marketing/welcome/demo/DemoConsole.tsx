@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
 import { useLocation } from 'react-router-dom';
 import { ArrowRight, RotateCcw } from 'lucide-react';
 import { useReducedMotionSafe } from '../../../design-system/motion';
@@ -33,9 +34,19 @@ export const DemoConsole: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) =>
   const tabs = useRef<Partial<Record<ConsoleTabId, HTMLButtonElement | null>>>({});
   const [message, setMessage] = useState('');
   const celebrate = state.levelCeremony;
+  const [gauge, setGauge] = useState<HTMLElement | null>(null);
+
+  // Only a newly settled milestone may open the gauge. Replaying a sprint
+  // or switching tabs must never replay an old award.
+  useEffect(() => {
+    if (!gauge) return;
+    const close = window.setTimeout(() => setGauge(null), 2600);
+    return () => window.clearTimeout(close);
+  }, [gauge]);
 
   // Only settled transitions drive rewards. Timer ticks have no audio or animation.
   useEffect(() => demoSession.subscribeTransition((tx, action) => {
+    if (action.type !== 'TICK_FOCUS') setGauge(null);
     if (action.type === 'RESET') {
       clearDemoPulse();
       setMessage('');
@@ -45,6 +56,10 @@ export const DemoConsole: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) =>
     if (timer && tx.state.focus.status !== 'done') return;
     const el = timer ? focusCanvas.current ?? xpTarget.current : origin.current;
     const { xpEffect: xp } = tx;
+    if (xp?.forceCeremony) {
+      const canvas = xpTarget.current?.closest('.wx-console')?.querySelector('div[role=tabpanel] canvas');
+      setGauge(canvas?.parentElement ?? null);
+    }
     const blocked = !!tx.rejected || (xp?.delta ?? 0) < 0;
     if (el) pulse(xp?.forceCeremony ? 4 : (xp?.delta ?? 0) > 0 ? 2 : 1, el, blocked);
     const delta = xp ? `${xp.delta > 0 ? '+' : ''}${xp.delta} XP` : '';
@@ -77,12 +92,19 @@ export const DemoConsole: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) =>
     <div
       data-testid="live-demo-deck"
       data-demo-stage="true"
+      data-sprint={state.focus.kind === 'sprint' && state.focus.status === 'running'}
       data-focus-engaged={state.focus.status === 'running'}
       onClickCapture={arm}
       onPointerDownCapture={arm}
       onKeyDownCapture={arm}
       className="wx-console" data-level-up={celebrate}
     >
+      {gauge && !reducedMotion && createPortal(
+        <div className="wx-crest" aria-hidden="true">
+          <strong>LV {getLevelFromXp(state.totalXp)}</strong>
+          <span>LEVEL UP</span>
+        </div>, gauge
+      )}
       <canvas className="wx-demo-impact" data-testid="demo-impact" aria-hidden="true" width="1" height="1" />
       <div className="wx-console-bar">
         <XpConduit total={state.totalXp} target={xpTarget} ceremony={celebrate} reduced={reducedMotion} />

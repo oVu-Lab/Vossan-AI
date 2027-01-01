@@ -168,6 +168,7 @@ export function startStageScheduler(opts: StageSchedulerOptions): StageScheduler
 
   const initGl = (): boolean => {
     try {
+      if (!window.WebGL2RenderingContext || !stageCanvas.getContext('webgl2', { depth: false, preserveDrawingBuffer: verifyMode })) throw new Error('WebGL2 unavailable');
       renderer = new StageRenderer({
         canvas: stageCanvas, webgl: 2, alpha: true, premultipliedAlpha: true,
         antialias: false, depth: false, stencil: false, powerPreference: 'default',
@@ -250,9 +251,9 @@ export function startStageScheduler(opts: StageSchedulerOptions): StageScheduler
         ignition = !Number.isFinite(lastStrike) ? -Infinity : verifyMode ? lastStrike / 1000 : timeSec;
       }
       const age = timeSec - ignition;
-      const cutting = age >= 0 && age < .76 && motion > 0;
+      const cutting = age >= 0 && age < 1.35 && motion > 0;
       if (cutting) dirty = true;
-      if (!verifyMode) flowTime += dtSec * motion * (1 + 5 * lock + (cutting ? 2 : 0));
+      if (!verifyMode) flowTime += dtSec * motion * (1 + 5 * lock + 4 * (state.charge ?? 0) + (cutting ? 7 * (1 - age / 1.35) : 0));
       dial[0] = left + width * state.x;
       dial[1] = top + height * state.y;
       dial[2] = 0;

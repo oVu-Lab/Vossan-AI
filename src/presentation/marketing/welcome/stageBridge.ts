@@ -45,6 +45,9 @@ export interface StageSceneState {
   y: number;
   lock: boolean;
   strikeAt: number;
+  charge?: number;
+  bearing?: number;
+  impulse?: number;
 }
 
 export interface StageImpactEvent {

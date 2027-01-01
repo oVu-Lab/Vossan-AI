@@ -32,3 +32,9 @@
 | 亮色 AVIF | 56757 | 55.43 | 60.00 |
 
 JS 和 CSS 按预算脚本的 gzip 字节计，AVIF 按文件大小计。V7 返回 BUDGET_GATE_PASS。相对 Prep Base 返回 PROTECTED_FILES_OK 与 FROZEN_FILES_OK。未增加依赖，未合并 PR #49，未启动 Wave 3。
+
+## /welcome v10
+
+首屏改用原创矢量字标和双层弧形光学场。WebGL2 随页面启动，静态模式使用同源着色器生成的横竖屏 AVIF。试玩在结算升级时替换仪表画面，保留原有 XP 账本和同步启动事件。
+
+生产包首屏 JS 155.98 KB gzip，路由 CSS 7.20 KB gzip。7 项检查通过，主测试 835 项、Worker 241 项。Playwright 覆盖 1440、1280、768、390、360 双主题以及静态和分包失败降级。预算入口复用生产脚本，浏览器验收沿用 public/_headers 的 CSP。

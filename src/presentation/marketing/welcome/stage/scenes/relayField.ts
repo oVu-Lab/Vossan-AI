@@ -76,6 +76,7 @@ export function createRelayFieldScene(gl: OGLRenderingContext): RelayFieldScene 
     u_css: { value: [1, 1] as [number, number] },
     u_lock: { value: 0 },
     u_focus: { value: [0, 0] },
+    u_drive: { value: [0, 0, 0] },
     u_cut: { value: [0, 0, -1] },
     u_pointer: { value: [0, 0] },
     u_clip: { value: [0, 0, 1, 1] as [number, number, number, number] },
@@ -93,6 +94,7 @@ export function createRelayFieldScene(gl: OGLRenderingContext): RelayFieldScene 
       phase = p.timeSec;
       uniforms.u_lock.value = p.lock;
       uniforms.u_focus.value = p.focus;
+      uniforms.u_drive.value = [p.state.charge ?? 0, p.state.bearing ?? 0, p.state.impulse ?? 0];
       uniforms.u_cut.value = [p.state.x, p.state.y, p.age];
       uniforms.u_pointer.value = p.pointer;
       uniforms.u_css.value[0] = p.cssW; uniforms.u_css.value[1] = p.cssH;

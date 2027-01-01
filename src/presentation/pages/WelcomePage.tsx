@@ -28,12 +28,10 @@ let lastLaunchHashKey = '';
 export const WelcomePage: React.FC = () => {
   const location = useLocation();
   const [tier, setTier] = useState<WxVfxTier>('standard');
-  const [intent, setIntent] = useState(false);
   const [reduced, setReduced] = useState(true);
   const params = new URLSearchParams(location.search);
   const staticMode = reduced || params.get('vfx') === 'off';
-  const verify = params.get('wxverify') === '1';
-  const stageActive = !staticMode && (verify || intent);
+  const stageActive = !staticMode;
   const selectTier = (value: WxVfxTier) => {
     document.documentElement.dataset.wxVfx = value;
     setTier(value);
@@ -72,19 +70,9 @@ export const WelcomePage: React.FC = () => {
     };
   }, []);
 
-  // Cold visits use the same AVIF composition as a static visit. Do not fetch
-  // GPU or feedback chunks speculatively, even when the network becomes idle.
   useEffect(() => {
-    if (staticMode || intent) return;
-    const wake = () => {
-      setIntent(true);
-      preparePulses();
-    };
-    if (verify) { wake(); return; }
-    const events = tier === 'lite' ? ['pointerdown', 'keydown'] : ['pointerdown', 'pointermove', 'keydown'];
-    events.forEach(name => window.addEventListener(name, wake, { capture: true, passive: true }));
-    return () => events.forEach(name => window.removeEventListener(name, wake, true));
-  }, [verify, intent, staticMode, tier]);
+    if (!staticMode) preparePulses();
+  }, [staticMode]);
 
   useEffect(mountPulses, []);
 
@@ -125,7 +113,7 @@ export const WelcomePage: React.FC = () => {
         jsonLd={[buildSoftwareApplicationJsonLd(), buildOrganizationJsonLd(), buildFaqJsonLd()]}
       />
 
-      <HeroHangar onLaunch={handleLaunch} />
+      <HeroHangar staticMode={staticMode} onLaunch={handleLaunch} />
 
       {/* PreviewBoundary defers the interactive code. Keep every section paintable offscreen. */}
       <div ref={demo}><LiveDemoSection onLaunch={handleLaunch} /></div>

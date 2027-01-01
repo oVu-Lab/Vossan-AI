@@ -15,161 +15,152 @@ in vec2 vUv;
 out vec4 fragColor;
 uniform vec2 u_css, u_pointer, u_focus;
 uniform vec4 u_clip;
-uniform vec3 u_cut;
+uniform vec3 u_cut, u_drive;
 uniform float u_time, u_darkMix, u_motion, u_lock;
 
-float hash(float n) {
-  return fract(sin(mod(n, 1301.) * 74.71) * 4375.53);
-}
-float beam(float d, float w) {
-  return 1. - smoothstep(w - .78, w + .78, abs(d));
-}
-float glow(float d, float width) {
-  return exp2(-abs(d) / width);
-}
-float ticks(float along, float across) {
-  float v = along + u_time * 13.;
-  float size = 5. + 8. * step(mod(v + 4., 80.), 8.);
-  return beam(mod(v + 4., 8.) - 4., .65) * step(0., across) * step(across, size);
+float sat(float x){ return clamp(x,0.,1.); }
+float peak(float d,float w){ return exp2(-abs(d)/w); }
+float line(float d,float w,float aa){ return 1.-smoothstep(max(0.,w-aa),w+aa,abs(d)); }
+float grain(vec2 p){return fract(52.982*fract(dot(p,vec2(.06711056,.00583715))));}
+const vec3 fire=vec3(1.,.235,.035);
+const vec3 ice=vec3(.52,.8,1.);
+const vec3 blue=vec3(.023,.27,1.);
+
+// Looking into two banks of inclined, laminated optical fins. Each lamina
+// has its own plane, bevel and reflected strip lights in camera space.
+vec3 bank(vec3 bg, vec3 eye, vec3 ray, float side, float power, float tall){
+  vec3 normal=normalize(vec3(-.84,.25,1.));
+  float tilt=dot(normal,ray);
+  float t=u_time;
+  float dark=u_darkMix;
+  float depth=(1.-dot(normal,eye))/max(.18,tilt);
+  vec3 hit=eye+depth*ray;
+  float x=hit.x/hit.z;
+  float roll=mix(2.4,.42,tall);
+  float lip=mix(-.31,-.26,tall)-x*(mix(.39,.29,tall)+x*x*roll);
+  lip+=.012*sin(t*.55+side+4.*x)+.022*side*power;
+  float span=(.71-.68*x)*mix(1.,.72,tall);
+  float d=(lip-hit.y/hit.z)/span;
+  float aa=max(fwidth(d)*.65,.0005);
+  float u=hit.x*.84+side*.11;
+  // Refracted image on the concave inside edge
+  float caustic=peak(d,.033)+.26*peak(d,.13);
+  bg+=mix(-vec3(.16,.102,.018),vec3(.018,.105,.29),dark)*caustic;
+  float hair=line(d+.035,.0007,aa)+.45*line(d+.072,.0006,aa);
+  bg=mix(bg,mix(blue,ice,dark),.46*hair);
+  float inc=peak(u+.22-.19*side,.09);
+  bg+=mix(-vec3(.0,.25,.38),fire,dark)*peak(d+.036,.014)*inc;
+  if(d < -.105) return bg;
+  vec3 col=bg;
+  for (int i=0;i<6;i++){
+    float k=float(i);
+    // Perspective changes along the bend and across the stack.
+    float z=(1.-.084*k-dot(normal,eye))/max(.18,tilt);
+    vec3 pos=eye+z*ray;
+    vec2 p=pos.xy/pos.z;
+    float twist=sin(5.*x+k*2.37+side+.18*t);
+    float seam=k*(.077-.042*x)+(.032+.018*k)*twist+.024*power*sin(k*4.+x*8.);
+    float h=(lip-p.y)/span-seam;
+    float s=pos.x*.95+.12*side;
+    float phase=k*9.32+side*1.3;
+    float a=s+.15*sin(phase+.22*t);
+    if(h < -.16) continue;
+    float top=smoothstep(-aa,aa,h);
+    // Stray light and the projected shadow of the next plate
+    col*=1.-peak(h,.017)*mix(.45,.82,dark);
+    float m=max(0.,h);
+    float bevel=sqrt(m+.0003);
+    // Sample the reflected light through a second, curved optical layer.
+    vec3 facet=normalize(vec3(.24*twist,1.-3.*bevel,-.72));
+    vec3 transmitted=refract(normalize(ray),facet,.68);
+    float n=a*2.6+1.32*bevel+.39*sin(phase)+.18*twist+.21*transmitted.y;
+    float mirror=peak(n,.13)+.76*peak(n-.29,.035)+.38*peak(n+.13,.018);
+    float stripe=peak(n+.31,.046)+.48*peak(n-.57,.16);
+    float polish=.55+.45*sin(phase+s*8.+t*.32);
+    float cut=step(.66,fract(s*1.7+phase+.19*m));
+    float flake=grain(vec2(floor(s*15.),floor(1700.*m)));
+    vec3 steel=vec3(.019,.031,.059)+vec3(.09,.14,.21)*polish;
+    steel+=vec3(.82,.93,1.)*mirror+blue*stripe*(.52+.4*polish);
+    steel*=.62+.38*cut+.062*flake;
+    vec3 glass=mix(vec3(.5,.64,.8),vec3(1.,1.,1.),sat(.16+.86*polish+.33*cut));
+    glass=mix(glass,vec3(.012,.053,.18),sat(.98*mirror+.27*stripe));
+    glass=mix(glass,blue,sat(stripe*1.64));
+    vec3 face=mix(glass,steel,dark);
+    // A beveled internal reflection separates the front and back surface.
+    face=mix(face,col,.21*peak(m-.018,.042));
+    face+=mix(vec3(.15),ice,dark)*(.28+.65*polish)*peak(m,.004);
+    face*=1.-.55*line(m-.009,.0016,aa);
+    face+=.27*ice*line(m-.014,.0007,aa);
+    float trace=abs(fract(113.*m)-.5);
+    face+=.09*peak(trace,.07)*vec3(.55,.73,1.)*mirror;
+    float join=fract(s*2.1+.47*m+phase);
+    face*=1.-.7*line(join-.49,.002,aa);
+    float tooth=step(.77,fract(s*94.+m*2.)) * step(.42,join);
+    face=mix(face,mix(vec3(.025,.11,.29),vec3(.92,.98,1.),dark),
+      .82*tooth*line(m-.029,.004,aa));
+    // Embedded signal fibre with a travelling hot core.
+    float fuel=smoothstep(.42,.59,sin(phase+1.9*s))*.18;
+    if (i==1 || i==4) fuel=1.;
+    float wave=peak(fract(.73*s+.17*k-t*.115)-.5,.085);
+    float width=(i==4?.012:.0035)+.01*power+.004*wave;
+    float hot=line(m-.022,width,aa)*fuel;
+    float glow=peak(h-.022,width*2.25)*fuel;
+    face=mix(face,fire,hot);
+    face+=vec3(.035,.52,.38)*hot*wave;
+    col=mix(col,face,top);
+    col+=mix(vec3(.1,-.11,-.15),vec3(.6,.075,.002),dark)*glow*(.61+power+wave);
+  }
+  return col;
 }
 
-// Rays share a vanishing point. Distance along each ray advances exponentially.
-vec3 corridor(vec2 p, float t) {
-  float r = length(p) + 1.;
-  float a = atan(p.y, p.x);
-  float z = log2(r);
-  float rail = 0., panes = 0., streams = 0.;
-  for (int i = 0; i < 3; i++) {
-    float k = float(i);
-    float freq = 3. + k * 8.;
-    float ray = a * freq + k * 17.21;
-    float id = floor(ray);
-    float seed = hash(id + k * 154.);
-    float d = (fract(ray) - .5) * r / freq;
-    float phase = fract(z * (.27 + .44 * seed) - t * (.19 + seed * .66) + seed * 8.);
-    float tail = smoothstep(.42, .96, phase) * (1. - smoothstep(.96, 1., phase));
-    rail += beam(d, .44 + seed * .25) * (.06 + .28 * seed);
-    panes += step(.66, seed) * (1. - fract(ray)) * (.16 + .44 * tail) / (k + 1.);
-    streams += (beam(d, .49 + k * .22) + .07 * glow(d, 4.)) * tail * 1.55;
+void main(){
+  vec2 res=u_clip.zw-u_clip.xy;
+  vec2 uv=(vec2(vUv.x,1.-vUv.y)*u_css-u_clip.xy)/res;
+  float tall=1.-smoothstep(.61,1.45,res.x/res.y);
+  float age=max(0.,u_cut.z);
+  float release=step(0.,u_cut.z)*exp(-3.*age)*(1.-smoothstep(.95,1.35,age));
+  float power=u_lock*.85+u_drive.x+release*(.78+u_drive.z*.52);
+  float bearing=mix(u_drive.y,-.24,u_lock);
+  vec2 dir=vec2(cos(bearing),sin(bearing));
+  vec2 target=mix(u_cut.xy,u_focus,u_lock);
+  vec2 delta=uv-target;
+  float r=length(delta*vec2(res.x/res.y,1.));
+  float ripple=peak(r-age*1.16,.066)*release;
+  vec2 q=uv-.5;
+  q-=delta*(.19*power+.18*ripple)*peak(r,.52);
+  q+=dir*release*.013*cos(27.*age);
+  q+=u_pointer*vec2(.037,.046)*u_motion;
+  q.y+=min(0.,u_clip.y)/res.y*.095;
+  vec3 eye=vec3(u_pointer*vec2(.063,.046),.028*sin(u_time*.4)+.097*power);
+  vec3 ray=vec3(q,1.);
+  vec3 night=vec3(.012,.021,.036)+vec3(.007,.043,.092)*length(q);
+  vec3 day=vec3(.992,.997,1.)-vec3(.046,.023,.002)*length(q);
+  vec3 col=mix(day,night,u_darkMix);
+  col=bank(col,eye,ray,1.,power,tall);
+  col=bank(col,vec3(-eye.xy,eye.z),vec3(-q,1.),-1.,power,tall);
+  // Directional compression and dispersion at the pointer / launch latch.
+  if(power>.001){
+    vec2 v=delta*res/res.y;
+    float along=dot(v,dir);
+    float across=dot(v,vec2(dir.y,-dir.x));
+    float beam=peak(across,.0027)*peak(along,.38);
+    // Each angular lane carries a finite shard. Inward during compression,
+    // outbound along the drag vector after release.
+    float angle=atan(across,along);
+    float lane=angle*23.87324;
+    float seed=grain(vec2(floor(lane),71.));
+    float nose=fract(seed*13.4+.11*u_time-1.35*age);
+    float trail=peak(nose-r,.016+.063*seed);
+    float taper=smoothstep(.045,.21,r)*peak(across,.18);
+    float spark=line(fract(lane)-.5,.018+.092*seed,.03)*trail*taper;
+    float rail=peak(across+.017,.001)*peak(along+.13,.15);
+    float arc=peak(r-.09-.35*age,.003)*release;
+    float plasma=peak(r,.072)*.75+beam+arc+ripple*.26+rail;
+    col=mix(col,fire,sat(plasma*power));
+    col=mix(col,seed>.76?ice:fire,sat(spark*power*2.));
+    col+=vec3(.14,.29,.12)*beam*power;
   }
-  float floorY = p.y + .28 * p.x;
-  float depth = max(1., abs(floorY));
-  float transverse = abs(fract(log2(depth) * 2.25 - t * .36) - .5) * depth * .31;
-  float grid = beam(transverse, .58) * smoothstep(65., 320., depth);
-  return vec3(rail + grid * .62, panes, streams) * smoothstep(32., 235., r);
-}
-
-// A cut is a narrow travelling edge with a directional spray, never a screen flash.
-vec2 rupture(vec2 p, float sec) {
-  vec2 v = vec2(.858, .514);
-  vec2 q = vec2(dot(p, v), dot(p, vec2(-v.y, v.x)));
-  float life = 1. - smoothstep(.13, .73, sec);
-  float span = 1. - smoothstep(80. + sec * 3900., 250. + sec * 5900., abs(q.x));
-  float width = 1. + 9. * life * glow(q.x, 260.);
-  float edge = (beam(q.y, width) * 1.6 + beam(q.y - 19., 1.8) + beam(q.y + 8., .9)) * span;
-  float spray = 0.;
-  for (int i = 0; i < 3; i++) {
-    float n = float(i) * 97.;
-    float slope = q.y / (abs(q.x) + 22.) * 20. + n;
-    float id = floor(slope);
-    float h = hash(id + sign(q.x) * 46.);
-    float ray = (fract(slope) - .5) * (abs(q.x) + 22.) / 20.;
-    float pos = (90. + 2300. * h) * (sec + .02);
-    float len = 5. + 57. * hash(id + 99.);
-    spray += beam(ray, .8 + 1.45 * h) * beam(abs(q.x) - pos, len);
-  }
-  spray *= (1. - smoothstep(.24,.75,abs(q.y)/(abs(q.x)+22.))) * glow(q.y, 125.) * smoothstep(9., 64., abs(q.x));
-  return life * vec2(edge + spray * 1.8, glow(q.y, 27.) * span + spray);
-}
-
-void main() {
-  vec2 size = u_clip.zw - u_clip.xy;
-  vec2 uv = (vec2(vUv.x, 1.-vUv.y) * u_css - u_clip.xy) / size;
-  if (any(lessThan(uv, vec2(0.))) || any(greaterThan(uv, vec2(1.)))) discard;
-  bool portrait = u_css.x / u_css.y <= .8;
-  vec2 field = uv;
-  if (portrait) field.y = (uv.y - .30) / .58;
-  vec2 res = vec2(1440., 836.);
-  vec2 px = field * res;
-  float t = u_time;
-  float age = u_cut.z;
-  float dark = u_darkMix;
-  vec2 shift = u_pointer * vec2(96., 65.) + vec2(0., min(0., u_clip.y) * .12);
-  vec2 focus = u_focus;
-  if (portrait) focus.y = (focus.y - .3) / .58;
-  vec2 origin = mix(vec2(963., 462.) + shift, focus * res, u_lock * .92);
-  vec2 p = px - origin;
-  if (age >= 0.) p += vec2(9., 6.) * sin(48. * age) * exp(-11. * age) * u_motion;
-  vec3 channels = corridor(p, t);
-  float r = length(p);
-  float upper = p.y + .36 * p.x;
-  float lower = p.y + .89 * p.x;
-  float ribbon = p.y + .64 * p.x + .00028 * p.x * abs(p.x);
-  float spread = .032 * r;
-  float hot = 0., ice = 0., white = 0.;
-  // Laminated refractions vary in speed and break into fine filaments near the edges.
-  for (int i = 0; i < 12; i++) {
-    float n = float(i), h = hash(n + 213.);
-    float d = ribbon + (h - .52) * (29. + .20 * r);
-    float pulse = fract(p.x * .0012 - t * (.24 + h) + n * .37);
-    float w = (i == 0 ? 3. : .55 + h) + step(.88,h) * .009 * r;
-    hot += (beam(d, w) + .13 * glow(d, 3.)) * (.13 + pulse * pulse * 1.04);
-    float b = upper - (h - .74) * (36. + .46 * r);
-    ice += (beam(b, .65 + .7 * h) + .09 * glow(b, 6.)) * (.15 + pulse);
-  }
-  float cut = ribbon + .42 * spread;
-  hot += glow(cut, 9. + spread * .38) * .81 + glow(cut, 58.) * .15;
-  hot += beam(cut, 3. + spread * .19) * 1.9;
-  white += beam(cut, 1.4 + spread * .055) + glow(cut, 4.) * .88;
-  white += glow(r, 24.) * 1.6 + glow(p.y, 1.6) * glow(p.x, 139.);
-  ice += glow(upper - .12 * r, 25.) * .7 + glow(lower + .19 * r, 45.) * .56;
-  ice += channels.x + channels.z * .95 + channels.y * .48;
-  ice += glow(upper, 105.) * .2 + glow(r, 132.) * .15;
-  float pane = step(0., upper - 35.) * glow(upper - 35., 140.);
-  ice += pane * .32 + beam(upper - 35., 1.) * .74;
-  float flank = p.y - .55 * p.x;
-  ice += step(flank, 0.) * glow(flank, 55.) * .33 + beam(flank, .8) * .54;
-  ice += beam(flank - 12., .5) * .62 + beam(lower + 90., .8) * .35;
-  float fin = p.y + 1.57 * p.x;
-  ice += step(0.,fin) * glow(fin, 50.) * .41 + beam(fin, .9) * .75;
-  ice *= .44 + .56 * smoothstep(.05,.82,abs(p.x) / r);
-  float heat = smoothstep(.48, .95, u_lock);
-  float exposure = smoothstep(.42, .637, field.x + max(0., field.y - .79) * 1.88);
-  exposure *= smoothstep(.02,.26,field.y + field.x * .35);
-  if (portrait) exposure = smoothstep(.18,.4,field.y) * (1. - smoothstep(.80,.99,field.y));
-  exposure = mix(exposure, max(exposure, .78 * glow(p.y, 60.)), heat);
-  ice *= exposure;
-  hot *= exposure * (1. + heat * .34);
-  white *= exposure;
-  vec2 edge = min(px, res - px);
-  float scale = ticks(px.x, edge.y - 31.) * step(42.,edge.x) + ticks(px.y, edge.x - 34.) * step(52.,edge.y);
-  scale += beam(edge.y - 31., .74) * step(31.,edge.x) * step(edge.x, 103.);
-  scale += beam(edge.x - 34., .74) * step(30.,edge.y) * step(edge.y, 89.);
-  vec2 aim = vec2(.816, .46);
-  if (length(u_pointer) > .00001) {
-    aim = ((u_pointer + .5) * u_css - u_clip.xy) / size;
-    if (portrait) aim.y = (aim.y - .30) / .58;
-  }
-  aim = mix(aim, focus, u_lock);
-  vec2 delta = abs(px - aim * res);
-  float arm = max(delta.x,delta.y);
-  float crosshair = beam(min(delta.x,delta.y), 1.08) * step(arm, 25. + 48. * u_lock) * step(4., arm);
-  crosshair += beam(min(delta.x,delta.y), .61) * step(arm, 64.) * step(51.,arm);
-  scale += crosshair * 2.;
-  if (portrait) scale *= smoothstep(.1,.25,field.y) * (1. - smoothstep(.8,.96,field.y));
-  ice += .85 * scale;
-  if (age >= 0.) {
-    vec2 hit = rupture((uv - u_cut.xy) * size, age) * (.68 + .42 * u_motion);
-    white += hit.x * .86;
-    hot += hit.y * 1.55 + hit.x;
-  }
-  vec3 base = mix(vec3(.913,.965,1.), vec3(.00152,.00212,.00335), dark);
-  vec3 cold = vec3(.006,.078,.58) * ice * ice + vec3(.18,.67,.89) * max(0.,ice - .86);
-  vec3 flame = vec3(1.34,.084,.004) * hot + vec3(.15,.26,.042) * max(0.,hot - 1.);
-  vec3 night = base + cold * (1. - min(1., hot)) + flame + vec3(1.,.81,.62) * white;
-  vec3 day = mix(base, vec3(.001,.083,1.), min(1., ice * .98));
-  day = mix(day, vec3(1.,.045,.006), smoothstep(.14,1.04,hot));
-  day = mix(day, vec3(1.), min(1., white * .88));
-  fragColor = vec4(mix(day, night, dark), 1.);
+  col+=(grain(gl_FragCoord.xy)-.5)*.016;
+  fragColor=vec4(pow(max(col,vec3(0.)),vec3(2.2)),1.);
 }
 `;
