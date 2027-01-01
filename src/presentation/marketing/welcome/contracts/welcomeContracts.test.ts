@@ -19,7 +19,6 @@ import {
   WELCOME_ADDITIONAL_TEST_IDS,
   WELCOME_ANCHOR_IDS,
 } from './welcomeTestIds';
-import { HERO_CHIP_SEEDS } from '../demoSeed';
 
 const CURRENT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(CURRENT_DIR, '../../../../..');
@@ -87,14 +86,14 @@ function extractTestIds(files: readonly string[]): { exact: Set<string>; prefixe
   return { exact, prefixes };
 }
 
-test('real JSX data-testid contracts (54 fixed + 10 prefixes + 9 anchors) exist outside contracts/', () => {
+test('real JSX data-testid contracts (50 fixed + 8 prefixes + 9 anchors) exist outside contracts/', () => {
   const marketingFiles = [...collectSourceFiles(MARKETING_DIR, true), WELCOME_PAGE_PATH];
   const { exact, prefixes } = extractTestIds(marketingFiles);
 
-  assert.equal(ALL_BASELINE_TEST_IDS.length, 49, 'Expected 49 baseline fixed IDs');
+  assert.equal(ALL_BASELINE_TEST_IDS.length, 45, 'Expected 45 baseline fixed IDs');
   assert.equal(MARKETING_CHROME_PHASE2_TEST_IDS.length, 3, 'Expected 3 phase-2 fixed IDs');
   assert.equal(WELCOME_ADDITIONAL_TEST_IDS.length, 2, 'Expected 2 additional fixed IDs');
-  assert.equal(ALL_BASELINE_TEST_ID_PREFIXES.length, 10, 'Expected 10 dynamic prefixes');
+  assert.equal(ALL_BASELINE_TEST_ID_PREFIXES.length, 8, 'Expected 8 dynamic prefixes');
   assert.equal(WELCOME_ANCHOR_IDS.length, 9, 'Expected 9 anchor IDs');
 
   const allFixed = [
@@ -102,7 +101,7 @@ test('real JSX data-testid contracts (54 fixed + 10 prefixes + 9 anchors) exist 
     ...MARKETING_CHROME_PHASE2_TEST_IDS,
     ...WELCOME_ADDITIONAL_TEST_IDS,
   ];
-  assert.equal(new Set(allFixed).size, 54, 'Expected 54 unique fixed TestIDs');
+  assert.equal(new Set(allFixed).size, 50, 'Expected 50 unique fixed TestIDs');
 
   const marketingIds = [
     ...MARKETING_CHROME_TEST_IDS,
@@ -130,8 +129,6 @@ test('real JSX data-testid contracts (54 fixed + 10 prefixes + 9 anchors) exist 
   const missingAnchors = WELCOME_ANCHOR_IDS.filter((id) => !new RegExp(`\\bid\\s*=\\s*["']${id}["']`).test(marketingCorpus));
   assert.deepEqual(missingAnchors, [], `Missing anchor ids: ${missingAnchors.join(', ')}`);
 
-  const chipSuffixes = new Set(HERO_CHIP_SEEDS.map((c) => c.suffix));
-  assert.deepEqual([...chipSuffixes].sort(), ['focus', 'habits', 'level', 'rest']);
 });
 
 test('welcome subtree and WelcomePage contain zero banned marketing claims', () => {

@@ -1,7 +1,6 @@
-/** Pure state machine shared by the welcome skill chain and the interactive demo. */
+/** Pure state machine for the interactive demo. */
 import type { DemoHabitItem } from '../../../demoData';
-import { BASE_TOTAL_XP, TARGETS, XP_PER_LEVEL } from '../../demoSeed';
-import { emptyBuild, link, type Build, type SkillAction } from './resonance';
+import { BASE_TOTAL_XP, XP_PER_LEVEL } from '../../demoSeed';
 import { AWARDS, settle, type AwardKey, type Ledger } from './ledger';
 
 export { BASE_TOTAL_XP, XP_PER_LEVEL };
@@ -39,8 +38,6 @@ export interface DemoState extends Ledger {
   focus: FocusState;
   activeMode: ConsoleTabId;
   interacted: boolean;
-  build: Build;
-  completedRoutes: number;
   levelCeremony: boolean;
   epoch: number;
   revision: number;
@@ -53,14 +50,13 @@ export function nextTaskId(state: Pick<DemoState, 'epoch' | 'revision'>): string
 export interface DemoXpEffect {
   delta: number;
   forceCeremony: boolean;
-  source: 'task' | 'habit' | 'focus' | 'link';
+  source: 'task' | 'habit' | 'focus';
   itemId?: string;
 }
 
 export interface DemoTransition {
   state: DemoState;
   xpEffect: DemoXpEffect | null;
-  firstMatch?: boolean;
   rejected?: string;
 }
 
@@ -75,7 +71,6 @@ export type DemoAction =
   | { type: 'TICK_FOCUS'; now: number; epoch?: number; runId?: number; revision?: number }
   | { type: 'FOCUS_DONE'; now?: number; epoch?: number; runId?: number; revision?: number }
   | { type: 'RESET_FOCUS' }
-  | SkillAction
   | { type: 'START_SPRINT'; now: number }
   | { type: 'RESET' };
 
@@ -136,8 +131,6 @@ export function createInitialDemoState(): DemoState {
     },
     activeMode: 'planner',
     interacted: false,
-    build: emptyBuild(),
-    completedRoutes: 0,
     levelCeremony: false,
     ever: {},
     shown13: false,
@@ -167,15 +160,11 @@ function award(
   itemId?: string,
 ): DemoTransition {
   const result = settle(state, Object.hasOwn(AWARDS, key) ? [[key as AwardKey, active]] : []);
-  // Route discoveries can replay the visual payoff, never mint another XP slot.
-  const route = source === 'link' && active ? 1 << state.build.target : 0;
   return {
     state: {
       ...state, ...result.ledger, revision: state.revision + 1, interacted: true,
-      completedRoutes: state.completedRoutes | route,
       levelCeremony: result.actual ? result.ceremony : state.levelCeremony,
     },
-    firstMatch: route !== 0 && (state.completedRoutes & route) === 0,
     xpEffect: result.actual === 0 ? null : {
       delta: result.actual,
       forceCeremony: result.ceremony,
@@ -277,13 +266,6 @@ export function reduceDemoWithEffect(state: DemoState, action: DemoAction): Demo
         },
         xpEffect: null,
       };
-    }
-    case 'PICK_SKILL':
-    case 'CYCLE_TARGET': {
-      const build = link(state.build, action);
-      if (build === state.build) return { state, xpEffect: null };
-      const activeMode = build.matched ? TARGETS[build.target].mode : state.activeMode;
-      return award({ ...state, build, activeMode }, 'link', 'build:link', build.matched);
     }
     case 'START_SPRINT': {
       if (!Number.isFinite(action.now)) return reject(state, 'Invalid clock timestamp.');

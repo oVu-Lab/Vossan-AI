@@ -5,7 +5,7 @@ import { resolveThemeColor } from '../../../domain/pwaContracts';
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
   window.addEventListener('vite:preloadError', event => {
     const error = (event as Event & { payload?: Error }).payload;
-    if (window.location.pathname === '/welcome' &&
+    if (/^\/(?:welcome\/?)?$/.test(window.location.pathname) &&
         /\/(?:WelcomeLiveDemo|welcome-(?:demo|stage|fx|blueprints))-[\w-]+\.js/i.test(error?.message ?? '')) {
       event.stopImmediatePropagation();
     }
@@ -23,7 +23,7 @@ export function applyPublicTheme(dark: boolean, persist = true) {
   }
 }
 
-if (typeof window !== 'undefined' && /^\/(welcome|about|pricing|contact|features|legal)(?:\/|$)/.test(window.location?.pathname)) {
+if (typeof window !== 'undefined' && /^\/(?:(welcome|about|pricing|contact|features|legal)(?:\/|$)|$)/.test(window.location?.pathname)) {
   try {
     const value = localStorage.getItem(THEME_KEY);
     if (value === 'dark' || value === 'light') applyPublicTheme(value === 'dark', false);

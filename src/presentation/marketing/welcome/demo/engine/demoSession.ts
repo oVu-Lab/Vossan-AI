@@ -1,9 +1,5 @@
-/**
- * Singleton session store unifying the skill chain and #demo console.
- * Owns the single deadline timer via welcomeClock.schedule and pushes pure numeric scene state.
- */
+/** One deadline timer across console tabs. */
 import { welcomeClock } from '../../clock';
-import { setStageSceneState } from '../../stageBridge';
 import {
   createInitialDemoState,
   reduceDemoWithEffect,
@@ -107,9 +103,6 @@ export function createDemoSession(): DemoSession {
     if (prevFocusKey !== nextFocusKey) syncDeadlineTimer();
 
     if (changed) {
-      if (action.type === 'PICK_SKILL' || action.type === 'CYCLE_TARGET' || action.type === 'RESET') {
-        setStageSceneState({ steps: state.build.selected.length });
-      }
       for (const l of stateListeners) l();
     }
     if (changed || tx.rejected) {

@@ -1,10 +1,17 @@
-# Wave 2 · v8.5 交接
+# Wave 2 · v9.0 交接
 
-已验证代码为 `1e30060b7ce9c766fc179d8b8426f0931e08df43`。PR #49 未合并，未启动 Wave 3。查询文档提交可运行 `git log -1 --format=%H -- docs/design/welcome-v5-plan/WAVE2_HANDOFF.md`。
+交付分支为 `feat/obsidian-cobalt-mecha`，停在 PR #49。通过 `git log -1 --format=%H -- docs/design/welcome-v5-plan/WAVE2_HANDOFF.md` 查询交付提交。视觉与交互见 [设计方案](WELCOME_REFACTOR_PLAN.md)，实测与预算见 [生产验证](WAVE2_PROGRESS.md)。
 
-## 复现步骤
+## 文件入口
 
-使用本机独立 Chromium 和已有 Playwright。若自动定位失败，指定 PLAYWRIGHT_MODULE_PATH 与 PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH。按顺序执行以下命令。
+- `src/presentation/marketing/welcome/sections/HeroHangar.tsx` 定义首屏文案、原生锚点、点击排除与锁焦输入。
+- `stage/scheduler.ts`、`stage/scenes/relayField.ts` 和 `stage/shaders/relayField.glsl.ts` 负责绘制与时序。海报文件只放在 `welcome/fallback/`。桌面与手机画布尺寸、拼接位置和 welcome.css 的背景比例必须同步。
+- `demo/engine/ledger.ts` 是奖励数值来源。计时器与冲刺共用一次性专注奖励。页尾通过 `demo/progress.ts` 获取演示总分，首屏不导入演示引擎。
+- `routeStyles.ts` 只拦截欢迎入口的可选包错误，保留其他页面的全局处理。
+
+## 验收复现
+
+依次执行以下非浏览器检查。无需安装新依赖。
 
 ```sh
 npm run typecheck
@@ -15,15 +22,14 @@ npm run test:worker
 npm run worker:bundle:check
 npm run worker:config:check:deploy
 node e2e/welcome-v5-budget.mjs --gate=V7
-node e2e/welcome-v5-verify.mjs --mode=matrix
 ```
 
-如果调整地形着色器，先构建，再运行 `node e2e/welcome-v5-verify.mjs --posters-only --update-posters`，重新构建后核验。普通矩阵不重写海报。
+浏览器使用 Playwright MCP 和独立无头 Chromium。通过 `docs/design/welcome-v5-plan/tools/_shared.mjs` 的 startCspStaticServer 提供本地 dist。在已有本地服务的情况下，以下命令只准备 MCP 回调文件，ORIGIN 为该服务的 127.0.0.1 地址。
 
-## 实测证据
+```sh
+node e2e/welcome-v5-verify.mjs --mode=matrix --mcp="$ORIGIN" --snap-dir="$PWD/.playwright-mcp/vossan-v9"
+```
 
-- 76 张截图，0 项失败。1440×900、1280×720、1024×768、768×1024、390×844、375×667、360×800 和 2100×900 均通过。手机中间态、键盘指令、锁定读数、路由回跳、冷访请求和静态降级均列入检查。
-- 持续阻断 WelcomeLiveDemo、welcome-demo、welcome-blueprints、welcome-stage、welcome-fx，验证局部降级保留主体及入口。延迟引擎下载后排队第四次输入，满链和 6465 XP 保持有效。手动切换标签再点击路线入口会返回对应标签。
-- 任务、习惯和 LV13 冲击均做可见合成像素差分。六帧的变化量在 5,210 至 11,990 像素之间。XP 单调追赶、峰值保持、切换标签和首次越级均有回归。
-- 本地报告为 `/tmp/vossan-v85-snaps/matrix.json`。重点截图包括 `1440-light-idle.png`、`1440-dark-overdrive.png`、`1440-dark-lv13-impact.png`、`375-dark-step-1.png`、`768-light-linked.png` 和两张 `1440-*-full.png`。截图与日志均未纳入仓库。
-- 七项 CI 通过，应用测试 849 项，Worker 241 项。首屏 JS 161,113 B，欢迎页样式 8,481 B，舞台 31,432 B，反馈 3,045 B，演示 11,033 B，入口 95 B，蓝图 3,338 B，全局样式 50,584 B。海报暗色 44,254 B，亮色 28,553 B。见 [进度记录](WAVE2_PROGRESS.md)。
+按文件编号 0 到 23 逐个将回调传入 Playwright MCP 的 browser_run_code_unsafe。每个回调独立启动浏览器、创建空白上下文并返回报告。检查每份报告的 failures，并汇总 screenshots、metrics 与冷访 cold 数组。准备回调本身不代表通过。本次执行将回调放在项目忽略目录，实拍与汇总另存于 `/tmp/vossan-v9-matrix/`。
+
+断点为 1440×900、1280×720、1024×768、768×1024、390×844、375×667、360×800、2100×900。1440 双主题检查 6400 → 6440 → 6470 → 6505、冲顶与回落、重复冲刺、撤回和各下半页锚点。若只改视觉，先用四帧确认，再从零相位画布导出双主题海报。不要把本机截图、运行日志或生成的回调提交到仓库。

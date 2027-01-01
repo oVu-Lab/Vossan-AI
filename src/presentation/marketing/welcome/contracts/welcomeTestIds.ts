@@ -21,17 +21,8 @@ export const HERO_TEST_IDS = [
   'welcome-launch',
   'hero-anchor-slab',
   'hero-try-live',
-  'hero-outcomes-row',
-  'welcome-command-core',
-  'armor-vault-readout',
-  'armor-vault-trigger',
   'monolith-canvas',
   'obsidian-prism-backdrop',
-] as const;
-
-export const HERO_TEST_ID_PREFIXES = [
-  'core-satellite-',
-  'core-switch-led-',
 ] as const;
 
 export const DEMO_TEST_IDS = [
@@ -118,7 +109,6 @@ export const ALL_BASELINE_TEST_IDS = [
 ] as const;
 
 export const ALL_BASELINE_TEST_ID_PREFIXES = [
-  ...HERO_TEST_ID_PREFIXES,
   ...DEMO_TEST_ID_PREFIXES,
   ...SECTIONS_TEST_ID_PREFIXES,
 ] as const;

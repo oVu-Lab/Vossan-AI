@@ -1,12 +1,11 @@
 import { BASE_TOTAL_XP, XP_PER_LEVEL } from '../../demoSeed';
 
 export const AWARDS = {
-  'task:t1': 15,
-  'task:t2': 15,
+  'task:t1': 20,
+  'task:t2': 20,
   'habit:run': 15,
   'habit:journal': 15,
   'focus:slot': 35,
-  'build:link': 65,
 } as const;
 
 export type AwardKey = keyof typeof AWARDS;
@@ -23,7 +22,6 @@ export interface SettleResult {
   ledger: Ledger;
   actual: number;
   ceremony: boolean;
-  firstMatch: boolean;
   qualified: boolean;
 }
 
@@ -75,7 +73,6 @@ export function settle(s: Ledger, changes: readonly Mutation[]): SettleResult {
     },
     actual,
     ceremony,
-    firstMatch: first.includes('build:link'),
     qualified: first.length > 0,
   };
 }

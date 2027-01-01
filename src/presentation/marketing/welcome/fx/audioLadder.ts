@@ -25,6 +25,7 @@ export function playCue(port: WelcomeAudioPort, tier: Tier, at: number, blocked 
       const stop = start + (blocked ? .055 : [.072, .094, .18, .28][tier - 1]);
       osc.type = index || tier >= 3 ? 'sine' : 'triangle';
       osc.frequency.setValueAtTime(frequency, start);
+      if (tier === 3 && !blocked) osc.frequency.exponentialRampToValueAtTime(index ? 1250 : 82, stop);
       node.gain.setValueAtTime(.0001, start);
       node.gain.exponentialRampToValueAtTime(.03 / (index + 1), start + .004);
       node.gain.exponentialRampToValueAtTime(.0001, stop);

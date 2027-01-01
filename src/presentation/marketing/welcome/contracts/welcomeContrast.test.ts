@@ -12,24 +12,24 @@ const EXPECTED_DARK: Readonly<Record<string, string>> = {
   '--wx-graphite': '#181F2A',
   '--wx-seam': '#3A475A',
   '--wx-ink': '#F6FBFF',
-  '--wx-ink-muted': '#B6C7DF',
+  '--wx-ink-muted': '#C3D4E6',
   '--wx-cobalt': '#71A5FF',
-  '--wx-ice': '#50EAFF',
+  '--wx-ice': '#64EDFF',
   '--wx-ignite-text': '#FF8B50',
   '--wx-emerald-text': '#6CE4B0',
   '--wx-gold-text': '#FFD47E',
   '--wx-berry-text': '#F8A6B6',
-  '--wx-ignite': '#FF7133',
+  '--wx-ignite': '#FF7438',
   '--wx-on-ignite': '#070B14',
   '--wx-sun': '#FFDA55',
-  '--wx-punch': '#FF7133',
+  '--wx-punch': '#FF7438',
   '--wx-mint': '#58DEAE',
   '--wx-volt': '#0046CE',
   '--wx-on-warm': '#070B14',
   '--wx-on-volt': '#FFFFFF',
   '--wx-emerald': '#6CE4B0',
   '--wx-gold': '#FFD47E',
-  '--wx-focus': '#50EAFF',
+  '--wx-focus': '#64EDFF',
   '--wx-guard': '#0A0E15',
   '--wx-edge': '#05070B',
 };
@@ -48,10 +48,10 @@ const EXPECTED_LIGHT: Readonly<Record<string, string>> = {
   '--wx-emerald-text': '#006342',
   '--wx-gold-text': '#7D4600',
   '--wx-berry-text': '#A00A51',
-  '--wx-ignite': '#F35114',
+  '--wx-ignite': '#F34718',
   '--wx-on-ignite': '#070B14',
   '--wx-sun': '#FFDA55',
-  '--wx-punch': '#FF7133',
+  '--wx-punch': '#FF7438',
   '--wx-mint': '#58DEAE',
   '--wx-volt': '#0046CE',
   '--wx-on-warm': '#070B14',
@@ -110,7 +110,7 @@ function contrastRatio(fg: string, bg: string): number {
   return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
 }
 
-describe('Welcome --wx-* WCAG 2.2 AA contrast matrix (v7.0)', () => {
+describe('Welcome --wx-* WCAG 2.2 AA contrast matrix (v9.0)', () => {
   const css = fs.readFileSync(WELCOME_CSS_PATH, 'utf8');
   const light = parseScopeTokens(css, /(?:^|\n)\s*\.wx-root\s*\{([\s\S]*?)\n\s*\}/);
   const dark = parseScopeTokens(css, /\.dark\s+\.wx-root\s*\{([\s\S]*?)\n\s*\}/);
@@ -123,7 +123,7 @@ describe('Welcome --wx-* WCAG 2.2 AA contrast matrix (v7.0)', () => {
   });
 
   it('keeps the NOW label above AA on both matrix faces', () => {
-    for (const face of ['#ff8b50', '#ff7133']) assert.ok(contrastRatio('#070b14', face) >= 4.5);
+    for (const face of ['#ff8b50', '#ff7438']) assert.ok(contrastRatio('#070b14', face) >= 4.5);
   });
 
   it('passes 98 positive pairs, 40 outer-edge diagnostics, seam edges, and 4 negative guards', () => {

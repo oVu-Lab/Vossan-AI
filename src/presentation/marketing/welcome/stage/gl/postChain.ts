@@ -200,7 +200,7 @@ export function createPostChain(gl: OGLRenderingContext, opts: PostChainOptions)
       compU.tBloom.value = bloomTex;
       compU.u_css.value[0] = p.cssW; compU.u_css.value[1] = p.cssH;
       compU.u_base.value[0] = p.baseRgb[0]; compU.u_base.value[1] = p.baseRgb[1]; compU.u_base.value[2] = p.baseRgb[2];
-      compU.u_bloomStrength.value = strength;
+      compU.u_bloomStrength.value = strength * (.1 + .28 * p.darkMix);
       compU.u_contrastCount.value = p.contrastCount;
       Object.assign(compU.u_contrastRects.value, p.contrastRects);
       Object.assign(compU.u_visibleRects.value, p.visibleRects);

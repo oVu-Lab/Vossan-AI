@@ -269,7 +269,7 @@ float screenMask(vec2 p) {
   for (int i = 0; i < 6; i++) {
     vec4 a = u_visibleRects[i];
     vec2 b = min(p - a.xy, a.zw - p);
-    m = max(m, smoothstep(0.0, 24.0, min(b.x, b.y)));
+    m = max(m, smoothstep(0.0, 1.0, min(b.x, b.y)));
   }
   return m;
 }

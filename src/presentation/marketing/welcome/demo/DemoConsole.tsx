@@ -13,11 +13,6 @@ import { HabitsMode } from './modes/HabitsMode';
 
 export type { ConsoleTabId };
 
-const hints = [
-  'Launch · Take your next quest into focus.',
-  'Overdrive · Start the 3s sprint to push your level.',
-  'Momentum · Extend your streak with a daily win.',
-];
 const { dispatch } = demoSession;
 
 export const DemoConsole: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) => {
@@ -41,19 +36,17 @@ export const DemoConsole: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) =>
 
   // Only settled transitions drive rewards. Timer ticks have no audio or animation.
   useEffect(() => demoSession.subscribeTransition((tx, action) => {
-    const hero = action.type === 'PICK_SKILL' || action.type === 'CYCLE_TARGET';
     if (action.type === 'RESET') {
       clearDemoPulse();
       setMessage('');
       return;
     }
-    if (hero && !tx.xpEffect) return;
     const timer = action.type === 'TICK_FOCUS' || action.type === 'FOCUS_DONE';
     if (timer && tx.state.focus.status !== 'done') return;
     const el = timer ? focusCanvas.current ?? xpTarget.current : origin.current;
     const { xpEffect: xp } = tx;
     const blocked = !!tx.rejected || (xp?.delta ?? 0) < 0;
-    if (!hero && el) pulse(xp?.forceCeremony ? 4 : (xp?.delta ?? 0) > 0 ? 2 : 1, el, blocked);
+    if (el) pulse(xp?.forceCeremony ? 4 : (xp?.delta ?? 0) > 0 ? 2 : 1, el, blocked);
     const delta = xp ? `${xp.delta > 0 ? '+' : ''}${xp.delta} XP` : '';
     if (!xp && !tx.rejected && (tx.state.levelCeremony || action.type === 'SELECT_TAB')) return;
     const milestone = xp?.forceCeremony ? `LV ${getLevelFromXp(tx.state.totalXp)} UNLOCKED · ` : '';
@@ -114,7 +107,7 @@ export const DemoConsole: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) =>
       </div>
       <div className="wx-callout">
         <p className="text-[var(--obs-ink-secondary)]">
-          {state.build.matched ? hints[state.build.target] : 'Choose a quest, run a focus sprint or build a streak.'}
+          Quests and habits can be undone. The first sprint earns XP once.
         </p>
         <output key={message} aria-live="polite">{message}</output>
       </div>

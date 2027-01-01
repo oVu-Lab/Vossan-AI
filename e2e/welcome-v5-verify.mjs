@@ -1,24 +1,24 @@
 #!/usr/bin/env node
 /**
- * v8 production checks. Run after build with an isolated Chromium executable.
- * npx -p playwright-core -c 'node e2e/welcome-v5-verify.mjs --mode=matrix'
+ * v9 production checks. Run after build with an isolated Chromium executable.
+ * Use --mode=matrix --mcp=<local-origin> to prepare isolated Playwright MCP checks.
  * Keep the filename stable for existing automation.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import {
-  detectChromium, detectPlaywright, launchSwiftShaderBrowser,
-  parseCliFlags, resolveRepoRoot, startCspStaticServer,
+  SWIFTSHADER_LAUNCH_ARGS, detectChromium, detectPlaywright, launchSwiftShaderBrowser,
+  parseCliFlags, readCspFromHeaders, resolveRepoRoot, startCspStaticServer,
 } from '../docs/design/welcome-v5-plan/tools/_shared.mjs';
 
 const { flags } = parseCliFlags();
 if (flags.help || process.argv.includes('-h')) {
-  console.log('Options: --mode=core|matrix --update-posters [--posters-only] [--png-only] --chromium=<path> --root=<path> --snap-dir=<dir>');
+  console.log('Options: --mode=core|matrix --mcp=<local-origin> --update-posters [--posters-only] [--png-only] --chromium=<path> --root=<path> --snap-dir=<dir>');
   process.exit(0);
 }
 const root = resolveRepoRoot(flags.root);
-const out = path.resolve(flags['snap-dir'] ?? '/tmp/vossan-v85-snaps');
+const out = path.resolve(flags['snap-dir'] ?? '/tmp/vossan-v9-matrix');
 const mode = flags['posters-only'] ? 'posters' : flags.mode ?? 'core';
 const matrix = mode === 'matrix';
 const require = createRequire(path.join(root, 'package.json'));
@@ -26,9 +26,9 @@ const report = { mode, out, failures: [], metrics: {}, posters: {}, screenshots:
 const fail = msg => { report.failures.push(msg); console.error(msg); };
 const check = (ok, msg) => { if (!ok) fail(msg); };
 const snap = async (page, label, fullPage = false) => {
-  const png = await page.screenshot({ path: path.join(out, label + '.png'), fullPage, timeout: 25000 });
+  const png = await page.screenshot({ path: out + '/' + label + '.png', fullPage, timeout: 25000 });
   report.screenshots.push(label);
-  console.log('Captured', label);
+
   return png;
 };
 const step = (page, time) => page.evaluate(t => window.__wxStage.stepTo(t), time);
@@ -39,6 +39,9 @@ async function withPage(label, width, height, theme, fn, reduced = false) {
     viewport: { width, height }, colorScheme: theme, deviceScaleFactor: 1,
     reducedMotion: reduced ? 'reduce' : 'no-preference', serviceWorkers: 'block',
   });
+  await context.addInitScript(value => {
+    if (!localStorage.getItem('vossan_wx_theme')) localStorage.setItem('vossan_wx_theme', value);
+  }, theme);
   const page = await context.newPage();
   page.setDefaultTimeout(10000);
   const errors = new Set();
@@ -51,7 +54,7 @@ async function withPage(label, width, height, theme, fn, reduced = false) {
   await page.route('**/*', async route => {
     const request = route.request();
     if (!request.url().startsWith(server.baseUrl)) return route.abort();
-    if (request.resourceType() !== 'document' || new URL(request.url()).pathname !== '/welcome') return route.continue();
+    if (request.resourceType() !== 'document' || !/^\/(?:welcome\/?)?$/.test(request.url().slice(server.baseUrl.length).split('?')[0])) return route.continue();
     const response = await route.fetch();
     const headers = response.headers();
     headers['content-security-policy'] = server.csp.replace("style-src-attr 'unsafe-inline'", "style-src-attr 'none'");
@@ -74,6 +77,7 @@ async function open(page, suffix = '', theme = 'dark') {
     await id(page, 'marketing-theme-toggle').click();
   }
   await page.evaluate(() => document.fonts.ready);
+  await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
   if (suffix.includes('wxverify=1')) {
     await page.waitForFunction(() => !!window.__wxStage);
     await page.evaluate(() => window.__wxStage.ready);
@@ -86,17 +90,22 @@ async function poster(page, theme) {
   const sharp = require('sharp');
   const url = await page.locator('canvas.wx-stage-canvas').evaluate(el => el.toDataURL());
   const texture = Buffer.from(url.split(',')[1], 'base64');
-  const box = await page.locator('.wx-field').boundingBox();
-  if (!box || box.width < 900 || box.height < 220 || box.y + box.height > 900) throw Error('Invalid command viewport');
-  const crop = { left:Math.round(box.x), top:Math.round(box.y), width:Math.round(box.width), height:Math.round(box.height) };
-  console.log('Command field', crop);
-  const frame = await sharp(texture).extract(crop)
-    .flatten({ background: theme === 'dark' ? '#05070b' : '#f6fbff' }).png().toBuffer();
+  const box = await page.locator('.wx-hero').boundingBox();
+  if (!box || box.y + box.height !== page.viewportSize().height) throw Error('Invalid stage viewport');
+  const crop = { left:0, top:box.y, width:box.width, height:box.height };
+  const background = theme === 'dark' ? '#05070b' : '#f6fbff';
+  const sample = await sharp(texture).extract(crop).flatten({ background }).png().toBuffer();
+  const file = path.join(out, 'stage-' + theme + box.width + '.png');
+  fs.writeFileSync(file, sample);
+  if (box.width !== 390) return;
+  const frame = await sharp({ create: { width:1440, height:1624, channels:3, background } })
+    .composite([{ input:path.join(out, 'stage-' + theme + '1440.png'), top:0, left:0 },
+      { input:sample, top:836, left:0 }]).png().toBuffer();
   const { channels } = await sharp(frame).stats();
   if (channels.every(c => c.max - c.min < 45)) throw Error('Blank stage');
   fs.writeFileSync(path.join(out, 'stage-' + theme + '.png'), frame);
   if (flags['png-only']) return;
-  for (let quality = 66; quality >= 22; quality -= 4) {
+  for (let quality = 62; quality >= 22; quality -= 4) {
     const data = await sharp(frame).avif({ quality, effort: 4, chromaSubsampling: '4:4:4' }).toBuffer();
     if (data.length > 60000) continue;
     fs.writeFileSync(path.join(root, 'src/presentation/marketing/welcome/fallback', 'hero-poster-' + theme + '.avif'), data);
@@ -122,23 +131,14 @@ async function audit(page, label, hero = false) {
       }
     }
     const hero = document.querySelector('.wx-hero').getBoundingClientRect();
-    const field = document.querySelector('.wx-field').getBoundingClientRect();
-    const node = document.querySelector('.wx-node').getBoundingClientRect();
-    const title = document.querySelector('.wx-title').getBoundingClientRect();
-    const command = document.querySelector('.wx-chain').getBoundingClientRect();
-    const nodeOffset = Math.hypot(node.x+node.width/2-field.x-.68*field.width, node.y+node.height/2-field.y-.5*field.height);
     const heading = document.querySelector('.wx-title h1').getBoundingClientRect();
-    const xp = document.querySelector('.wx-xp').getBoundingClientRect();
-    const separated = heading.top >= xp.bottom || heading.right <= xp.left;
-    const aligned = separated && heading.left >= 0 && heading.right <= innerWidth && nodeOffset < 1 && node.left >= field.left && node.right <= field.right &&
-      title.bottom <= field.top + .5 && field.bottom <= command.top + .5 && node.top >= field.top && node.bottom <= field.bottom;
-    const ports = [...document.querySelectorAll('.wx-keys button i')].every((el,i) => {
-      const port = el.getBoundingClientRect();
-      return Math.hypot(port.x+port.width/2-field.x-.36*field.width,port.y+port.height/2-field.y-(i+.5)*field.height/4) < 1;
-    });
+    const actions = document.querySelector('.wx-actions').getBoundingClientRect();
+    const aligned = heading.left >= 0 && heading.right <= innerWidth && heading.bottom <= actions.top &&
+      actions.bottom <= hero.bottom && document.querySelectorAll('.wx-hero button,.wx-hero a').length === 2;
+    const singleStage = document.querySelectorAll('.wx-stage-canvas').length === 1;
     const canvas = document.querySelector('canvas.wx-stage-canvas');
     return {
-      aligned, ports, nodeOffset,
+      aligned, singleStage,
       overflow: document.documentElement.scrollWidth - innerWidth,
       inline: document.querySelectorAll('style,[style]').length, small, occluded,
       clearance: innerHeight - hero.bottom, headerOverlap: document.querySelector('.obs-header').getBoundingClientRect().bottom - hero.top,
@@ -148,7 +148,7 @@ async function audit(page, label, hero = false) {
   }, hero);
   report.metrics[label] = data;
   check(!data.overflow && !data.inline && !data.small.length && !data.occluded.length, label + ' layout/CSP: ' + JSON.stringify(data));
-  if (hero) check(data.aligned && data.ports && data.clearance >= -.01 && data.headerOverlap <= .01 && data.saira && data.rendered, label + ' hero: ' + JSON.stringify(data));
+  if (hero) check(data.aligned && data.singleStage && Math.abs(data.clearance) <= .01 && Math.abs(data.headerOverlap) <= .01 && data.saira && data.rendered, label + ' hero: ' + JSON.stringify(data));
 }
 
 async function jump(page, section, time) {
@@ -171,67 +171,61 @@ async function visibleImpact(page, label) {
   const unpainted = await overlay.evaluate(el => {
     el.hidden = true;
   }).then(() => page.screenshot()).finally(() => overlay.evaluate(el => { el.hidden = false; }));
-  const sharp = require('sharp');
-  const { data, info } = await sharp(painted).removeAlpha().raw().toBuffer({ resolveWithObject:true });
-  const baseline = await sharp(unpainted).removeAlpha().raw().toBuffer();
-  let visible = 0;
-  for (let y = Math.max(0, Math.floor(box.y)); y < Math.min(info.height, box.y + box.height); y++) {
-    for (let x = Math.max(0, Math.floor(box.x)); x < Math.min(info.width, box.x + box.width); x++) {
-      const n = (y * info.width + x) * 3;
-      if (Math.max(Math.abs(data[n] - baseline[n]), Math.abs(data[n+1] - baseline[n+1]),
-        Math.abs(data[n+2] - baseline[n+2])) > 32) visible++;
+  const visible = await page.evaluate(async ({ a, b, box }) => {
+    const decode = async png => {
+      const blob = new Blob([Uint8Array.from(atob(png), c => c.charCodeAt(0))], { type:'image/png' });
+      const bitmap = await createImageBitmap(blob);
+      const ctx = new OffscreenCanvas(innerWidth, innerHeight).getContext('2d');
+      ctx.drawImage(bitmap, 0, 0);
+      bitmap.close();
+      return ctx.getImageData(0, 0, innerWidth, innerHeight).data;
+    };
+    const data = await decode(a);
+    const baseline = await decode(b);
+    let count = 0;
+    for (let y = Math.max(0, Math.floor(box.y)); y < Math.min(innerHeight, box.y + box.height); y++) {
+      for (let x = Math.max(0, Math.floor(box.x)); x < Math.min(innerWidth, box.x + box.width); x++) {
+        const n = (y * innerWidth + x) * 4;
+        if (Math.max(...[0,1,2].map(i => Math.abs(data[n+i] - baseline[n+i]))) > 32) count++;
+      }
     }
-  }
+    return count;
+  }, { a:painted.toString('base64'), b:unpainted.toString('base64'), box });
   report.metrics[label] = { visibleImpactPixels: visible };
   check(visible >= 120, label + ' hidden impact, only ' + visible + ' changed pixels');
 }
 
-async function chain(page, label) {
-  const skill = key => id(page, 'core-satellite-' + key);
-  const read = id(page, 'armor-vault-readout');
+async function consoleRun(page, label) {
+  await id(page, 'hero-try-live').click();
+  await page.waitForFunction(() => location.hash === '#demo');
+  await jump(page, 'demo', 2.4);
+  const read = page.locator('#demo [data-vfx-xp-target=true]');
   const xp = async total => {
-    check((await read.innerText()).includes(String(total)), label + ' unexpected score: ' + await read.innerText());
-    const demo = page.locator('#demo [data-vfx-xp-target=true]');
-    if (await demo.count()) check((await demo.first().innerText()).includes(String(total)), label + ' demo score mismatch ' + total);
+    check((await read.innerText()).includes(String(total)), label + ' unexpected demo score: ' + await read.innerText());
+    check((await page.locator('#launch .wx-exit').innerText()).includes(String(total)), label + ' footer total out of sync');
   };
   await xp(6400);
-  await skill('level').focus();
-  await page.keyboard.press('ArrowDown');
-  check(await skill('focus').evaluate(el => el.matches(':focus') && el.dataset.focus === 'true'), label + ' keyboard focus mismatch');
-  await skill('habits').hover();
-  check(await page.locator('.wx-field').getAttribute('data-cursor') === '2', label + ' hover failed to steer viewport');
-  await xp(6400);
-  await skill('focus').click();
-  await page.locator('.wx-engine[data-steps="1"]').waitFor({ state:'attached' });
-  await step(page, 1.58);
-  await skill('habits').click();
-  await step(page, 1.75);
-  await snap(page, label + '-interaction');
-  await step(page, 2.18);
-  await skill('rest').click();
-  await page.locator('.wx-engine[data-match=true]').waitFor({ state:'attached' });
-  await step(page, 2.4);
-  await snap(page, label + '-burst');
-  await xp(6465);
-  await step(page, 3.8);
-  check(await skill('level').isDisabled(), label + ' accidental change not guarded');
-  check(/unlink −65/i.test(await skill('rest').innerText()), label + ' Surge lacks the withdrawal cost');
-  check(/Run Overdrive/i.test(await id(page, 'hero-try-live').innerText()), label + ' route CTA missing');
-  await snap(page, label + '-overdrive');
-  await skill('rest').click();
-  await xp(6400);
-  await skill('rest').click();
-  await xp(6465);
-  await jump(page, 'demo', 4.3);
-  await xp(6465);
   await snap(page, label + '-demo');
   await audit(page, label + '-demo');
+  await id(page, 'demo-task-t1').click();
+  await xp(6420);
+  await id(page, 'demo-task-t2').click();
+  await xp(6440);
+  await id(page, 'demo-tab-habits').click();
+  await id(page, 'demo-habit-run').click();
+  await xp(6455);
+  await id(page, 'demo-habit-journal').click();
+  await xp(6470);
+  await id(page, 'demo-tab-focus').click();
+  await step(page, 4.3);
   const sprint = id(page, 'demo-focus-preset-sprint-3s');
   await sprint.click();
+  await step(page, 7.29);
+  await xp(6470);
   await step(page, 7.32);
   await step(page, 7.57);
-  await xp(6500);
-  check(/13/.test(await read.innerText()), label + ' did not reach Lv 13');
+  await xp(6505);
+  check(/13/.test(await page.locator('.wx-callout output').innerText()), label + ' did not reach Lv 13');
   await step(page, 7.78);
   check(await id(page, 'demo-xp-pct').innerText() === '100%', label + ' missed level cap');
   await visibleImpact(page, label + '-lv13-impact');
@@ -243,7 +237,7 @@ async function chain(page, label) {
   check(await id(page, 'demo-xp-pct').innerText() === '0%', label + ' new level did not start at zero');
   await step(page, 8.33);
   check(/13/.test(await id(page, 'demo-level-slab').innerText()), label + ' meter did not roll over');
-  check(await id(page, 'demo-xp-pct').innerText() === '0%', label + ' meter did not settle');
+  check(await id(page, 'demo-xp-pct').innerText() === '1%', label + ' meter did not settle');
   const badge = await page.locator('.wx-callout output').evaluate(el => {
     const style = getComputedStyle(el);
     return [style.color, style.backgroundColor];
@@ -252,7 +246,7 @@ async function chain(page, label) {
   await snap(page, label + '-lv13');
   await sprint.click();
   await step(page, 11.4);
-  await xp(6500);
+  await xp(6505);
   await id(page, 'demo-reset-btn').click();
   await xp(6400);
   for (const tab of ['habits', 'planner']) {
@@ -264,7 +258,7 @@ async function chain(page, label) {
     const item = tab === 'habits' ? 'demo-habit-run' : 'demo-task-t1';
     await id(page, item).click();
     await step(page, at + .21);
-    await xp(6415);
+    await xp(tab === 'planner' ? 6420 : 6415);
     await visibleImpact(page, label + '-' + tab + '-impact');
     await step(page, at + .64);
     await id(page, item).click();
@@ -304,7 +298,7 @@ async function smoke(page) {
   check(!cold.length, 'Unrequested chunks: ' + cold.join(', '));
   await id(page, 'marketing-theme-toggle').click();
   await page.reload({ waitUntil: 'networkidle' });
-  for (const route of ['/welcome', '/about', '/pricing', '/']) {
+  for (const route of ['/welcome', '/about', '/pricing', '/welcome/', '/']) {
     if (route !== '/welcome') await page.goto(server.baseUrl + route, { waitUntil: 'networkidle' });
     if (route !== '/') check(await page.evaluate(() => !document.documentElement.classList.contains('dark')), route + ' lost light theme');
   }
@@ -340,11 +334,8 @@ async function controls(page, mobile) {
     await page.locator(panel).getByRole('radio', { name: tier, exact: true }).click();
     check(await page.locator('.wx-root').getAttribute('data-wx-vfx') === tier, 'Tier mismatch ' + tier);
   }
-  const skill = key => id(page, 'core-satellite-' + key);
-  await skill('focus').press('Enter');
-  await page.locator('.wx-engine[data-steps="1"]').waitFor({ state:'attached' });
-  await skill('rest').press('Space');
-  check(/6400/.test(await id(page, 'armor-vault-readout').innerText()), 'Invalid chain rewarded');
+  await page.mouse.click(mobile ? 272 : 900, 430);
+  await page.waitForTimeout(240);
   const data = await page.evaluate(() => ({
     static: document.querySelector('.wx-root').dataset.static,
     canvases: document.querySelectorAll('canvas.wx-stage-canvas').length,
@@ -360,28 +351,23 @@ async function controls(page, mobile) {
   check(count === 1, 'Launch did not emit exactly once');
 }
 
-async function delayedCommands(page) {
+async function delayedConsole(page) {
   let resume;
   const held = new Promise(resolve => { resume = resolve; });
-  let requests = 0;
   await page.route('**/welcome-demo-*.js', async route => {
-    requests++;
     await held;
     await route.continue();
   });
   await open(page, '?vfx=off');
   try {
-    for (const key of ['focus','habits','rest','level']) await id(page, 'core-satellite-' + key).click();
-    check(requests > 0 && await page.locator('.wx-engine').getAttribute('data-steps') === '0', 'Weak-network test did not hold the engine');
+    const pending = page.waitForRequest('**/welcome-demo-*.js');
+    await id(page, 'hero-try-live').click();
+    await pending;
+    check(!await id(page, 'live-demo-deck').count(), 'Deferred console mounted early');
+    check(await id(page, 'welcome-launch').isEnabled(), 'Slow console blocked launch');
   } finally { resume(); }
-  await page.locator('.wx-engine[data-match=true]').waitFor({ state:'attached' });
-  check(await id(page, 'core-satellite-level').isDisabled() && /6465/.test(await id(page, 'armor-vault-readout').innerText()), 'Fourth input bypassed the full chain');
-  await id(page, 'hero-try-live').click();
-  await id(page, 'demo-tab-planner').click();
-  await id(page, 'hero-try-live').click();
-  await page.locator('[data-testid=demo-tab-focus][aria-selected=true]').waitFor();
-  await page.waitForFunction(() => Math.abs(document.querySelector('#demo').getBoundingClientRect().top) < 100);
-  report.routeReplay = true;
+  await id(page, 'demo-task-t1').click();
+  check((await page.locator('.wx-meter').innerText()).includes('6420'), 'Delayed console did not settle');
 }
 
 async function unavailable(page, entry) {
@@ -394,13 +380,14 @@ async function unavailable(page, entry) {
     await page.locator('[data-preview-unavailable=modules] a').first().waitFor();
     await page.locator('#privacy').scrollIntoViewIfNeeded();
     await page.locator('[data-preview-unavailable=privacy]').waitFor();
-  } else if (entry === 'WelcomeLiveDemo' || entry === 'welcome-demo') {
-    if (entry === 'welcome-demo') await id(page, 'core-satellite-focus').click();
+  } else if (entry === 'welcome-demo') {
     await id(page, 'hero-try-live').click();
     await page.locator('[data-preview-unavailable=demo]').waitFor();
   } else {
-    await id(page, 'core-satellite-focus').click();
-    await page.locator('.wx-engine[data-steps="1"]').waitFor({ state:'attached' });
+    await page.mouse.click(931, 444);
+    await page.waitForLoadState('networkidle');
+    await id(page, 'hero-try-live').click();
+    await id(page, 'demo-task-t1').waitFor();
   }
   check(requests > 0 && navigations === 1, entry + ' missing chunk did not stay local');
   check(await id(page,'welcome-launch').isVisible() && await page.locator('#launch').isVisible(), entry + ' lost the page');
@@ -410,43 +397,83 @@ async function viewport(width, height, theme) {
   const label = width + '-' + theme;
   await withPage(label, width, height, theme, async page => {
     await open(page, '?wxverify=1&wxtier=t2', theme);
-    if (width === 1440 && (flags['update-posters'] || mode === 'posters')) await poster(page, theme);
-    if (mode === 'posters') return;
-    const first = await snap(page, label + '-idle');
+    if (mode === 'posters' || (flags['update-posters'] && [1440,390].includes(width))) {
+      await poster(page, theme);
+      if (mode === 'posters') return;
+    }
     await audit(page, label, true);
-    if (matrix && width !== 1440) {
-      for (const [i, key] of ['focus','habits','rest'].entries()) {
-        await id(page, 'core-satellite-' + key).click();
-        await page.locator(`.wx-engine[data-steps="${i+1}"]`).waitFor();
-        await step(page, 1.6 + i * .4);
-        if ([375,390].includes(width) && i < 2) {
-          await audit(page, label + '-step-' + (i + 1), true);
-          await snap(page, label + '-step-' + (i + 1));
-        }
-      }
-      await step(page, 4);
-      await audit(page, label + '-linked', true);
-      await snap(page, label + '-linked');
-      const reroute = id(page, 'armor-vault-trigger');
-      check(await reroute.getAttribute('title') === 'Switch route and remove 65 XP' &&
-        await reroute.getAttribute('aria-label') === await reroute.getAttribute('title'), label + ' stale reroute warning');
+    const first = await snap(page, label);
+    if (width === 1440 || width === 390) {
+      await step(page, 1.2);
+      check(first.equals(await page.screenshot()), label + ' repeat frame differs');
+      await page.mouse.click(width * .78, height * .62);
+      await step(page, 1.355);
+      const cut = await snap(page, label + '-cut');
+      check(!first.equals(cut), label + ' cut did not render');
+      await audit(page, label + '-cut', true);
+      await id(page,'welcome-launch').hover();
+      await step(page, 2.2);
+      await audit(page, label + '-lock', true);
+      await page.mouse.move(0, 0);
       if (width === 390) {
         await jump(page, 'launch', 5);
         await snap(page, label + '-launch');
         await audit(page, label + '-launch');
+      } else {
+        await consoleRun(page, label);
+        await sections(page, label);
       }
-    }
-    if (width === 1440) {
-      await step(page, 1.2);
-      check(first.equals(await page.screenshot()), label + ' repeat frame differs');
-      await chain(page, label);
-      await sections(page, label);
     }
   });
 }
 
+async function runCase(test) {
+  const [name, w, h, theme] = test;
+  if (name === 'viewport') return viewport(w, h, theme);
+  if (name === 'smoke') return withPage(name, 1440, 900, 'dark', smoke);
+  if (name === 'slow-demo') return withPage(name, 1024, 768, 'dark', delayedConsole);
+  if (name === 'reduced') return withPage(name, 360, 800, 'dark', page => controls(page, true), true);
+  if (name === 'off') return withPage(name, 1280, 720, 'dark', page => controls(page, false));
+  return withPage('missing-' + name, 1280, 720, 'dark', page => unavailable(page, name));
+}
+
+const dimensions = [[1440,900], [390,844]];
+if (mode !== 'posters') dimensions.push([360,800]);
+if (matrix) dimensions.push([1280,720], [1024,768], [768,1024], [375,667], [2100,900]);
+const cases = mode === 'posters' ? [] : [['smoke']];
+for (const theme of ['dark', 'light']) {
+  for (const [width, height] of dimensions) cases.push(['viewport', width, height, theme]);
+}
+if (matrix) {
+  for (const name of ['slow-demo','welcome-demo','welcome-blueprints','welcome-stage','welcome-fx','reduced','off']) cases.push([name]);
+}
+
 if (!fs.existsSync(path.join(root, 'dist/index.html'))) throw Error('Build dist first.');
 fs.mkdirSync(out, { recursive:true });
+// MCP runs the same assertions with a fresh context per case. Node only prepares the
+// callbacks here. The MCP client collects their returned reports in execution order.
+if (flags.mcp) {
+  const baseUrl = new URL(flags.mcp);
+  if (baseUrl.hostname !== '127.0.0.1' || mode === 'posters' || flags['update-posters']) throw Error('Expected local matrix or core run');
+  const config = { server: { baseUrl:baseUrl.origin, csp:readCspFromHeaders(root) }, flags, mode, out, report };
+  const helpers = [withPage, open, audit, jump, visibleImpact, consoleRun, sections, smoke, controls, delayedConsole, unavailable, viewport, runCase];
+  for (const [i, test] of cases.entries()) {
+    const callback = `async page => {
+      const browser = await page.context().browser().browserType().launch({
+        headless: true, args: ${JSON.stringify(SWIFTSHADER_LAUNCH_ARGS)}
+      });
+      const {server, flags, mode, out, report} = ${JSON.stringify(config)};
+      const fail = msg => report.failures.push(msg);
+      const check = ${check}, snap = ${snap}, step = ${step}, id = ${id};
+      ${helpers.join('\n')}
+      try { await runCase(${JSON.stringify(test)}); } finally { await browser.close(); }
+      return report;
+    }`;
+    fs.writeFileSync(path.join(out, 'case-' + i + '.js'), callback);
+  }
+  console.log('Prepared', cases.length, 'Playwright MCP cases in', out);
+  process.exit(0);
+}
 const bin = process.env.PATH.split(path.delimiter).find(dir => fs.existsSync(path.join(dir, 'playwright-core')));
 const pw = bin ? require(path.resolve(bin, '../playwright-core')) : detectPlaywright(root).module;
 if (!pw) throw Error('Use npx -p playwright-core or PLAYWRIGHT_MODULE_PATH.');
@@ -455,20 +482,7 @@ if (!executable.ok) throw Error(executable.reason);
 const browser = await launchSwiftShaderBrowser(pw, executable.executablePath);
 const server = await startCspStaticServer(root);
 try {
-  const dimensions = mode === 'posters' ? [[1440, 900]] : [[1440, 900], [390, 844], [360, 800]];
-  if (matrix) dimensions.push([1280, 720], [1024, 768], [768, 1024], [375, 667], [2100, 900]);
-  if (mode !== 'posters') await withPage('smoke', 1440, 900, 'dark', smoke);
-  for (const theme of ['dark', 'light']) {
-    for (const [width, height] of dimensions) await viewport(width, height, theme);
-  }
-  if (matrix) {
-    await withPage('slow-demo', 1024, 768, 'dark', delayedCommands);
-    for (const entry of ['WelcomeLiveDemo', 'welcome-demo', 'welcome-blueprints', 'welcome-stage', 'welcome-fx']) {
-      await withPage('missing-' + entry, 1280, 720, 'dark', page => unavailable(page, entry));
-    }
-    await withPage('reduced', 360, 800, 'dark', page => controls(page, true), true);
-    await withPage('off', 1280, 720, 'dark', page => controls(page, false));
-  }
+  for (const test of cases) await runCase(test);
 } finally {
   fs.writeFileSync(path.join(out, mode + '.json'), JSON.stringify(report, null, 2));
   await browser.close();

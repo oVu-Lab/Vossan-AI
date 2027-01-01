@@ -78,38 +78,38 @@ test('unchecking initially-done t3 and historical habits grants zero XP', () => 
   }
 });
 
-test('task toggle awards exact 15 XP without allDone bonus, prevents farming, deducts cleanly', () => {
+test('task toggle awards exact 20 XP without allDone bonus, prevents farming, deducts cleanly', () => {
   let state = createInitialDemoState();
   const first = reduceDemoWithEffect(state, { type: 'TOGGLE_TASK', taskId: 't1' });
   state = first.state;
-  assert.equal(state.totalXp, 6415);
-  assert.equal(state.awardedItemXp['task:t1'], 15);
-  assert.equal(first.xpEffect?.delta, 15);
+  assert.equal(state.totalXp, 6420);
+  assert.equal(state.awardedItemXp['task:t1'], 20);
+  assert.equal(first.xpEffect?.delta, 20);
   assert.equal(first.xpEffect?.forceCeremony, false);
 
   const second = reduceDemoWithEffect(state, { type: 'TOGGLE_TASK', taskId: 't2' });
   state = second.state;
-  assert.equal(state.totalXp, 6430);
+  assert.equal(state.totalXp, 6440);
   assert.equal(getLevelFromXp(state.totalXp), 12);
-  assert.equal(getXpPctFromXp(state.totalXp), 86);
+  assert.equal(getXpPctFromXp(state.totalXp), 88);
   assert.equal(getRankForLevel(getLevelFromXp(state.totalXp)), 'WAYFINDER');
-  assert.equal(state.awardedItemXp['task:t2'], 15);
-  assert.equal(second.xpEffect?.delta, 15);
+  assert.equal(state.awardedItemXp['task:t2'], 20);
+  assert.equal(second.xpEffect?.delta, 20);
   assert.equal(second.xpEffect?.forceCeremony, false);
 
   const undone = reduceDemoWithEffect(state, { type: 'TOGGLE_TASK', taskId: 't2' });
   state = undone.state;
-  assert.equal(state.totalXp, 6415);
+  assert.equal(state.totalXp, 6420);
   assert.equal(state.awardedItemXp['task:t2'], undefined);
-  assert.equal(undone.xpEffect?.delta, -15);
+  assert.equal(undone.xpEffect?.delta, -20);
 
   state = demoReducer(state, { type: 'TOGGLE_TASK', taskId: 't2' });
-  assert.equal(state.totalXp, 6430);
+  assert.equal(state.totalXp, 6440);
   state = demoReducer(state, { type: 'TOGGLE_TASK', taskId: 't2' });
   state = demoReducer(state, { type: 'TOGGLE_TASK', taskId: 't2' });
-  assert.equal(state.totalXp, 6430);
+  assert.equal(state.totalXp, 6440);
 
-  const guarded = { ...createInitialDemoState(), awardedItemXp: { 'task:t1': 15 } };
+  const guarded = { ...createInitialDemoState(), awardedItemXp: { 'task:t1': 20 } };
   const noFarm = reduceDemoWithEffect(guarded, { type: 'TOGGLE_TASK', taskId: 't1' });
   assert.equal(noFarm.state.totalXp, BASE_TOTAL_XP);
   assert.equal(noFarm.xpEffect, null);
@@ -241,12 +241,11 @@ test('strict clock settlement ignores bare FOCUS_DONE and stale epochs', () => {
   });
 });
 
-test('a linked build plus the first sprint reaches level 13, without manufacturing minutes or extra XP', () => {
+test('quests, habits and first sprint reach LV 13 without manufacturing minutes or extra XP', () => {
   let state = createInitialDemoState();
-  for (const suffix of ['focus', 'habits', 'rest']) {
-    state = demoReducer(state, { type: 'PICK_SKILL', suffix });
-  }
-  assert.equal(state.totalXp, 6465);
+  for (const taskId of ['t1', 't2']) state = demoReducer(state, { type: 'TOGGLE_TASK', taskId });
+  for (const habitId of ['run', 'journal']) state = demoReducer(state, { type: 'TOGGLE_HABIT', habitId });
+  assert.equal(state.totalXp, 6470);
   state = demoReducer(state, { type: 'START_SPRINT', now: 5000 });
   const done = {
     type: 'FOCUS_DONE', epoch: state.epoch, runId: state.focus.runId!, revision: state.revision, now: 8000,
@@ -256,7 +255,7 @@ test('a linked build plus the first sprint reaches level 13, without manufacturi
   assert.equal(demoReducer(state, { ...done, runId: 99 }), state);
   const settled = reduceDemoWithEffect(state, done);
   assert.equal(settled.xpEffect?.forceCeremony, true);
-  assert.equal(settled.state.totalXp, 6500);
+  assert.equal(settled.state.totalXp, 6505);
   assert.equal(settled.state.focus.sprintCount, 1);
   assert.equal(settled.state.focus.todayMin, INITIAL_FOCUS_TODAY_MIN);
   assert.equal(settled.state.focus.sessions, INITIAL_FOCUS_SESSIONS);
@@ -264,10 +263,10 @@ test('a linked build plus the first sprint reaches level 13, without manufacturi
   const restart = demoReducer(settled.state, { type: 'START_SPRINT', now: 9000 });
   const repeated = reduceDemoWithEffect(restart, { type: 'TICK_FOCUS', now: 12000 });
   assert.equal(repeated.xpEffect, null);
-  assert.equal(repeated.state.totalXp, 6500);
+  assert.equal(repeated.state.totalXp, 6505);
   const reset = demoReducer(restart, { type: 'RESET' });
   assert.equal(reset.epoch, restart.epoch + 1);
   assert.equal(reset.totalXp, BASE_TOTAL_XP);
-  assert.deepEqual(reset.build.selected, []);
+  assert.deepEqual(reset.awardedItemXp, {});
   assert.equal(demoReducer(reset, done), reset);
 });

@@ -7,10 +7,10 @@ function emptyLedger(): Ledger {
   return { totalXp: BASE_TOTAL_XP, awardedItemXp: {}, ever: {}, shown13: false };
 }
 
-test('all 64 independent award sets conserve XP, reject duplicate credit and reverse only active awards', () => {
+test('all 32 independent award sets conserve XP, reject duplicate credit and reverse only active awards', () => {
   const keys = Object.keys(AWARDS) as AwardKey[];
-  assert.equal(keys.length, 6);
-  for (let mask = 0; mask < 64; mask++) {
+  assert.equal(keys.length, 5);
+  for (let mask = 0; mask < 32; mask++) {
     let ledger = emptyLedger();
     const active = keys.filter((_, i) => mask & (1 << i));
     for (const key of active) {
@@ -29,31 +29,22 @@ test('all 64 independent award sets conserve XP, reject duplicate credit and rev
   }
 });
 
-test('a re-link restores only its original XP and never replays a milestone', () => {
-  const focus = settle(emptyLedger(), [['focus:slot', true]]);
-  const linked = settle(focus.ledger, [['build:link', true]]);
-  assert.equal(linked.ledger.totalXp, 6500);
-  assert.equal(linked.firstMatch, true);
-  assert.equal(linked.ceremony, true);
-  const off = settle(linked.ledger, [['build:link', false]]);
-  assert.equal(off.actual, -65);
-  const replay = settle(off.ledger, [['build:link', true]]);
-  assert.equal(replay.ledger.totalXp, 6500);
-  assert.equal(replay.firstMatch, false);
-  assert.equal(replay.qualified, false);
-  assert.equal(replay.ceremony, false);
-});
-
-test('a restored reward crossing a new threshold consumes the milestone without a ceremony', () => {
-  let s = settle(emptyLedger(), [['build:link', true]]).ledger;
-  s = settle(s, [['build:link', false]]).ledger;
-  for (const k of ['task:t1', 'task:t2', 'habit:run', 'habit:journal', 'focus:slot'] as const) {
-    s = settle(s, [[k, true]]).ledger;
-  }
-  assert.equal(s.totalXp, 6495);
-  const cross = settle(s, [['build:link', true]]);
-  assert.equal(cross.ledger.totalXp, 6560);
-  assert.equal(cross.ledger.shown13, true);
-  assert.equal(cross.ceremony, false);
-  assert.equal(cross.qualified, false);
+test('only the first upward crossing celebrates, in every completion order', () => {
+  const visit = (ledger: Ledger, keys: AwardKey[]) => {
+    for (const key of keys) {
+      const next = settle(ledger, [[key, true]]);
+      assert.equal(next.ceremony, keys.length === 1);
+      if (keys.length > 1) visit(next.ledger, keys.filter(k => k !== key));
+      else {
+        assert.equal(next.ledger.totalXp, 6505);
+        const off = settle(next.ledger, [['task:t1', false]]);
+        assert.equal(off.actual, -20);
+        const replay = settle(off.ledger, [['task:t1', true]]);
+        assert.equal(replay.ledger.totalXp, 6505);
+        assert.equal(replay.ceremony, false);
+        assert.equal(replay.qualified, false);
+      }
+    }
+  };
+  visit(emptyLedger(), Object.keys(AWARDS) as AwardKey[]);
 });

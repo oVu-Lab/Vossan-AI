@@ -1,4 +1,3 @@
-import { bladeFrame } from '../bladeFrame';
 import { Renderer, type OGLRenderingContext } from 'ogl';
 import { welcomeClock } from '../clock';
 import {
@@ -87,8 +86,6 @@ export function startStageScheduler(opts: StageSchedulerOptions): StageScheduler
   let lastSec = 0;
   let lastBreatheSec = -1;
   let heroVisible = false;
-  let holdUntil = 0;
-  let frozenTime = 0;
   let dirty = true;
   let preference = document.documentElement.dataset.wxVfx;
   let darkMix = isDarkMode() ? 1 : 0;
@@ -114,6 +111,10 @@ export function startStageScheduler(opts: StageSchedulerOptions): StageScheduler
     root: rootElement,
     onFastScrollChange: (fast) => { setFastScrolling(fast); dirty = true; },
   });
+  let lock = 0;
+  let flowTime = 0;
+  let lastStrike = -Infinity;
+  let ignition = -Infinity;
   const fine = window.matchMedia('(pointer: fine)');
   const pointer: [number, number] = [0, 0];
   const aim: [number, number] = [0, 0];
@@ -122,7 +123,7 @@ export function startStageScheduler(opts: StageSchedulerOptions): StageScheduler
     dirty = true;
   };
   const steer = (event: PointerEvent) => {
-    if (!heroVisible || verifyMode || !fine.matches || preference === 'lite' || isReducedMotion()) return;
+    if (!heroVisible || !fine.matches || preference === 'lite' || isReducedMotion()) return;
     aim[0] = event.clientX / window.innerWidth - .5;
     aim[1] = event.clientY / window.innerHeight - .5;
     dirty = true;
@@ -225,25 +226,42 @@ export function startStageScheduler(opts: StageSchedulerOptions): StageScheduler
       if (!phys || !phys.visible) continue;
       heroVisible = true;
       const [left, top, right, bottom] = phys.clipRect;
-      const frame = bladeFrame({ left, top, width: right - left, height: bottom - top });
-      [dial[0], dial[1]] = frame.apex;
-      dial[2] = frame.radius;
-      const parallax = fine.matches && preference !== 'lite' && motion && !verifyMode;
-      const blend = 1 - Math.exp(-12 * dtSec);
+      const width = right - left;
+      const height = bottom - top;
+      const blend = 1 - Math.exp(-16 * dtSec);
+      const parallax = fine.matches && preference !== 'lite' && motion;
       for (let i = 0; i < 2; i++) {
         pointer[i] = parallax ? pointer[i] + (aim[i] - pointer[i]) * blend : 0;
       }
-      if (parallax && Math.hypot(aim[0] - pointer[0], aim[1] - pointer[1]) > .002) {
-        dirty = true;
-      } else if (parallax) {
-        [pointer[0], pointer[1]] = aim;
+      if (parallax && Math.hypot(aim[0] - pointer[0], aim[1] - pointer[1]) > .001) dirty = true;
+      const target = state.lock && motion ? 1 : 0;
+      lock += (target - lock) * blend;
+      if (Math.abs(target - lock) < .001) lock = target;
+      if (target !== lock || (lock && preference !== 'lite' && !resolved.isSoftwareRenderer)) dirty = true;
+      const button = lock ? rootElement.querySelector('.wx-hero .wx-start')?.getBoundingClientRect() : null;
+      const focus: [number, number] = button
+        ? [(button.left + button.width / 2 - left) / width, (button.top + button.height / 2 - top) / height]
+        : [.5, .5];
+      // A cold tap starts on the first drawable frame. Verification uses the virtual clock.
+      if (state.strikeAt !== lastStrike) {
+        lastStrike = state.strikeAt;
+        // Use this frame's timestamp. A later clock sample can give lite mode
+        // a negative age and leave it waiting for another input to redraw.
+        ignition = !Number.isFinite(lastStrike) ? -Infinity : verifyMode ? lastStrike / 1000 : timeSec;
       }
+      const age = timeSec - ignition;
+      const cutting = age >= 0 && age < .76 && motion > 0;
+      if (cutting) dirty = true;
+      if (!verifyMode) flowTime += dtSec * motion * (1 + 5 * lock + (cutting ? 2 : 0));
+      dial[0] = left + width * state.x;
+      dial[1] = top + height * state.y;
+      dial[2] = 0;
       relayField.renderView({
-        art: frame.art, pointer,
+        focus, lock, age: cutting ? age : -1, pointer,
         clipRect: phys.clipRect,
         scissor: [phys.sx, phys.sy, phys.sw, phys.sh],
-        cssW: s.cssW, cssH: s.cssH, timeSec: Math.max(0, timeSec - frozenTime + Math.max(0, holdUntil - timeSec)), dtSec: timeSec < holdUntil ? 0 : dtSec, darkMix,
-        motion, state, contrastRects: contrast.data, contrastCount: contrast.count,
+        cssW: s.cssW, cssH: s.cssH, timeSec: verifyMode ? (timeSec - 1.2) * motion : flowTime, darkMix,
+        motion, state,
       });
       tris += 1;
     }
@@ -304,9 +322,6 @@ export function startStageScheduler(opts: StageSchedulerOptions): StageScheduler
     } else if (evt.kind === 'shockwave') {
       if (impactGate.triggerWave(nowSec * 1000, isReducedMotion())) energyFlow.spawnWave(dstCss, tone, nowSec, evt.intensity === 4);
     } else {
-      const hold = evt.intensity === 4 ? .046 : evt.intensity === 3 ? .034 : .012;
-      holdUntil = nowSec + hold;
-      frozenTime += hold;
       energyFlow.spawnConduit(srcCss, dstCss, tone, nowSec, (evt.durationMs ?? 420) * 0.001);
       if (evt.isT3 && impactGate.triggerImpact({ nowMs: nowSec * 1000, isT3: true, reducedMotion: isReducedMotion(), highContrast: isHighContrast(), frameStable: !governor?.demandOnly })) {
         burstOrigin = [dstUv[0], dstUv[1]];
@@ -349,7 +364,7 @@ export function startStageScheduler(opts: StageSchedulerOptions): StageScheduler
 
   const ok = initGl();
   if (ok) {
-    renderFrame(0, 0);
+    renderFrame(verifyMode ? 0 : welcomeClock.now() / 1000, 0);
     if (!verifyMode) rafId = requestAnimationFrame(loop);
   }
 
@@ -368,7 +383,7 @@ export function startStageScheduler(opts: StageSchedulerOptions): StageScheduler
     getTier: () => resolved.tier,
     getContexts: () => (gl ? 1 : 0),
     renderAt: (seconds) => { viewRegistry.remeasure(); renderFrame(seconds, Math.max(0, seconds - lastSec)); },
-    resetState: () => { impactGate.reset(); relayField?.reset(); energyFlow?.reset(); holdUntil = frozenTime = lastSec = 0; dirty = true; },
+    resetState: () => { impactGate.reset(); relayField?.reset(); energyFlow?.reset(); lock = flowTime = lastSec = 0; ignition = -Infinity; dirty = true; },
     setState: (patch) => setCoreState(patch),
     setSceneState: (patch) => setStageSceneState(patch),
     emitImpact: (event, atSeconds) => handleImpact(event, atSeconds),

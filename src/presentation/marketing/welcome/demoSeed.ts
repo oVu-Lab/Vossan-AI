@@ -1,11 +1,9 @@
-/** Eager playable keys, ordered routes and the XP origin of the isolated demo. */
 export const XP_PER_LEVEL = 500;
 export const BASE_TOTAL_XP = 6400;
 export const INITIAL_LEVEL = Math.floor(BASE_TOTAL_XP / XP_PER_LEVEL);
 export const INITIAL_IN_LEVEL = BASE_TOTAL_XP % XP_PER_LEVEL;
 export const INITIAL_PCT = INITIAL_IN_LEVEL * 100 / XP_PER_LEVEL;
 
-// Suffixes remain the public control IDs across visual revisions.
 export const HERO_CHIP_SEEDS = [
   { suffix: 'level', label: 'Goal' },
   { suffix: 'focus', label: 'Focus' },

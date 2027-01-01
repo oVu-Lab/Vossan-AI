@@ -1,4 +1,5 @@
-import { getHeroBoardSnapshot, subscribeHeroBoard } from './welcome/heroSnapshot';
+import { readTotal, subscribeTotal } from './welcome/demo/progress';
+import { XP_PER_LEVEL } from './welcome/demoSeed';
 import React, { Suspense, useState, useSyncExternalStore } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, ArrowUpRight } from 'lucide-react';
@@ -10,7 +11,7 @@ import { useMarketingServices } from './MarketingServicesContext';
 import { PLAN_SUMMARY } from './pricingData';
 import { PreviewBoundary } from './welcome/sections/PreviewBoundary';
 
-const WelcomeLiveDemo = React.lazy(() => import('./WelcomeLiveDemo'));
+const WelcomeLiveDemo = React.lazy(() => import('./welcome/demo/welcome-demo'));
 const ModulesBlueprintPanel = React.lazy(() =>
   import('./welcome/blueprints/welcome-blueprints').then((m) => ({ default: m.ModulesBlueprintPanel })),
 );
@@ -22,7 +23,7 @@ function Heading({ id, code, title, children }: {
   id: string; code: string; title: string; children?: React.ReactNode;
 }) {
   return (
-    <header className="wx-heading" data-index={code.slice(0,2)}>
+    <header className="wx-heading">
       <div>
         <span className="wx-datum">{code}</span>
         <h2 id={id}>{title}</h2>
@@ -48,8 +49,8 @@ function Preview({ id, fallback, children }: {
 
 export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) => (
   <section id="demo" aria-labelledby="demo-title" className="wx-zone">
-    <Heading id="demo-title" code="01 / Live console" title="Run your chain">
-      Chain three skills for 65 XP. Finish your first focus sprint for 35 more and hit level 13.
+    <Heading id="demo-title" code="01 / Live console" title="Reach level 13">
+      Complete two quests (+20 XP each), log two habits (+15 each) and finish a 3-second sprint (+35).
     </Heading>
     <Preview id="demo" fallback={<p className="min-h-96" role="status">Loading demo…</p>}>
       <WelcomeLiveDemo onLaunch={onLaunch} />
@@ -203,14 +204,14 @@ const WaitlistForm: React.FC = () => {
 };
 
 function LaunchSignal() {
-  const state = useSyncExternalStore(subscribeHeroBoard, getHeroBoardSnapshot, getHeroBoardSnapshot);
+  const total = useSyncExternalStore(subscribeTotal, readTotal, readTotal);
   return (
     <div className="wx-exit">
-      <span>Demo · Lv {state.level} / {state.xp} XP</span>
+      <span>Demo · Lv {Math.floor(total / XP_PER_LEVEL)} / {total} XP</span>
       <svg viewBox="0 0 500 88" preserveAspectRatio="none" aria-hidden>
         <path d="M0 22H130L174 66H500M0 34H118L162 78H500" fill="none" stroke="currentColor" />
         <path d="M0 22H130L174 66H500" className="wx-stream" strokeWidth="5" strokeDasharray="20 80" fill="none" />
-        {Array.from({length:3},(_,i)=><path key={i} d={`M${330+i*49} 3h30l-24 48h-30Z`} fill={state.selected.length > i ? 'var(--wx-ignite)' : 'currentColor'}/>)}
+        {Array.from({length:3},(_,i)=><path key={i} d={`M${330+i*49} 3h30l-24 48h-30Z`} fill="currentColor"/>)}
       </svg>
     </div>
   );

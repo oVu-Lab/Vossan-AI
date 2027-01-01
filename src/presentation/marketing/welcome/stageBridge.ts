@@ -41,10 +41,10 @@ export interface CoreVisualState {
 }
 
 export interface StageSceneState {
-  cursor: number;
-  steps: number;
-  heat: number;
-  winEnvelope: number;
+  x: number;
+  y: number;
+  lock: boolean;
+  strikeAt: number;
 }
 
 export interface StageImpactEvent {
@@ -92,12 +92,7 @@ let coreState: CoreVisualState = {
   pointer: { x: 0, y: 0, active: false },
 };
 
-let sceneState: StageSceneState = {
-  cursor: 0,
-  steps: 0,
-  heat: 0,
-  winEnvelope: 0,
-};
+let sceneState: StageSceneState = { x: .5, y: .5, lock: false, strikeAt: -Infinity };
 
 function notifyAll(listeners: Set<VoidListener>): void {
   for (const fn of listeners) fn();
