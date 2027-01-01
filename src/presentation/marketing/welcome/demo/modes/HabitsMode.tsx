@@ -86,55 +86,20 @@ export const HabitsMode: React.FC<HabitsModeProps> = ({ habits, reducedMotion, o
           </span>
         </div>
 
-        <ul className="flex flex-col">
+        <ul className="wx-targets">
           {habits.map((h) => {
             const prior = HABIT_SPARK_HISTORY[h.id] ?? [1, 1, 0, 1, 1, 1];
             const sparks = [...prior, h.done ? 1 : 0];
             return (
-              <li key={h.id} data-done={h.done ? 'true' : 'false'} className="relative">
-                <span
-                  aria-hidden="true"
-                  className={`pointer-events-none absolute left-[4px] top-1/2 -translate-y-1/2 w-2 h-2 rotate-45 ${
-                    h.done ? 'bg-[var(--obs-emerald)]' : 'bg-[var(--obs-cobalt)]'
-                  }`}
-                />
-                <button
-                  type="button"
-                  data-testid={`demo-habit-${h.id}`}
-                  aria-pressed={h.done}
-                  onClick={(e) => onToggleHabit(h.id, e.currentTarget)}
-                  className="w-full flex items-center justify-between gap-3 py-3 pl-7 pr-2 text-left cursor-pointer"
-                >
-                  <span className="flex items-center gap-3 min-w-0">
-                    <span
-                      aria-hidden="true"
-                      data-checked={h.done ? 'true' : 'false'}
-                      className="w-5 h-5 shrink-0 inline-flex items-center justify-center"
-                    >
-                      {h.done && <Check className="w-3.5 h-3.5 stroke-[2.8] text-[var(--wx-ink)]" />}
-                    </span>
-                    <span className="text-sm sm:text-base font-medium text-[var(--obs-ink)] truncate">
-                      {h.name}
-                    </span>
+              <li key={h.id} data-done={h.done ? 'true' : 'false'} className="wx-objective">
+                <button type="button" data-testid={`demo-habit-${h.id}`} aria-pressed={h.done}
+                  onClick={(e) => onToggleHabit(h.id, e.currentTarget)}>
+                  <span aria-hidden="true" data-checked={h.done}>{h.done && <Check size={16} />}</span>
+                  <span className="wx-task-name">{h.name}</span>
+                  <span aria-hidden="true" className="wx-streak">
+                    {sparks.map((on, si) => <i key={si} data-on={!!on} />)}
                   </span>
-
-                  <span className="flex items-center gap-3 shrink-0">
-                    <span aria-hidden="true" className="hidden sm:inline-flex items-center gap-[3px]">
-                      {sparks.map((on, si) => (
-                        <span
-                          key={si}
-                          className={`block w-[3px] h-[10px] ${
-                            !on ? 'bg-[var(--obs-hairline)]' : si === 6 ? 'bg-[var(--obs-emerald)]' : 'bg-[var(--obs-cobalt)]'
-                          }`}
-                        />
-                      ))}
-                    </span>
-
-                    <span className="obs-stack-micro inline-flex items-center font-mono text-xs font-bold tabular-nums text-[var(--obs-accent)] min-w-[48px] justify-end">
-                      <span aria-hidden="true" className="h-2.5 w-[3px] bg-[var(--obs-cobalt)]" />
-                      <span data-testid={`demo-habit-streak-${h.id}`}>{h.streak}d</span>
-                    </span>
-                  </span>
+                  <b data-testid={`demo-habit-streak-${h.id}`}>{h.streak}d</b>
                 </button>
               </li>
             );

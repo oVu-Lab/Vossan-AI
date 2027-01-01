@@ -110,7 +110,7 @@ function contrastRatio(fg: string, bg: string): number {
   return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
 }
 
-describe('Welcome --wx-* WCAG 2.2 AA contrast matrix (v9.0)', () => {
+describe('Welcome --wx-* WCAG 2.2 AA contrast matrix (v11.0)', () => {
   const css = fs.readFileSync(WELCOME_CSS_PATH, 'utf8');
   const light = parseScopeTokens(css, /(?:^|\n)\s*\.wx-root\s*\{([\s\S]*?)\n\s*\}/);
   const dark = parseScopeTokens(css, /\.dark\s+\.wx-root\s*\{([\s\S]*?)\n\s*\}/);
@@ -120,6 +120,18 @@ describe('Welcome --wx-* WCAG 2.2 AA contrast matrix (v9.0)', () => {
     assert.deepEqual(dark, EXPECTED_DARK);
     assert.equal(Object.keys(light).filter((k) => k !== '--wx-edge').length, 25);
     assert.equal(Object.keys(dark).filter((k) => k !== '--wx-edge').length, 25);
+  });
+
+  it('keeps trigger text, channel readouts and focus indicators visible across both HUD finishes', () => {
+    for (const t of [light, dark]) {
+      for (const face of [t['--wx-punch'], '#ff985a', '#ffb577']) {
+        assert.ok(contrastRatio(t['--wx-on-warm'], face) >= 4.5);
+      }
+      for (const face of [t['--wx-plate-1'], t['--wx-graphite'], t['--wx-canvas']]) {
+        assert.ok(contrastRatio(t['--wx-ice'], face) >= 4.5);
+        assert.ok(contrastRatio(t['--wx-focus'], face) >= 3);
+      }
+    }
   });
 
   it('keeps the NOW label above AA on both matrix faces', () => {

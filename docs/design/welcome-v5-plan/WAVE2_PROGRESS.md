@@ -38,3 +38,11 @@ JS 和 CSS 按预算脚本的 gzip 字节计，AVIF 按文件大小计。V7 返�
 首屏改用原创矢量字标和双层弧形光学场。WebGL2 随页面启动，静态模式使用同源着色器生成的横竖屏 AVIF。试玩在结算升级时替换仪表画面，保留原有 XP 账本和同步启动事件。
 
 生产包首屏 JS 155.98 KB gzip，路由 CSS 7.20 KB gzip。7 项检查通过，主测试 835 项、Worker 241 项。Playwright 覆盖 1440、1280、768、390、360 双主题以及静态和分包失败降级。预算入口复用生产脚本，浏览器验收沿用 public/_headers 的 CSP。
+
+## /welcome v11 · Kinetic HUD
+
+从 `5e7599f` 保留首屏光场、字标、仪表、拖拽和 XP 引擎。静态入口共用原生 HudTrigger，试玩和蓝图通过懒加载的 LockRail 共享弹簧选中轨。移动抽屉的档位横排，保留键盘回焦。
+
+生产 gzip 预算实测首屏 JS 156.25 KB，路由 CSS 9.09 KB，demo 10.01 KB，blueprints 3.51 KB，stage 31.27 KB，fx 2.16 KB。7/7 检查通过，主测试 837 项，Worker 241 项。相对 Prep Base `0d7c594` 检查结果为 PROTECTED_FILES_OK、FROZEN_FILES_OK。
+
+Playwright 在 public/_headers 的 CSP 下验证双主题、10 种视口、3 个频道、6400 → 6505 XP 升级及防重复奖励、键盘启动、静态和分包失败降级。六张实拍保存在本机 `/tmp/vossan-v11-snaps/`，未入库。

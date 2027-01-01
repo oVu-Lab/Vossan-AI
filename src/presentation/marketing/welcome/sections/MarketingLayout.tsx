@@ -7,9 +7,11 @@ import { MARKETING_NAV, type WxVfxTier } from '../../MarketingChrome';
 import { FEATURE_MODULES } from '../../featuresData';
 import { GITHUB_URL, LEGAL_DISCLAIMERS, LICENSE_NAME } from '../../marketingConfig';
 import { armPulse, getSound, pulse, subscribeSound, toggleSound } from '../pulse';
+import { HudTrigger } from '../HudTrigger';
 import { applyPublicTheme } from '../routeStyles';
 
 export const VFX_KEY = 'vossan_wx_vfx_tier';
+export const StaticHud = React.createContext(true);
 const TIERS = ['lite', 'standard', 'overdrive'] as const;
 const links = [...MARKETING_NAV, { to: '/contact', label: 'Contact' }, { to: '/legal', label: 'Policies' }];
 
@@ -103,26 +105,27 @@ function Header({ onLaunch, tier, onTier }: Controls) {
           {MARKETING_NAV.map(item => <Link key={item.to} to={item.to}>{item.label}</Link>)}
         </nav>
         <div>
-          <button data-testid="marketing-theme-toggle" aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
+          <button className="wx-switch" data-state={dark ? "dark" : "light"} data-testid="marketing-theme-toggle" aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
             onClick={e => {
               applyPublicTheme(!document.documentElement.classList.contains('dark'));
               feedback(e);
             }}>{dark ? <Sun size={18} /> : <Moon size={18} />}</button>
-          <button data-testid="marketing-sound-toggle" aria-label={soundLabel} aria-pressed={sound} onClick={soundAction}>
+          <button className="wx-switch" data-testid="marketing-sound-toggle" aria-label={soundLabel} aria-pressed={sound} onClick={soundAction}>
             <span data-testid="hero-sound-cue">{soundIcon}</span>
           </button>
-          <button data-testid="marketing-vfx-toggle" aria-label={`Visual effects tier: ${tier}`} {...toggle('wx-vfx-menu')}><Zap size={18} /></button>
-          {open === 'wx-vfx-menu' && <div id={open} ref={panel} className="wx-menu">{effects}</div>}
-          <button onClick={e => { feedback(e); onLaunch(); }} className="wx-launch-link" data-testid="marketing-header-launch">Launch</button>
+          <button className="wx-switch" data-tier={tier} data-testid="marketing-vfx-toggle" aria-label={`Visual effects tier: ${tier}`} {...toggle('wx-vfx-menu')}><Zap size={18} /><span aria-hidden="true">{tier}</span></button>
+          {open === 'wx-vfx-menu' && <div id={open} ref={panel} className="wx-menu"><span className="wx-datum">Visual effects</span>{effects}</div>}
+          <HudTrigger onLaunch={e => { feedback(e); onLaunch(); }} className="wx-launch-link" testId="marketing-header-launch" label="Launch" />
           <button className="wx-hamburger" aria-label={open === 'wx-nav' ? 'Close menu' : 'Open menu'} {...toggle('wx-nav')}><Menu size={20} /></button>
         </div>
         {open === 'wx-nav' && (
           <div id={open} ref={panel} className="wx-menu">
+            <span className="wx-datum">Navigation</span>
             <nav aria-label="Mobile primary">
               {links.map(item => <Link key={item.to} to={item.to} onClick={dismiss}>{item.label}</Link>)}
             </nav>
             <button data-testid="marketing-sound-toggle-drawer" onClick={soundAction} aria-pressed={sound}>{soundIcon}{soundLabel}</button>
-            <div data-testid="marketing-vfx-toggle-drawer">{effects}</div>
+            <div data-testid="marketing-vfx-toggle-drawer"><span className="wx-datum">Visual effects</span>{effects}</div>
           </div>
         )}
       </div>
@@ -139,7 +142,7 @@ export function MarketingLayout({ children, backdrop, onLaunch, staticMode, tier
       <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[70]">Skip to content</a>
       {backdrop}
       <Header onLaunch={onLaunch} tier={tier} onTier={onTier} />
-      <main id="main-content" className="relative z-10 w-full">{children}</main>
+      <main id="main-content" className="relative z-10 w-full"><StaticHud.Provider value={staticMode || tier === 'lite'}>{children}</StaticHud.Provider></main>
       <div className="obs-footer relative z-10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 text-sm">
           <nav aria-label="Feature pages" className="flex flex-wrap items-center">

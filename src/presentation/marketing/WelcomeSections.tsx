@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, ArrowUpRight } from 'lucide-react';
 import { FAQ_ITEMS } from './faqData';
 import { FEATURE_MODULES } from './featuresData';
-import { LaunchCta } from './MarketingChrome';
+import { HudTrigger } from './welcome/HudTrigger';
 import { GITHUB_URL, LICENSE_NAME, MARKETING_FLAGS } from './marketingConfig';
 import { useMarketingServices } from './MarketingServicesContext';
 import { PLAN_SUMMARY } from './pricingData';
@@ -135,9 +135,9 @@ export const PricingTeaserSection: React.FC<{ onLaunch?: () => void }> = ({ onLa
       <div className="wx-price">
         <strong>{PLAN_SUMMARY[0].price}</strong>
         <div>
-          <h3>{PLAN_SUMMARY[0].name}</h3>
+          <h3>Local · {PLAN_SUMMARY[0].name}</h3>
           <p data-pricing-desc="true">{PLAN_SUMMARY[0].blurb}</p>
-          <LaunchCta onLaunch={onLaunch} label="Launch Vossan" size="sm" testId="pricing-local-launch" className="wx-start" />
+          <HudTrigger onLaunch={onLaunch} label="Launch Vossan" testId="pricing-local-launch" className="wx-start" />
         </div>
       </div>
       <div>
@@ -160,7 +160,11 @@ export const FaqSection: React.FC = () => (
     <div>
       {FAQ_ITEMS.map((item, idx) => (
         <details key={item.id} open={idx === 0}>
-          <summary><b>0{idx + 1}</b>{item.question}</summary>
+          <summary>
+            <b>{String(idx + 1).padStart(2, '0')}</b>
+            {item.question}
+            <i aria-hidden="true" />
+          </summary>
           <p>{item.answer}</p>
         </details>
       ))}
@@ -196,8 +200,8 @@ const WaitlistForm: React.FC = () => {
   return (
     <form onSubmit={submit} className="obs-stack-tight flex flex-col sm:flex-row max-w-md" aria-label="Get launch updates">
       <label htmlFor="waitlist-email" className="sr-only">Email address</label>
-      <input id="waitlist-email" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" className="flex-1 min-h-[44px] obs-well px-4 text-base text-[var(--obs-ink)]" />
-      <button type="submit" disabled={state === 'sending'} className="obs-switch min-h-[44px] px-4 text-sm font-semibold cursor-pointer">Get launch updates</button>
+      <input id="waitlist-email" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" className="flex-1 min-h-[44px] min-w-0 px-4 text-base text-[var(--obs-ink)]" />
+      <button type="submit" disabled={state === 'sending'} className="wx-spec">Get launch updates</button>
       {state === 'error' && <p className="text-sm text-[var(--wx-ignite-text)]" role="alert">Could not subscribe right now.</p>}
     </form>
   );
@@ -207,7 +211,8 @@ function LaunchSignal() {
   const total = useSyncExternalStore(subscribeTotal, readTotal, readTotal);
   return (
     <div className="wx-exit">
-      <span>Demo · Lv {Math.floor(total / XP_PER_LEVEL)} / {total} XP</span>
+      <span className="wx-datum">Demo session</span>
+      <strong>LV {Math.floor(total / XP_PER_LEVEL)}</strong> / {total} XP
       <svg viewBox="0 0 500 88" preserveAspectRatio="none" aria-hidden>
         <path d="M0 22H130L174 66H500M0 34H118L162 78H500" fill="none" stroke="currentColor" />
         <path d="M0 22H130L174 66H500" className="wx-stream" strokeWidth="5" strokeDasharray="20 80" fill="none" />
@@ -223,7 +228,7 @@ export const FinalCtaSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
     <LaunchSignal />
     <div>
       <p>Start with an empty workspace on this device. Demo XP stays in the preview.</p>
-      <LaunchCta onLaunch={onLaunch} label="Launch Vossan" size="lg" className="wx-start" />
+      <HudTrigger onLaunch={onLaunch} label="Launch Vossan" className="wx-start" />
       {MARKETING_FLAGS.waitlist && <WaitlistForm />}
     </div>
   </section>

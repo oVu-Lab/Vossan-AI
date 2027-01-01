@@ -34,10 +34,14 @@ export const XpConduit: React.FC<MeterProps> = ({ total, target, ceremony, reduc
   return (
     <div ref={target} data-vfx-xp-target="true" className="wx-meter" data-peak={bar.peak} data-unlocked={ceremony && bar.level === getLevelFromXp(total)}>
       <span data-testid="demo-level-slab" key={bar.level} title={getRankForLevel(bar.level)}>LV {bar.level}</span>
-      <svg width="200" height="12" viewBox="0 0 200 12" preserveAspectRatio="none" aria-hidden>
+      <svg width="200" height="12" viewBox="0 -5 200 21" preserveAspectRatio="none" aria-hidden>
         <rect width="200" height="12" fill="var(--wx-seam)" />
         <rect data-testid="demo-xp-trail" width={bar.trail * 2} height="12" fill="var(--wx-ignite)" />
         <rect data-testid="demo-xp-fill" width={bar.fill * 2} height="12" fill={bar.peak ? 'var(--wx-sun)' : 'var(--wx-ice)'} />
+        <path d={`M${bar.fill * 2} -4v19`} stroke="var(--wx-ignite-text)" strokeWidth="2" />
+        {Array.from({ length: 41 }, (_, i) => (
+          <path key={i} d={`M${i * 5} -5v${i % 5 ? 1 : 4}`} stroke="var(--wx-ink-muted)" strokeWidth=".7" />
+        ))}
         {Array.from({ length: 20 }, (_, i) => (
           <path key={i} d={`M${i * 10 + 4} 0l-4 12`} stroke="var(--wx-plate-2)" strokeWidth="2"/>
         ))}

@@ -1,7 +1,10 @@
 import React, { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation } from 'react-router-dom';
-import { ArrowRight, RotateCcw } from 'lucide-react';
+import { motion } from 'motion/react';
+import { LockRail } from '../LockRail';
+import { HudTrigger } from '../HudTrigger';
+import { RotateCcw } from 'lucide-react';
 import { useReducedMotionSafe } from '../../../design-system/motion';
 import { welcomeClock } from '../clock';
 import { armPulse, clearDemoPulse, pulse } from '../pulse';
@@ -123,6 +126,7 @@ export const DemoConsole: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) =>
               onClick={() => dispatch({ type: 'SELECT_TAB', tab: t.id })}
             >
               <span aria-hidden>{t.code}</span> {t.label}
+              {t.id === state.activeMode && <LockRail id="wx-channel" />}
             </button>
           ))}
         </div>
@@ -134,31 +138,34 @@ export const DemoConsole: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) =>
         <output key={message} aria-live="polite">{message}</output>
       </div>
       <div id={`${baseId}-panel`} role="tabpanel" aria-labelledby={`${baseId}-tab-${state.activeMode}`} className="wx-console-mode">
-        {state.activeMode === 'planner' && (
-          <PlannerMode
-            baseId={baseId}
-            tasks={state.tasks}
-            focusTaskTitle={state.focus.taskTitle}
-            reducedMotion={reducedMotion}
-            onToggleTask={taskId => dispatch({ type: 'TOGGLE_TASK', taskId })}
-            onAddTask={title => dispatch({ type: 'ADD_TASK', title, id: nextTaskId(state) })}
-            onFocusHandoff={task => dispatch({ type: 'FOCUS_HANDOFF', taskTitle: task.title })}
-          />
-        )}
-        {state.activeMode === 'focus' && (
-          <FocusMode
-            focus={state.focus}
-            reducedMotion={reducedMotion}
-            focusCanvasRef={focusCanvas}
-            onSelectPreset={presetMin => dispatch({ type: 'SET_FOCUS_PRESET', presetMin })}
-            onStartSprint={() => dispatch({ type: 'START_SPRINT', now: welcomeClock.now() })}
-            onToggleFocus={() => dispatch({ type: 'TOGGLE_FOCUS', now: welcomeClock.now() })}
-            onResetFocus={() => dispatch({ type: 'RESET_FOCUS' })}
-          />
-        )}
-        {state.activeMode === 'habits' && (
-          <HabitsMode habits={state.habits} reducedMotion={reducedMotion} onToggleHabit={habitId => dispatch({ type: 'TOGGLE_HABIT', habitId })} />
-        )}
+        <motion.div key={state.activeMode} initial={reducedMotion ? false : { opacity: 0, x: 14 }}
+          animate={{ opacity: 1, x: 0 }} transition={{ duration: reducedMotion ? 0 : 0.17, ease: 'easeOut' }}>
+          {state.activeMode === 'planner' && (
+            <PlannerMode
+              baseId={baseId}
+              tasks={state.tasks}
+              focusTaskTitle={state.focus.taskTitle}
+              reducedMotion={reducedMotion}
+              onToggleTask={taskId => dispatch({ type: 'TOGGLE_TASK', taskId })}
+              onAddTask={title => dispatch({ type: 'ADD_TASK', title, id: nextTaskId(state) })}
+              onFocusHandoff={task => dispatch({ type: 'FOCUS_HANDOFF', taskTitle: task.title })}
+            />
+          )}
+          {state.activeMode === 'focus' && (
+            <FocusMode
+              focus={state.focus}
+              reducedMotion={reducedMotion}
+              focusCanvasRef={focusCanvas}
+              onSelectPreset={presetMin => dispatch({ type: 'SET_FOCUS_PRESET', presetMin })}
+              onStartSprint={() => dispatch({ type: 'START_SPRINT', now: welcomeClock.now() })}
+              onToggleFocus={() => dispatch({ type: 'TOGGLE_FOCUS', now: welcomeClock.now() })}
+              onResetFocus={() => dispatch({ type: 'RESET_FOCUS' })}
+            />
+          )}
+          {state.activeMode === 'habits' && (
+            <HabitsMode habits={state.habits} reducedMotion={reducedMotion} onToggleHabit={habitId => dispatch({ type: 'TOGGLE_HABIT', habitId })} />
+          )}
+        </motion.div>
       </div>
       <div className="wx-console-foot">
         <span className="text-sm text-[var(--obs-ink-muted)]">Demo only. Your new local workspace starts empty.</span>
@@ -167,20 +174,13 @@ export const DemoConsole: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) =>
             type="button"
             data-testid="demo-reset-btn"
             onClick={demoSession.resetSession}
-            className="inline-flex gap-2 items-center min-h-[44px] px-2 font-mono text-xs uppercase text-[var(--obs-ink-secondary)] cursor-pointer"
+            className="wx-track inline-flex gap-2 items-center min-h-[44px] px-2 font-mono text-xs uppercase text-[var(--obs-ink-secondary)] cursor-pointer"
           >
             <RotateCcw className="w-4 h-4" aria-hidden="true" />
             Reset demo
           </button>
         )}
-        <button
-          type="button"
-          data-testid="demo-enter-workspace"
-          onClick={onLaunch}
-          className="wx-action obs-stack-tight inline-flex items-center min-h-[44px] px-6 font-mono text-xs font-bold uppercase tracking-[0.1em] cursor-pointer"
-        >
-          Start fresh <ArrowRight className="w-4 h-4" aria-hidden="true" />
-        </button>
+        <HudTrigger testId="demo-enter-workspace" label="Start fresh" onLaunch={onLaunch} />
       </div>
     </div>
   );

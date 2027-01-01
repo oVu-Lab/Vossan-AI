@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { ArrowDown } from 'lucide-react';
-import { LaunchCta } from '../../MarketingChrome';
+import { HudTrigger } from '../HudTrigger';
 import { armPulse, pulse } from '../pulse';
 import { welcomeClock } from '../clock';
 import { getStageSceneState, setStageSceneState, useStageView } from '../stageBridge';
@@ -157,8 +157,8 @@ export const HeroHangar: React.FC<HeroHangarProps> = ({ onLaunch, staticMode }) 
         <h1 id="hero-title" aria-label="Vossan"><Wordmark /></h1>
       </header>
       <div className="wx-actions">
-        <LaunchCta onLaunch={onLaunch} label="Launch Vossan" size="lg" focalSweep testId="welcome-launch" className="wx-start" />
-        <a href="#demo" data-testid="hero-try-live">Try live demo <ArrowDown size={17} aria-hidden /></a>
+        <HudTrigger onLaunch={onLaunch} label="Launch Vossan" focalSweep testId="welcome-launch" className="wx-start" />
+        <a className="wx-track" href="#demo" data-testid="hero-try-live">Try live demo <ArrowDown size={17} aria-hidden /></a>
       </div>
       <div aria-hidden="true" className="wx-sight"><span/></div>
     </section>

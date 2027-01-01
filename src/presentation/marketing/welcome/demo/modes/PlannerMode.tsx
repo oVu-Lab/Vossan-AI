@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowUpRight, Check, Plus } from 'lucide-react';
+import { ArrowRight, Check, Plus } from 'lucide-react';
 import { easeOutExpo } from '../legacyCanvasMath';
 import type { ConsoleTask } from '../engine/demoEngine';
 import { drawPlannerPrismScene } from './plannerLegacyCanvas';
@@ -124,7 +124,7 @@ export const PlannerMode: React.FC<PlannerModeProps> = ({
               type="button"
               data-testid="demo-add-task-trigger"
               onClick={() => setAddingTask(true)}
-              className="obs-stack-micro inline-flex items-center min-h-[44px] px-2 font-mono text-xs font-semibold uppercase tracking-[0.12em] text-[var(--obs-accent)] hover:text-[var(--obs-ink)] cursor-pointer transition-colors"
+              className="wx-track inline-flex gap-2 items-center min-h-[44px] px-2 font-mono text-xs font-semibold uppercase tracking-[0.12em] text-[var(--obs-accent)] hover:text-[var(--obs-ink)] cursor-pointer transition-colors"
             >
               <Plus className="w-4 h-4" aria-hidden="true" />
               <span>Add quest</span>
@@ -152,62 +152,31 @@ export const PlannerMode: React.FC<PlannerModeProps> = ({
               placeholder="Write a task and press Enter…"
               className="min-w-0 min-h-[44px] flex-1 bg-transparent px-1 text-sm text-[var(--obs-ink)] placeholder:text-[var(--obs-ink-muted)] focus:outline-none"
             />
-            <button type="submit" className="wx-action px-4 min-h-[44px] font-mono text-xs font-bold uppercase tracking-[0.1em] cursor-pointer">
+            <button type="submit" className="wx-track px-4 min-h-[44px] font-mono text-xs font-bold uppercase tracking-[0.1em] cursor-pointer">
               <span>Add</span>
             </button>
           </form>
         )}
 
-        <ul className="flex flex-col">
-          {tasks.map((task) => (
+        <ul className="wx-targets">
+          {tasks.map((task, index) => (
             <li
               key={task.id}
               data-testid={`demo-task-row-${task.id}`}
               data-done={task.done ? 'true' : 'false'}
-              className="relative flex items-center justify-between gap-2 py-2 pl-5 pr-1"
+              className="wx-objective"
             >
-              <span
-                aria-hidden="true"
-                className={`pointer-events-none absolute left-[4px] top-1/2 -translate-y-1/2 w-2 h-2 rotate-45 ${
-                  task.done ? 'bg-[var(--obs-emerald)]' : 'bg-[var(--obs-cobalt)]'
-                }`}
-              />
-              <button
-                type="button"
-                data-testid={`demo-task-${task.id}`}
-                aria-pressed={task.done}
-                onClick={(e) => onToggleTask(task.id, e.currentTarget)}
-                className="min-h-[44px] flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer group"
-              >
-                <span className="hidden sm:inline-block w-11 shrink-0 font-mono text-[11px] tabular-nums text-[var(--obs-ink-muted)]">
-                  {task.slot}
-                </span>
-                <span
-                  aria-hidden="true"
-                  data-checked={task.done ? 'true' : 'false'}
-                  className="w-5 h-5 shrink-0 inline-flex items-center justify-center"
-                >
-                  {task.done && <Check className="w-3.5 h-3.5 stroke-[2.8] text-[var(--wx-ink)]" />}
-                </span>
-                <span className="flex flex-col min-w-0 flex-1 gap-1.5">
-                  <span className="flex items-center gap-2 min-w-0">
-                    <span className={`text-sm sm:text-base font-medium truncate transition-colors ${
-                      task.done ? 'text-[var(--obs-ink-muted)] line-through decoration-current' : 'text-[var(--obs-ink)]'
-                    }`}>
-                      {task.title}
-                    </span>
-                    <span className="font-mono text-xs text-[var(--obs-ink-muted)] shrink-0">{task.block}</span>
-                  </span>
-                </span>
+              <button type="button" data-testid={`demo-task-${task.id}`} aria-pressed={task.done}
+                onClick={(e) => onToggleTask(task.id, e.currentTarget)}>
+                <b aria-hidden="true">{String(index + 1).padStart(2, '0')}</b>
+                <span aria-hidden="true" data-checked={task.done}>{task.done && <Check size={16} />}</span>
+                <span className="wx-task-name">{task.title}</span>
+                <small>{task.slot} · {task.block}</small>
               </button>
-              <button
-                type="button"
-                data-testid={`demo-task-focus-${task.id}`}
-                onClick={(e) => onFocusHandoff(task, e.currentTarget)}
-                className="obs-stack-micro inline-flex items-center min-h-[44px] px-2 font-mono text-xs font-semibold uppercase tracking-[0.1em] text-[var(--obs-accent)] hover:bg-[var(--obs-cobalt)]/15 cursor-pointer shrink-0"
-              >
-                <span>Focus</span>
-                <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+              <button type="button" data-testid={`demo-task-focus-${task.id}`}
+                aria-label={`Focus on ${task.title}`} className="wx-handoff"
+                onClick={(e) => onFocusHandoff(task, e.currentTarget)}>
+                <span>Focus</span><ArrowRight size={17} aria-hidden="true" />
               </button>
             </li>
           ))}

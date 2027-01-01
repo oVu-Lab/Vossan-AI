@@ -1,4 +1,7 @@
 import React, { useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { LockRail } from '../LockRail';
+import { StaticHud } from '../sections/MarketingLayout';
 import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { FEATURE_MODULES } from '../../featuresData';
@@ -92,6 +95,8 @@ function fire(e: React.MouseEvent<HTMLButtonElement>) {
 
 export const ModulesBlueprintPanel: React.FC = () => {
   const [index, setIndex] = useState(0);
+  const [aim, setAim] = useState<number | null>(null);
+  const fixed = React.useContext(StaticHud);
   const active = FEATURE_MODULES[index]!;
   return (
     <div className="wx-bay">
@@ -102,7 +107,10 @@ export const ModulesBlueprintPanel: React.FC = () => {
             <li key={m.slug}>
               <button type="button" data-testid={`module-card-${m.slug}`} aria-pressed={i === index}
                 aria-controls="module-preview" data-active={i === index}
+                onPointerEnter={e => { if (e.pointerType === 'mouse') setAim(i); }}
+                onPointerLeave={() => setAim(null)}
                 onClick={e => { setIndex(i); fire(e); }}>
+                {(aim ?? index) === i && <LockRail id="wx-module" />}
                 <b>0{i + 1}</b><Icon className="h-5 w-5 shrink-0" /><span>{m.name}</span>
               </button>
             </li>
@@ -114,7 +122,15 @@ export const ModulesBlueprintPanel: React.FC = () => {
           <h3 data-testid="modules-active-title">{active.name}</h3>
           <b>{active.code}</b>
         </div>
-        <OpticalTrace index={index} />
+        <div className="wx-projection">
+          <OpticalTrace index={index} />
+          {!fixed && (
+            <AnimatePresence initial={false}>
+              <motion.i key={active.slug} aria-hidden="true" initial={{ scaleX: 0 }}
+                animate={{ scaleX: 1, opacity: [1, 1, 0] }} exit={{ opacity: 0 }} transition={{ duration: 0.34, ease: 'easeOut' }} />
+            </AnimatePresence>
+          )}
+        </div>
         <div className="flex gap-3 md:gap-6 flex-wrap items-center justify-between">
           <p>{captions[index]}</p>
           <Link to={`/features/${active.slug}`} data-testid="modules-active-spec-link" className="wx-spec">
@@ -143,7 +159,7 @@ function DataFlow({ sync }: { sync: boolean }) {
         <path d="M122 85H290" className="wx-stream" strokeWidth="4" strokeDasharray="21 79" />
         {sync && <>
           <path d="M358 85H535" />
-          <path d="M358 85H535" className="wx-stream" strokeWidth="4" strokeDasharray="21 79" />
+          <path d="M358 85H535M535 96H358" className="wx-stream" strokeWidth="4" strokeDasharray="21 79" />
         </>}
       </g>
       <g transform="translate(25 64)">
@@ -152,7 +168,7 @@ function DataFlow({ sync }: { sync: boolean }) {
         <use href="#wx-memory" />
         <path d="M48 0L74 -12L100 0L74 12Z" fill="currentColor" />
       </g>
-      <g transform="translate(320 85)" className="wx-lock">
+      <g transform="translate(320 85)" className="wx-lock" data-sync={sync}>
         <path d="M0 -57L49 -33V20L16 51H-16L-49 20V-33Z" fill="var(--wx-plate-1)" stroke="currentColor" strokeWidth="2" />
         <path d="M-14 -4V-15L-8 -21H8L14 -15V-4M-20 -4H20V23H-20ZM0 4V15" fill="none" stroke="currentColor" strokeWidth="5" />
       </g>
@@ -178,9 +194,9 @@ export const PrivacyBlueprintPanel: React.FC = () => {
       <div>
         <div className="wx-choice" role="group" aria-label="Privacy preview">
           <button type="button" data-testid="privacy-mode-local" aria-pressed={!sync}
-            onClick={e => { setSync(false); fire(e); }}>Local only</button>
+            onClick={e => { setSync(false); fire(e); }}>Local only{!sync && <LockRail id="wx-route" />}</button>
           <button type="button" data-testid="privacy-mode-e2ee" aria-pressed={sync}
-            onClick={e => { setSync(true); fire(e); }}>Encrypted sync</button>
+            onClick={e => { setSync(true); fire(e); }}>Encrypted sync{sync && <LockRail id="wx-route" />}</button>
         </div>
         <h3 role="status" data-testid="privacy-mode-status">{sync ? 'Encrypted before upload' : 'Stored on this device'}</h3>
         <p>{sync

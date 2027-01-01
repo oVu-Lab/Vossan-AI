@@ -1,5 +1,7 @@
 import React, { useEffect, useRef } from 'react';
-import { Pause, Play, RotateCcw } from 'lucide-react';
+import { HudTrigger } from '../../HudTrigger';
+import { LockRail } from '../../LockRail';
+import { RotateCcw } from 'lucide-react';
 import { easeOutExpo } from '../legacyCanvasMath';
 import type { FocusState } from '../engine/demoEngine';
 import { drawFocusGauge } from './focusLegacyCanvas';
@@ -130,7 +132,7 @@ export const FocusMode: React.FC<FocusModeProps> = ({
           </p>
         </div>
 
-        <div className="obs-stack-group flex items-center border-b border-[var(--obs-hairline)]">
+        <div className="wx-presets">
           {([25, 50] as const).map((min) => {
             const active = focus.kind === 'timer' && focus.presetMin === min;
             return (
@@ -141,14 +143,9 @@ export const FocusMode: React.FC<FocusModeProps> = ({
                 data-active={active ? 'true' : 'false'}
                 aria-pressed={active}
                 onClick={() => onSelectPreset(min)}
-                className={`relative min-h-[44px] px-3 font-mono text-xs font-bold uppercase tracking-[0.14em] cursor-pointer transition-colors ${
-                  active ? 'text-[var(--obs-ink)]' : 'text-[var(--obs-ink-muted)] hover:text-[var(--obs-ink)]'
-                }`}
               >
-                <span>{min}m</span>
-                {active && (
-                  <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-[var(--obs-cryo)]" />
-                )}
+                {min}m
+                {active && <LockRail id="wx-focus" />}
               </button>
             );
           })}
@@ -158,42 +155,20 @@ export const FocusMode: React.FC<FocusModeProps> = ({
             data-active={focus.kind === 'sprint' ? 'true' : 'false'}
             aria-pressed={focus.kind === 'sprint'}
             onClick={onStartSprint}
-            className={`relative min-h-[44px] px-3 font-mono text-xs font-bold uppercase tracking-[0.14em] cursor-pointer transition-colors ${
-              focus.kind === 'sprint' ? 'text-[var(--obs-ink)]' : 'text-[var(--obs-ink-muted)] hover:text-[var(--obs-ink)]'
-            }`}
           >
-            <span>3s sprint</span>
-            {focus.kind === 'sprint' && (
-              <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-[var(--obs-cryo)]" />
-            )}
+            3s sprint
+            {focus.kind === 'sprint' && <LockRail id="wx-focus" />}
           </button>
         </div>
 
-        <div className="obs-stack-group flex flex-wrap items-center pt-2">
-          <button
-            type="button"
-            data-testid="demo-focus-toggle"
-            onClick={(e) => onToggleFocus(e.currentTarget)}
-            className="wx-action obs-stack-tight inline-flex items-center min-h-[44px] px-6 font-mono text-xs font-bold uppercase tracking-[0.12em] cursor-pointer"
-          >
-            {focusRunning ? (
-              <>
-                <Pause className="w-4 h-4" aria-hidden="true" />
-                <span>Pause Focus</span>
-              </>
-            ) : (
-              <>
-                <Play className="w-4 h-4" aria-hidden="true" />
-                <span>{focus.status === 'paused' ? 'Resume' : focus.kind === 'sprint' ? 'Replay sprint' : 'Start focus'}</span>
-              </>
-            )}
-          </button>
-
+        <div className="flex flex-wrap gap-3 items-center pt-2">
+          <HudTrigger testId="demo-focus-toggle" onLaunch={e => onToggleFocus(e.currentTarget)}
+            label={focusRunning ? 'Pause focus' : focus.status === 'paused' ? 'Resume' : focus.kind === 'sprint' ? 'Replay sprint' : 'Start focus'} />
           <button
             type="button"
             data-testid="demo-focus-reset"
             onClick={onResetFocus}
-            className="obs-stack-micro inline-flex items-center min-h-[44px] px-3 font-mono text-xs font-semibold uppercase tracking-[0.1em] text-[var(--obs-ink-secondary)] hover:text-[var(--obs-ink)] cursor-pointer transition-colors"
+            className="wx-track gap-2 inline-flex items-center min-h-[44px] px-3 font-mono text-xs font-semibold uppercase tracking-[0.1em] text-[var(--obs-ink-secondary)] hover:text-[var(--obs-ink)] cursor-pointer transition-colors"
           >
             <RotateCcw className="w-4 h-4 text-[var(--obs-accent)]" aria-hidden="true" />
             <span>Reset</span>

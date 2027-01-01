@@ -159,11 +159,22 @@ test('marketing sources and WelcomePage satisfy strict CSP static rules', () => 
   assert.deepEqual(violations, [], `Strict CSP violations found:\n${violations.join('\n')}`);
 });
 
+test('static HUD components keep Motion in the lazy previews', () => {
+  for (const file of ['sections/HeroHangar.tsx', 'sections/MarketingLayout.tsx', 'HudTrigger.tsx', '../WelcomeSections.tsx']) {
+    const source = fs.readFileSync(path.join(WELCOME_SUBTREE_DIR, file), 'utf8');
+    assert.doesNotMatch(source, /['"]motion\/react['"]|\bLaunchCta\b/);
+  }
+});
+
 test('WelcomePage renders cleanly under SSR renderToString', () => {
   const html = renderToString(
     React.createElement(StaticRouter, { location: '/welcome' }, React.createElement(WelcomePage)),
   );
-  assert.ok(html.includes('welcome-launch'), 'Expected SSR output to include welcome-launch');
+  for (const id of ['welcome-launch', 'hero-focal-beam', 'hero-try-live', 'marketing-header-launch', 'pricing-local-launch']) {
+    assert.equal(html.split(`data-testid="${id}"`).length, 2, `Expected one ${id} in SSR`);
+  }
+  assert.equal(html.match(/class="wx-trigger wx-start"/g)?.length, 3);
+  assert.doesNotMatch(html, /<style\b/);
   assert.ok(html.includes('<h1'), 'Expected SSR output to include an <h1> element');
 });
 
