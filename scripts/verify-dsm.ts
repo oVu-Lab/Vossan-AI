@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 /**
  * Automated DSM (Dependency Structure Matrix) Architecture Verifier.
@@ -45,20 +46,118 @@ function collectFiles(dir: string): string[] {
   return results;
 }
 
-function extractImports(content: string): string[] {
+export function extractStaticImports(content: string): string[] {
   const imports = new Set<string>();
-  // Static ES imports and re-exports (supports multiline imports)
-  const staticRegex = /\b(?:import|export)\s+(?:type\s+)?(?:[\s\S]*?\s+from\s+)?['"]([^'"]+)['"]/g;
+  // Static ES imports and re-exports with `from` (supports multiline imports, never crosses `;`)
+  const fromRegex = /\b(?:import|export)\s+(?:type\s+)?[^;]*?\sfrom\s*['"]([^'"]+)['"]/g;
   let match: RegExpExecArray | null;
-  while ((match = staticRegex.exec(content)) !== null) {
+  while ((match = fromRegex.exec(content)) !== null) {
     if (match[1]) imports.add(match[1]);
   }
+  // Side-effect static imports: import './foo.css';
+  const sideEffectRegex = /\bimport\s+['"]([^'"]+)['"]/g;
+  while ((match = sideEffectRegex.exec(content)) !== null) {
+    if (match[1]) imports.add(match[1]);
+  }
+  return Array.from(imports);
+}
+
+export function extractDynamicImports(content: string): string[] {
+  const imports = new Set<string>();
   // Dynamic import('...')
   const dynamicRegex = /\bimport\(\s*['"]([^'"]+)['"]\s*\)/g;
+  let match: RegExpExecArray | null;
   while ((match = dynamicRegex.exec(content)) !== null) {
     if (match[1]) imports.add(match[1]);
   }
   return Array.from(imports);
+}
+
+export function extractImports(content: string): string[] {
+  return Array.from(new Set([...extractStaticImports(content), ...extractDynamicImports(content)]));
+}
+
+export interface WelcomeBoundaryViolation {
+  rule: string;
+  from: string;
+  to: string;
+  message: string;
+}
+
+export function checkWelcomeStaticBoundaries(
+  fromRel: string,
+  staticSpecifiers: string[],
+  resolveSpecifier: (specifier: string) => string | null,
+): WelcomeBoundaryViolation[] {
+  const out: WelcomeBoundaryViolation[] = [];
+  const isWelcomeEager = /^src\/presentation\/(?:pages\/WelcomePage\.tsx|marketing\/welcome\/sections\/)/.test(fromRel);
+  const isWelcomeStage = /^src\/presentation\/marketing\/welcome\/stage\//.test(fromRel);
+
+  for (const spec of staticSpecifiers) {
+    if ((spec === 'ogl' || spec.startsWith('ogl/')) && !isWelcomeStage) {
+      out.push({
+        rule: 'ogl-stage-only',
+        from: fromRel,
+        to: spec,
+        message: 'ogl may only be statically imported inside src/presentation/marketing/welcome/stage/.',
+      });
+    }
+    const resolved = resolveSpecifier(spec);
+    if (
+      resolved &&
+      isWelcomeEager &&
+      /^src\/presentation\/marketing\/welcome\/(?:stage|demo|fx|blueprints)\//.test(resolved)
+    ) {
+      out.push({
+        rule: 'welcome-lazy-boundary',
+        from: fromRel,
+        to: resolved,
+        message: 'WelcomePage and eager welcome/sections must use dynamic import() for stage/demo/fx/blueprints.',
+      });
+    }
+  }
+  return out;
+}
+
+export function runDsmSelfTest(): void {
+  const sample = `
+    import React from 'react';
+    import './side-effect.css';
+    export { Foo } from './bar';
+    const LazyStage = () => import('../stage/StageCanvas');
+    const dynOgl = () => import('ogl');
+  `;
+  const stat = extractStaticImports(sample);
+  const dyn = extractDynamicImports(sample);
+  const union = extractImports(sample);
+  if (!stat.includes('react') || !stat.includes('./side-effect.css') || !stat.includes('./bar')) {
+    throw new Error(`verify-dsm self-test failed: missing static imports in ${JSON.stringify(stat)}`);
+  }
+  if (stat.includes('../stage/StageCanvas') || stat.includes('ogl')) {
+    throw new Error(`verify-dsm self-test failed: dynamic import leaked into static set ${JSON.stringify(stat)}`);
+  }
+  if (!dyn.includes('../stage/StageCanvas') || !dyn.includes('ogl')) {
+    throw new Error(`verify-dsm self-test failed: missing dynamic imports in ${JSON.stringify(dyn)}`);
+  }
+  if (union.length !== new Set([...stat, ...dyn]).size) {
+    throw new Error('verify-dsm self-test failed: union mismatch');
+  }
+  const badWelcome = checkWelcomeStaticBoundaries(
+    'src/presentation/pages/WelcomePage.tsx',
+    ['../marketing/welcome/stage/StageCanvas', 'ogl'],
+    (s) => (s.startsWith('..') ? 'src/presentation/marketing/welcome/stage/StageCanvas.ts' : null),
+  );
+  if (badWelcome.length !== 2) {
+    throw new Error(`verify-dsm self-test failed: expected 2 welcome boundary violations, got ${badWelcome.length}`);
+  }
+  const goodStage = checkWelcomeStaticBoundaries(
+    'src/presentation/marketing/welcome/stage/vxCore.ts',
+    ['ogl'],
+    () => null,
+  );
+  if (goodStage.length !== 0) {
+    throw new Error(`verify-dsm self-test failed: stage must be allowed to import ogl`);
+  }
 }
 
 function resolveLocalImport(fromFile: string, specifier: string): string | null {
@@ -89,18 +188,27 @@ interface Violation {
 const HARDCODED_GEMINI_MODEL_PATTERN = /['"`]gemini-(?:1\.5|2\.0|2\.5|3|3\.0|3\.1|3\.5|3\.6|3\.8|4)-[\w.-]+['"`]/;
 const DIRECT_PROVIDER_URL_PATTERN = /https?:\/\/(?:generativelanguage\.googleapis\.com|api\.openai\.com)/i;
 
-const files = collectFiles(SRC_ROOT);
-const violations: Violation[] = [];
-const localGraph = new Map<string, string[]>();
-const layerMatrix = new Map<string, number>();
+function runDsmVerification(): void {
+  runDsmSelfTest();
+  const files = collectFiles(SRC_ROOT);
+  const violations: Violation[] = [];
+  const localGraph = new Map<string, string[]>();
+  const layerMatrix = new Map<string, number>();
 
-let totalEdges = 0;
+  let totalEdges = 0;
 
-for (const absFile of files) {
-  const fromRel = path.relative(process.cwd(), absFile).split(path.sep).join('/');
-  const fromLayer = classifyLayer(fromRel);
-  const content = fs.readFileSync(absFile, 'utf8');
-  const specifiers = extractImports(content);
+  for (const absFile of files) {
+    const fromRel = path.relative(process.cwd(), absFile).split(path.sep).join('/');
+    const fromLayer = classifyLayer(fromRel);
+    const content = fs.readFileSync(absFile, 'utf8');
+    const staticSpecifiers = extractStaticImports(content);
+    const dynamicSpecifiers = extractDynamicImports(content);
+    const specifiers = Array.from(new Set([...staticSpecifiers, ...dynamicSpecifiers]));
+
+    // Welcome lazy boundary & ogl isolation rules (static imports only)
+    for (const v of checkWelcomeStaticBoundaries(fromRel, staticSpecifiers, (s) => resolveLocalImport(absFile, s))) {
+      violations.push(v);
+    }
 
   // Content-level governance checks
   if (/^src\/(application|presentation)\//.test(fromRel)) {
@@ -291,4 +399,9 @@ if (violations.length > 0) {
   process.exit(1);
 }
 
-console.log('\nPASS: 0 circular dependencies, 0 layer violations, 0 hardcoded feature Gemini models.');
+console.log('\nPASS: 0 circular dependencies, 0 layer violations, 0 hardcoded feature Gemini models, welcome lazy boundary verified.');
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  runDsmVerification();
+}

@@ -8,7 +8,7 @@ export interface ParticleBurstOptions {
   intensity: HudIntensityLevel;
 }
 
-interface Particle {
+interface ShardParticle {
   x: number;
   y: number;
   vx: number;
@@ -16,11 +16,14 @@ interface Particle {
   color: string;
   bornAt: number;
   lifetime: number;
-  size: number;
+  length: number;
+  width: number;
+  kind: 'diamond' | 'needle';
 }
 
-const MAX_LIFETIME = 1200;
-const particles: Particle[] = [];
+const MAX_LIFETIME = 920;
+const SHARD_PALETTE = ['#2EE6FF', '#1D6BFF', '#EDF9FF', '#00E599', '#FF5A1F'] as const;
+const particles: ShardParticle[] = [];
 let canvas: HTMLCanvasElement | null = null;
 let context: CanvasRenderingContext2D | null = null;
 let animationFrame: number | null = null;
@@ -63,25 +66,52 @@ function drawFrame(now: number) {
     stopBurst();
     return;
   }
+  const isDark = document.documentElement.classList.contains('dark');
   context.clearRect(0, 0, window.innerWidth, window.innerHeight);
+  context.globalCompositeOperation = isDark ? 'lighter' : 'source-over';
+
   for (let index = particles.length - 1; index >= 0; index -= 1) {
-    const particle = particles[index];
-    const age = now - particle.bornAt;
-    if (age >= particle.lifetime) {
+    const p = particles[index];
+    const age = now - p.bornAt;
+    if (age >= p.lifetime) {
       particles.splice(index, 1);
       continue;
     }
-    const progress = age / particle.lifetime;
-    particle.x += particle.vx;
-    particle.y += particle.vy;
-    particle.vy += 0.035;
-    context.globalAlpha = 1 - progress;
-    context.fillStyle = particle.color;
+    const progress = age / p.lifetime;
+    p.x += p.vx;
+    p.y += p.vy;
+    p.vx *= 0.96;
+    p.vy = p.vy * 0.96 + 0.045;
+
+    const angle = Math.atan2(p.vy, p.vx);
+    const scale = 1 - progress * 0.45;
+    const len = p.length * scale;
+    const wid = p.width * scale;
+
+    context.save();
+    context.translate(p.x, p.y);
+    context.rotate(angle);
+    context.globalAlpha = Math.max(0, 1 - progress);
+    context.fillStyle = p.color;
     context.beginPath();
-    context.arc(particle.x, particle.y, particle.size * (1 - progress * 0.35), 0, Math.PI * 2);
+    if (p.kind === 'needle') {
+      context.moveTo(len, 0);
+      context.lineTo(-len * 0.6, wid);
+      context.lineTo(-len * 0.3, 0);
+      context.lineTo(-len * 0.6, -wid);
+    } else {
+      context.moveTo(len * 0.7, 0);
+      context.lineTo(0, wid * 1.15);
+      context.lineTo(-len * 0.7, 0);
+      context.lineTo(0, -wid * 1.15);
+    }
+    context.closePath();
     context.fill();
+    context.restore();
   }
+
   context.globalAlpha = 1;
+  context.globalCompositeOperation = 'source-over';
   if (particles.length === 0) {
     stopBurst();
     return;
@@ -89,7 +119,7 @@ function drawFrame(now: number) {
   animationFrame = requestAnimationFrame((next) => drawFrame(next));
 }
 
-export function burst({ x, y, color = '#2E8BFF', count = 24, intensity }: ParticleBurstOptions): void {
+export function burst({ x, y, color = '#2EE6FF', count = 16, intensity }: ParticleBurstOptions): void {
   const cap = particleCapForIntensity(intensity);
   if (!cap || typeof document === 'undefined' || document.hidden) return;
   if (particles.length > cap) particles.splice(0, particles.length - cap);
@@ -98,17 +128,19 @@ export function burst({ x, y, color = '#2E8BFF', count = 24, intensity }: Partic
   if (!ensureCanvas()) return;
   const now = performance.now();
   for (let index = 0; index < spawnCount; index += 1) {
-    const angle = (Math.PI * 2 * index) / Math.max(spawnCount, 1) + Math.random() * 0.18;
-    const speed = 1.2 + Math.random() * 2.8;
+    const angle = (Math.PI * 2 * index) / Math.max(spawnCount, 1) + (Math.random() - 0.5) * 0.24;
+    const speed = 2.2 + Math.random() * 4.2;
     particles.push({
       x,
       y,
       vx: Math.cos(angle) * speed,
       vy: Math.sin(angle) * speed,
-      color,
+      color: index % 2 === 0 ? color : SHARD_PALETTE[index % SHARD_PALETTE.length],
       bornAt: now,
-      lifetime: 650 + Math.random() * (MAX_LIFETIME - 650),
-      size: 1.5 + Math.random() * 2,
+      lifetime: 460 + Math.random() * (MAX_LIFETIME - 460),
+      length: 5 + Math.random() * 6,
+      width: 1.5 + Math.random() * 1.6,
+      kind: index % 3 === 0 ? 'diamond' : 'needle',
     });
   }
   if (animationFrame === null && particles.length > 0) {

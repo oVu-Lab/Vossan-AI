@@ -66,53 +66,6 @@ export function useBootSequence(): [boolean, () => void] {
   return [booting, skip];
 }
 
-export const BootTerminal: React.FC<{ onSkip: () => void }> = ({ onSkip }) => {
-  const [chars, setChars] = useState(0);
-  const full = BOOT_LINES.join('\n');
-
-  useEffect(() => {
-    const perChar = Math.max(8, Math.floor((BOOT_TOTAL_MS - 250) / full.length));
-    const id = window.setInterval(() => {
-      setChars((c) => {
-        if (c >= full.length) {
-          window.clearInterval(id);
-          return c;
-        }
-        return c + 2;
-      });
-    }, perChar * 2);
-    return () => window.clearInterval(id);
-  }, [full.length]);
-
-  return (
-    <div
-      className="endfield-strike-plate overflow-hidden w-full max-w-[410px] mx-auto bg-white dark:bg-[#090F1A]"
-      data-testid="welcome-boot-sequence"
-    >
-      <div aria-hidden="true" className="endfield-optical-edge" />
-      <div className="p-4 sm:p-5">
-        <div className="flex items-center justify-between gap-2 pb-2 mb-3 border-b border-[var(--border-subtle)]">
-          <span className="endfield-invert-plate">VOSSAN OS</span>
-          <button
-            type="button"
-            onClick={onSkip}
-            className="min-h-[44px] sm:min-h-[34px] px-3 chamfer-xs border border-[var(--border-subtle)] font-mono text-xs uppercase tracking-[0.14em] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[#2CF6FF] cursor-pointer"
-          >
-            Skip intro
-          </button>
-        </div>
-        <pre aria-hidden="true" className="font-mono text-[13px] leading-relaxed text-[var(--ink-primary)] whitespace-pre-wrap min-h-[7.5em]">
-          {full.slice(0, chars)}
-          <span className="hud-caret text-[#FF6B1A]">▍</span>
-        </pre>
-        <p className="sr-only" aria-live="polite">
-          {BOOT_LINES.join('. ')}
-        </p>
-      </div>
-    </div>
-  );
-};
-
 /* -------------------------------------------------------------------------- */
 /* Magnetic CTA (desktop fine pointers, max 6px pull)                          */
 /* -------------------------------------------------------------------------- */

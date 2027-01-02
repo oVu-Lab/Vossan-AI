@@ -6,7 +6,7 @@ import { ArrowLeft, ArrowRight, Check, Lock, Radar } from 'lucide-react';
 import { HudChip } from '../design-system/hud';
 import { FEATURE_MODULES, getFeatureBySlug } from '../marketing/featuresData';
 import { LaunchCta, MarketingLayout } from '../marketing/MarketingChrome';
-import { FEATURE_ICONS } from '../marketing/WelcomeSections';
+import { FEATURE_ICONS } from '../marketing/featureIcons';
 import { Seo } from '../seo/Seo';
 import { buildBreadcrumbJsonLd } from '../seo/structuredData';
 

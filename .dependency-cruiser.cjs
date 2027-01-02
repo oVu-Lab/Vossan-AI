@@ -80,6 +80,26 @@ module.exports = {
       from: { path: '^src/server' },
       to: { path: '^src/(infrastructure|presentation|bootstrap)' },
     },
+    {
+      name: 'welcome-lazy-boundary',
+      severity: 'error',
+      comment: 'Welcome Refactor Rule: WelcomePage and eager welcome/sections must not statically import lazy welcome subpackages.',
+      from: { path: '^src/presentation/(pages/WelcomePage\\.tsx|marketing/welcome/sections/)' },
+      to: {
+        path: '^src/presentation/marketing/welcome/(stage|demo|fx|blueprints)/',
+        dependencyTypesNot: ['dynamic-import'],
+      },
+    },
+    {
+      name: 'ogl-stage-only',
+      severity: 'error',
+      comment: 'Welcome Refactor Rule: ogl may only be statically imported inside welcome/stage/.',
+      from: { pathNot: '^src/presentation/marketing/welcome/stage/' },
+      to: {
+        path: '^node_modules/ogl(/|$)',
+        dependencyTypesNot: ['dynamic-import'],
+      },
+    },
   ],
   options: {
     doNotFollow: {
