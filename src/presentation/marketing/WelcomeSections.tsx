@@ -49,7 +49,7 @@ function Preview({ id, fallback, children }: {
 
 export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) => (
   <section id="demo" aria-labelledby="demo-title" className="wx-zone">
-    <Heading id="demo-title" code="01 / Live console" title="Reach level 13">
+    <Heading id="demo-title" code="Live console" title="Reach level 13">
       Complete two quests (+20 XP each), log two habits (+15 each) and finish a 3-second sprint (+35).
     </Heading>
     <Preview id="demo" fallback={<p className="min-h-96" role="status">Loading demo…</p>}>
@@ -60,7 +60,7 @@ export const LiveDemoSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }
 
 export const ModulesSection: React.FC = () => (
   <section id="modules" aria-labelledby="modules-title" className="wx-zone">
-    <Heading id="modules-title" code="02 / Modules" title="Eight ways to train">
+    <Heading id="modules-title" code="Modules" title="Eight ways to train">
       Pick a module to explore its tools. Your goals, focus sessions and training logs share one workspace.
     </Heading>
     <Preview id="modules" fallback={
@@ -75,7 +75,7 @@ export const ModulesSection: React.FC = () => (
 
 export const PrivacySection: React.FC = () => (
   <section id="privacy" aria-labelledby="privacy-title" className="wx-zone">
-    <Heading id="privacy-title" code="03 / Privacy" title="Control the data flow">
+    <Heading id="privacy-title" code="Privacy" title="Control the data flow">
       Compare local storage with optional sync. This preview never changes your settings.
     </Heading>
     <Preview id="privacy" fallback={
@@ -94,11 +94,11 @@ const steps = [
 
 export const HowItWorksSection: React.FC = () => (
   <section id="how" aria-labelledby="how-title" className="wx-zone">
-    <Heading id="how-title" code="04 / How it works" title="Build your streak" />
+    <Heading id="how-title" code="How it works" title="Build your streak" />
     <ol className="wx-ramp">
       {steps.map(([title, text], i) => (
         <li key={title} data-how-step="true">
-          <span aria-hidden="true">0{i + 1}</span>
+          <span aria-hidden="true">Step {i + 1}</span>
           <h3>{title}</h3>
           <p>{text}</p>
         </li>
@@ -109,7 +109,7 @@ export const HowItWorksSection: React.FC = () => (
 
 export const SocialProofSection: React.FC = () => (
   <section id="proof" aria-labelledby="proof-title" className="wx-zone wx-split">
-    <Heading id="proof-title" code="05 / Open source" title="Inspect the code" />
+    <Heading id="proof-title" code="Open source" title="Inspect the code" />
     <div className="wx-proof">
       <div><strong>$0</strong>Local core</div>
       <div><strong>70+</strong>Automated test suites</div>
@@ -128,7 +128,7 @@ export const SocialProofSection: React.FC = () => (
 
 export const PricingTeaserSection: React.FC<{ onLaunch?: () => void }> = ({ onLaunch }) => (
   <section id="pricing" aria-labelledby="pricing-teaser-title" className="wx-zone">
-    <Heading id="pricing-teaser-title" code="06 / Pricing" title="Start local for free">
+    <Heading id="pricing-teaser-title" code="Pricing" title="Start local for free">
       Use all eight modules without an account. If you connect an AI provider, its usage charges are separate.
     </Heading>
     <div className="wx-split">
@@ -156,12 +156,11 @@ export const PricingTeaserSection: React.FC<{ onLaunch?: () => void }> = ({ onLa
 
 export const FaqSection: React.FC = () => (
   <section id="faq" aria-labelledby="faq-title" className="wx-zone wx-split">
-    <Heading id="faq-title" code="07 / FAQ" title="Questions?" />
+    <Heading id="faq-title" code="FAQ" title="Questions?" />
     <div>
       {FAQ_ITEMS.map((item, idx) => (
         <details key={item.id} open={idx === 0}>
           <summary>
-            <b>{String(idx + 1).padStart(2, '0')}</b>
             {item.question}
             <i aria-hidden="true" />
           </summary>
@@ -212,19 +211,14 @@ function LaunchSignal() {
   return (
     <div className="wx-exit">
       <span className="wx-datum">Demo session</span>
-      <strong>LV {Math.floor(total / XP_PER_LEVEL)}</strong> / {total} XP
-      <svg viewBox="0 0 500 88" preserveAspectRatio="none" aria-hidden>
-        <path d="M0 22H130L174 66H500M0 34H118L162 78H500" fill="none" stroke="currentColor" />
-        <path d="M0 22H130L174 66H500" className="wx-stream" strokeWidth="5" strokeDasharray="20 80" fill="none" />
-        {Array.from({length:3},(_,i)=><path key={i} d={`M${330+i*49} 3h30l-24 48h-30Z`} fill="currentColor"/>)}
-      </svg>
+      <strong>LV {Math.floor(total / XP_PER_LEVEL)}</strong> · {total} XP
     </div>
   );
 }
 
 export const FinalCtaSection: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) => (
   <section id="launch" aria-labelledby="final-cta-title" className="wx-zone">
-    <Heading id="final-cta-title" code="08 / Workspace" title="Your first move" />
+    <Heading id="final-cta-title" code="Workspace" title="Your first move" />
     <LaunchSignal />
     <div>
       <p>Start with an empty workspace on this device. Demo XP stays in the preview.</p>

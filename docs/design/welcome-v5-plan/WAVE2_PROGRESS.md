@@ -46,3 +46,11 @@ JS 和 CSS 按预算脚本的 gzip 字节计，AVIF 按文件大小计。V7 返�
 生产 gzip 预算实测首屏 JS 156.25 KB，路由 CSS 9.09 KB，demo 10.01 KB，blueprints 3.51 KB，stage 31.27 KB，fx 2.16 KB。7/7 检查通过，主测试 837 项，Worker 241 项。相对 Prep Base `0d7c594` 检查结果为 PROTECTED_FILES_OK、FROZEN_FILES_OK。
 
 Playwright 在 public/_headers 的 CSP 下验证双主题、10 种视口、3 个频道、6400 → 6505 XP 升级及防重复奖励、键盘启动、静态和分包失败降级。六张实拍保存在本机 `/tmp/vossan-v11-snaps/`，未入库。
+
+## /welcome v12 · 交互试玩与产品介绍
+
+在 f1183fa 上实现研究矩阵的七项设计。任务轨道、冲刺光环、35 天矩阵与等级演出读取现有账本；首屏采用单层 CTA，下层七区以产品内容为主。未增加依赖。对照 0d7c594 通过 PROTECTED_FILES_OK、FROZEN_FILES_OK。对照 5e7599f 光场、海报与 HeroHangar 受保护部分通过 V10_OPTICS_OK，HeroHangar 整文件与 f1183fa 一致。
+
+本地 7/7 CI 通过，主测试 838 项，Worker 241 项。生产 gzip 首屏 JS 156.46 KB，路由 CSS 6.76 KB，demo 9.65 KB，blueprints 1.90 KB，stage 31.26 KB，fx 2.31 KB。welcome 分包动态代码扫描 0 命中。
+
+Playwright MCP 在生产 CSP 下通过 24/24 用例，覆盖双主题 8 种尺寸、6400 → 6505 XP、切换与撤回、键盘、静态模式及分包失败。复核六张实拍后收窄晋级光线并调整计时数字，验收图保存在 /tmp/vossan-v12-snaps/，未入库。

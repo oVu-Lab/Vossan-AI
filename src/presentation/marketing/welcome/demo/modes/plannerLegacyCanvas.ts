@@ -1,68 +1,84 @@
 import type { ConsoleTask } from '../engine/demoEngine';
 
-/** Each quest forms one aerodynamic fin. Position and temperature follow real task state. */
+const turn = Math.PI * 2;
+
+// Each objective owns a sector. Tension pulls the outer filaments into its
+// orbit as it locks. Empty sectors keep their silhouette in both themes.
 export function drawPlannerPrismScene(
-  ctx: CanvasRenderingContext2D,
-  w: number,
-  h: number,
-  tasks: readonly ConsoleTask[],
-  progress: readonly number[],
-  sweeps: readonly number[],
-  dark: boolean,
+  ctx: CanvasRenderingContext2D, w: number, h: number,
+  tasks: readonly ConsoleTask[], progress: readonly number[], sweeps: readonly number[], dark: boolean,
 ) {
   ctx.clearRect(0, 0, w, h);
-  const ice = dark ? '#50eaff' : '#0046ce';
-  const hot = dark ? '#ff8b50' : '#b22c00';
-  const ink = dark ? '#f6fbff' : '#070b14';
-  const line = dark ? '#3a475a' : '#bdcce0';
-  const rows = Math.min(tasks.length, 5);
-  const pitch = (h - 34) / rows;
-  const blade = (x: number, y: number, width: number, height: number, fill: string | CanvasGradient) => {
-    const skew = height * .58;
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.lineTo(x + width, y);
-    ctx.lineTo(x + width - skew, y + height);
-    ctx.lineTo(x - skew, y + height);
-    ctx.closePath();
-    ctx.fillStyle = fill;
-    ctx.fill();
-  };
+  const r = Math.min(h, w) * .397;
+  const step = turn / Math.max(1, tasks.length);
+  const gap = Math.min(.065, step * .09);
+  const ice = dark ? '#64edff' : '#0046ce';
   ctx.save();
-  ctx.strokeStyle = line;
-  ctx.lineWidth = 1;
-  for (let i = 0; i < 10; i++) {
-    const x = (i + 1) * w / 10;
-    ctx.setLineDash([2, 5]);
+  ctx.translate(w / 2, h / 2);
+  const halo = ctx.createRadialGradient(0, 0, r * .62, 0, 0, r * 1.26);
+  halo.addColorStop(0, 'transparent');
+  halo.addColorStop(.64, dark ? '#227bff38' : '#3b89ff26');
+  halo.addColorStop(1, 'transparent');
+  ctx.fillStyle = halo;
+  ctx.fillRect(-w / 2, -h / 2, w, h);
+  for (let i = 0; i < tasks.length; i++) {
+    const p = progress[i] ?? Number(tasks[i].done);
+    const pulse = sweeps[i] ?? 0;
+    const start = step * i - Math.PI / 2;
+    const end = start + step - gap;
+    const mid = (start + end) / 2;
+    const color = ctx.createLinearGradient(r * Math.cos(start), r * Math.sin(start), r * Math.cos(end), r * Math.sin(end));
+    color.addColorStop(0, dark ? '#4380ff' : '#5938dc');
+    color.addColorStop(.52, ice);
+    color.addColorStop(1, dark ? '#e5fcff' : '#028297');
     ctx.beginPath();
-    ctx.moveTo(x, 0);
-    ctx.lineTo(x - h * .32, h);
+    ctx.arc(0, 0, r, start, end);
+    ctx.strokeStyle = dark ? '#627c9c' : '#7385a1';
+    ctx.lineWidth = 2;
     ctx.stroke();
-  }
-  for (let i = 0; i < rows; i++) {
-    const p = progress[i] ?? 0;
-    const sweep = sweeps[i] ?? 0;
-    const color = tasks[i].done ? hot : ice;
-    const x = 48 + (rows - i - 1) * w * .04;
-    const y = 12 + i * pitch + (1 - p) * 6;
-    const width = (w - 72) * (.68 + .12 * p);
-    const height = pitch * .49;
-    const face = ctx.createLinearGradient(x, y, x + width, y);
-    face.addColorStop(0, color);
-    face.addColorStop(.12, dark ? '#1848ac' : '#a9cbff');
-    face.addColorStop(.7, dark ? '#111b30' : '#e3f1ff');
-    face.addColorStop(1, color);
-    blade(x, y + height * .12, width, height + 4, line);
-    blade(x, y, width, height, face);
-    blade(x, y, width, 2, color);
-    for (let j = 0; j < 5; j++) {
-      blade(x + width - 4 - j * 6, y, 2.5, height, j < (tasks[i].done ? 5 : 2) ? color : line);
+    ctx.strokeStyle = color;
+    // A fan of smooth phase-shifted curves, sampled at constant angular resolution.
+    const samples = Math.ceil(100 * step / turn) + 2;
+    for (let j = 0; j < 22; j++) {
+      const u = j / 21;
+      ctx.beginPath();
+      for (let k = 0; k <= samples; k++) {
+        const t = k / samples;
+        const a = start + (end - start) * t;
+        const wave = Math.sin(Math.PI * t) * Math.cos(5 * t + u * 3);
+        const radius = r * (.91 + u * .14 + wave * (.21 - .11 * p) + pulse * .075);
+        ctx.lineTo(radius * Math.cos(a), radius * Math.sin(a));
+      }
+      ctx.globalAlpha = (.16 + p * .54) * (.5 + u * .5);
+      ctx.lineWidth = .9;
+      ctx.stroke();
     }
-    if (sweep > 0) blade(x + sweep * width, y, 3, height, ink);
-    ctx.fillStyle = ink;
-    ctx.font = 'bold 12px monospace';
-    ctx.fillText(String(i + 1).padStart(2, '0'), x - 40, y + height * .45);
-    ctx.fillText(tasks[i].done ? 'DONE' : tasks[i].block, x + width * .42, y + height * .65);
+    ctx.globalAlpha = 1;
+    if (p > 0) {
+      ctx.beginPath();
+      ctx.arc(0, 0, r, start, start + p * (end - start));
+      ctx.lineWidth = 3 + pulse * 3;
+      ctx.stroke();
+    }
+    ctx.save();
+    ctx.translate(r * Math.cos(mid), r * Math.sin(mid));
+    ctx.beginPath();
+    ctx.arc(0, 0, Math.min(r * step * .25, 6 + p * 4 + pulse * 2), 0, turn);
+    ctx.fillStyle = p > .5 ? ice : dark ? '#111720' : '#fff';
+    ctx.fill();
+    ctx.strokeStyle = ice;
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    if (p > .6 && tasks.length < 22) {
+      ctx.beginPath();
+      ctx.moveTo(-4, 0);
+      ctx.lineTo(-1, 3);
+      ctx.lineTo(5, -3);
+      ctx.strokeStyle = dark ? '#070b14' : '#fff';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+    ctx.restore();
   }
   ctx.restore();
 }

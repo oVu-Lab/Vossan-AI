@@ -213,3 +213,15 @@ test('welcome.css starts with @layer wx-fallback, wx; and scopes all style rules
   }
   assert.deepEqual(violations, [], `welcome.css scope violations:\n${violations.join('\n')}`);
 });
+
+test('channels isolate exiting controls and project a single position-only rail', () => {
+  const read = (file: string) => fs.readFileSync(path.join(WELCOME_SUBTREE_DIR, file), 'utf8');
+  const panel = read('demo/DemoConsole.tsx');
+  assert.match(panel, /<AnimatePresence/);
+  assert.match(panel, /inert=\{!present\}/);
+  assert.doesNotMatch(panel, /popLayout|createPortal/);
+  assert.match(read('LockRail.tsx'), /layout="position" layoutId=/);
+  assert.match(read('demo/modes/FocusMode.tsx'), /data-testid="focus-timer-dial"/);
+  assert.doesNotMatch(read('blueprints/welcome-blueprints.tsx'), /onPointerEnter|LockRail/);
+  assert.doesNotMatch(read('welcome.css'), /--ticks|wx-crest|wx-slash|wx-lock-rail::/);
+});

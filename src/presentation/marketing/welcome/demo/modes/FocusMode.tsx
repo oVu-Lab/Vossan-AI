@@ -2,7 +2,8 @@ import React, { useEffect, useRef } from 'react';
 import { HudTrigger } from '../../HudTrigger';
 import { LockRail } from '../../LockRail';
 import { RotateCcw } from 'lucide-react';
-import { easeOutExpo } from '../legacyCanvasMath';
+import { welcomeClock } from '../../clock';
+import { pulse } from '../../pulse';
 import type { FocusState } from '../engine/demoEngine';
 import { drawFocusGauge } from './focusLegacyCanvas';
 
@@ -30,9 +31,10 @@ export const FocusMode: React.FC<FocusModeProps> = ({
   onResetFocus,
 }) => {
   const focusRunning = focus.status === 'running';
-  const focusSplitRef = useRef<number>(focusRunning ? 1 : 0);
+  const end = focus.focusEndAt;
   const totalFocusSec = focus.kind === 'sprint' ? 3 : focus.presetMin * 60;
-  const remainingRatio = Math.max(0, Math.min(1, focus.remainingMs / (1000 * totalFocusSec)));
+  const restingRatio = focusRunning ? 0 : focus.remainingMs / (totalFocusSec * 1000);
+  const displaySecond = totalFocusSec === 3 && !reducedMotion ? 0 : focus.remainingSec;
   const focusMm = String(Math.floor(focus.remainingSec / 60)).padStart(2, '0');
   const focusSs = String(focus.remainingSec % 60).padStart(2, '0');
 
@@ -42,13 +44,9 @@ export const FocusMode: React.FC<FocusModeProps> = ({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const startSplit = focusSplitRef.current;
-    const targetSplit = focusRunning ? 1 : 0;
-    const startT = performance.now();
-    const splitDur = reducedMotion ? 0 : 360;
     let rafId = 0;
-
-    const renderFrame = (now: number) => {
+    let lastBeat = -1;
+    const renderFrame = () => {
       rafId = 0;
       const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       const rect = canvas.getBoundingClientRect();
@@ -59,79 +57,57 @@ export const FocusMode: React.FC<FocusModeProps> = ({
         canvas.height = Math.round(cssH * dpr);
       }
 
-      const rawT = splitDur <= 0 ? 1 : Math.min(1, (now - startT) / splitDur);
-      const curSplit = startSplit + (targetSplit - startSplit) * easeOutExpo(rawT);
-      focusSplitRef.current = curSplit;
-
-      const isDark = document.documentElement.classList.contains('dark');
-      const tSec = reducedMotion ? 0.8 : (now - startT) / 1000;
-      ctx.save();
+      const remaining = focusRunning && end !== null
+        ? Math.max(0, Math.min(1, (end - welcomeClock.now()) / (1000 * totalFocusSec)))
+        : restingRatio;
+      const sprint = focusRunning && totalFocusSec === 3 && !reducedMotion;
+      const beat = sprint ? Math.max(0, (1 - remaining) * 5 - 4) : 0;
+      if (beat > 0 && lastBeat === 0 && remaining > 0) pulse(3, canvas);
+      lastBeat = beat;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      drawFocusGauge(ctx, cssW, cssH, curSplit, tSec, focusRunning, remainingRatio, isDark);
-      ctx.restore();
-
-      const stillSplitting = Math.abs(curSplit - targetSplit) > 0.005;
-      if ((stillSplitting || focusRunning) && !reducedMotion && !document.hidden) {
+      drawFocusGauge(ctx, cssW, cssH, beat, sprint ? (1 - remaining) * 3 : 0,
+        focusRunning, remaining, document.documentElement.classList.contains('dark'));
+      if (sprint && remaining > 0 && !document.hidden && !welcomeClock.isVerifySeeking()) {
         rafId = requestAnimationFrame(renderFrame);
       }
     };
 
-    renderFrame(performance.now());
-    const onResize = () => { if (!rafId) renderFrame(performance.now()); };
-    const observer = new MutationObserver(() => { if (!rafId) renderFrame(performance.now()); });
+    renderFrame();
+    const unseek = welcomeClock.registerVerifySeekable(renderFrame);
+    const onResize = () => { if (!rafId) renderFrame(); };
+    const observer = new MutationObserver(() => { if (!rafId) renderFrame(); });
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
     window.addEventListener('resize', onResize);
 
     return () => {
       if (rafId) cancelAnimationFrame(rafId);
+      unseek();
       observer.disconnect();
       window.removeEventListener('resize', onResize);
     };
-  }, [focusCanvasRef, focusRunning, remainingRatio, reducedMotion]);
+  }, [focusCanvasRef, focusRunning, end, restingRatio, reducedMotion, totalFocusSec, displaySecond]);
 
   return (
-    <div className="wx-playspace grid lg:grid-cols-12 items-center">
-      <div
-        data-testid="focus-overdrive-chamber"
-        data-running={focusRunning ? 'true' : 'false'}
-        className="wx-timer relative lg:col-span-7 flex flex-col items-center justify-center min-h-[216px] sm:min-h-[288px] lg:min-h-[312px]"
-      >
-        <canvas
-          ref={focusCanvasRef}
-          aria-hidden="true"
-          data-testid="focus-chamber-canvas"
-          className="pointer-events-none absolute inset-0 block w-full h-full"
-        />
-
-        <div className="relative z-20 flex flex-col items-center justify-center text-center">
-          <span
-            data-testid="demo-focus-readout"
-            className="font-mono text-4xl sm:text-6xl lg:text-7xl font-extrabold tabular-nums tracking-tighter text-[var(--obs-ink)] leading-none"
-          >
-            {focusMm}:{focusSs}
-          </span>
-          <span
-            data-testid="demo-focus-status"
-            className={`mt-3 font-mono text-xs font-bold uppercase tracking-[0.18em] ${focusRunning ? 'text-[var(--obs-cryo)]' : 'text-[var(--obs-ink-muted)]'}`}
-          >
+    <div className="wx-playspace wx-focus-panel">
+      <div data-testid="focus-overdrive-chamber" data-running={focusRunning} className="wx-timer wx-dial">
+        <canvas ref={focusCanvasRef} aria-hidden="true" data-testid="focus-chamber-canvas" />
+        <div data-testid="focus-timer-dial">
+          <strong data-testid="demo-focus-readout" role="timer">{focusMm}:{focusSs}</strong>
+          <span data-testid="demo-focus-status">
             {focusRunning
               ? focus.kind === 'sprint' ? 'Sprint' : 'In focus'
-              : focus.justCompleted ? 'COMPLETE' : focus.status === 'paused' ? 'Paused' : 'Ready'}
+              : focus.justCompleted ? 'Complete' : focus.status === 'paused' ? 'Paused' : 'Ready'}
           </span>
         </div>
       </div>
-
-      <div className="obs-stack-group lg:col-span-5 lg:pl-8 py-2 flex flex-col justify-between">
-        <div className="obs-stack-micro flex flex-col">
-          <span className="font-mono text-xs font-semibold uppercase tracking-[0.12em] text-[var(--obs-accent)]">
-            Focus on
-          </span>
-          <h3 className="font-display text-xl font-bold text-[var(--obs-ink)]">{focus.taskTitle}</h3>
-          <p data-testid="demo-focus-stats" className="font-mono text-xs tabular-nums text-[var(--obs-ink-secondary)]">
+      <div className="wx-focus-controls">
+        <div>
+          <span className="wx-datum">Focus on</span>
+          <h3>{focus.taskTitle}</h3>
+          <p data-testid="demo-focus-stats">
             Demo today · {Math.floor(focus.todayMin / 60)}h {String(focus.todayMin % 60).padStart(2, '0')}m · {focus.sessions} sessions
           </p>
         </div>
-
         <div className="wx-presets">
           {([25, 50] as const).map((min) => {
             const active = focus.kind === 'timer' && focus.presetMin === min;

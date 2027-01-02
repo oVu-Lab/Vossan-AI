@@ -4,7 +4,7 @@ export const SIGNALS = {
   1: { duration: 410, travel: 240 },
   2: { duration: 570, travel: 290 },
   3: { duration: 990, travel: 330 },
-  4: { duration: 1440, travel: 400 },
+  4: { duration: 1440, travel: 410 },
 } as const;
 
 export function createPulseGate() {

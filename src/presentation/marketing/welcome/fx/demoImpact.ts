@@ -17,86 +17,93 @@ export function drawDemoImpact(source: HTMLElement, meter: Element, tier: Tier, 
     const r = el.getBoundingClientRect();
     return [r.left + r.width / 2 - box.left, r.top + r.height / 2 - box.top];
   };
-  const [x, y] = center(meter.querySelector('svg') ?? meter);
-  const [sx, sy] = center(source);
-  const dark = document.documentElement.classList.contains('dark');
-  const ice = dark ? '#42eaff' : '#0046ce';
-  const hot = dark ? '#ff8938' : '#ed4200';
+  const rail = meter.querySelector('.wx-balance svg') ?? meter;
+  const [x, y] = center(rail);
+  const [sx, sy] = center(source.querySelector('[data-checked]') ?? source);
   const level = tier === 4;
-  const color = level ? hot : ice;
-  const gain = document.documentElement.dataset.wxVfx === 'overdrive' ? 1.23 : 1;
-  const { travel, duration } = SIGNALS[tier];
-  const bend = Math.min(box.width * .25, 145) * (sx < x ? -1 : 1);
-  const path = (t: number): [number, number] => [
-    sx + (x - sx) * t + bend * 4 * t * (1 - t),
-    sy + (y - sy) * (1 - (1 - t) ** 1.6),
-  ];
-  const blade = (ax: number, ay: number, bx: number, by: number, width: number, tint: string) => {
-    const dx = bx - ax, dy = by - ay;
-    const k = width / Math.max(Math.hypot(dx, dy), 1);
-    ctx.fillStyle = tint;
-    ctx.beginPath();
-    ctx.moveTo(ax, ay);
-    ctx.lineTo(ax + dx * .21 + dy * k, ay + dy * .21 - dx * k);
-    ctx.lineTo(bx, by);
-    ctx.lineTo(ax + dx * .21 - dy * k, ay + dy * .21 + dx * k);
-    ctx.fill();
-  };
-  let raf = 0;
-  let unseek: (() => void) | undefined;
+  const dark = document.documentElement.classList.contains('dark');
+  const ice = dark ? '#64edff' : '#0046ce';
+  const hot = dark ? '#ffce82' : '#ae4100';
+  const width = rail.getBoundingClientRect().width;
+  const tip = x + width * (level ? .5 : Number(rail.querySelector('rect:last-child')?.getAttribute('width') ?? 100) / 200 - .5);
+  const { duration, travel } = SIGNALS[tier];
+  const point = (t: number) => [
+    sx + (tip - sx) * t * t,
+    sy + (y - sy) * (1 - (1 - t) ** 3),
+  ] as const;
+  let frame = 0;
+  let detach: (() => void) | undefined;
   const stop = () => {
-    cancelAnimationFrame(raf);
-    unseek?.();
-    // Release the backing store instead of retaining a page-sized transparent texture.
-    canvas.width = canvas.height = 1;
+    detach?.();
+    cancelAnimationFrame(frame);
+    ctx.clearRect(0, 0, box.width, box.height);
   };
   const draw = (now: number) => {
     const ms = now - start;
-    if (ms < 0 || ms >= duration || document.hidden || !canvas.isConnected ||
-        document.documentElement.dataset.wxVfx === 'lite') return stop();
+    if (ms >= duration || !canvas.isConnected || document.hidden) return stop();
     ctx.clearRect(0, 0, box.width, box.height);
-    const progress = ms / travel;
-    ctx.shadowColor = color;
-    ctx.shadowBlur = 8 * gain;
-    if (progress < 1.42) {
-      const end = Math.min(1, progress);
-      ctx.globalAlpha = Math.min(1, (1.42 - progress) / .42);
-      for (const offset of [8, 0]) {
+    ctx.save();
+    ctx.lineCap = 'round';
+    const t = Math.min(1, ms / travel);
+    const color = level && ms >= travel ? hot : ice;
+    if (ms <= travel) {
+      ctx.strokeStyle = ice;
+      for (let i = 1; i <= 28; i++) {
+        const u = t - (28 - i) * .012;
+        if (u <= 0) continue;
+        ctx.globalAlpha = (i / 28) ** 2;
+        ctx.lineWidth = 1 + i / 7;
         ctx.beginPath();
-        for (let i = 0; i <= 32; i++) {
-          const t = Math.max(0, end - (1 - i / 32) * .64);
-          const [px, py] = path(t);
-          ctx.lineTo(px + offset * Math.sin(t * Math.PI), py);
-        }
-        ctx.strokeStyle = offset ? (level ? ice : hot) : color;
-        ctx.lineWidth = (offset ? 1.6 : 4.5) * gain;
+        ctx.moveTo(...point(Math.max(0, u - .013)));
+        ctx.lineTo(...point(u));
         ctx.stroke();
       }
-      const [px, py] = path(end);
-      blade(...path(Math.max(0, end - .18)), px, py, 4 * gain, dark ? '#fff' : '#082161');
     }
-    if (progress >= .88) {
-      const age = (ms - travel * .88) / (duration - travel * .88);
-      const radius = 1 - (1 - age) ** 3;
-      const spread = Math.min(box.width * .52, level ? 535 : 135) * gain;
-      ctx.globalAlpha = (1 - age) ** 1.5;
-      ctx.shadowBlur = 11 * gain;
-      // Leave the digits and tab labels unobstructed. The fan travels below the meter.
-      for (let i = 0; i < (level ? 26 : 9); i++) {
-        const angle = .15 + (i * 2.4) % 2.88;
-        const dx = Math.cos(angle), dy = Math.sin(angle) * .56;
-        const r = radius * spread * (.36 + (i * .618) % .64);
-        const tail = r * (.26 + age * .64);
-        blade(x + dx * tail, y + dy * tail, x + dx * r, y + dy * r,
-          (i % 4 === 0 ? 3.6 : 1.5) * gain, i % 3 ? color : level ? ice : hot);
+    const [px, py] = point(t);
+    const age = Math.max(0, (ms - travel) / (duration - travel));
+    const radius = (level ? 32 : 18) + age * 32;
+    const flare = ctx.createRadialGradient(px, py, 0, px, py, radius);
+    flare.addColorStop(0, color);
+    flare.addColorStop(.28, color + '99');
+    flare.addColorStop(1, color + '00');
+    ctx.globalAlpha = (1 - age) ** 2 * (level ? Math.max(0, 1 - age * 6) : 1);
+    ctx.fillStyle = flare;
+    ctx.fillRect(px - radius, py - radius, radius * 2, radius * 2);
+    if (level && ms >= travel) {
+      // First return along the full bar, then fan out from the promoted rank.
+      const sweep = Math.min(1, (ms - travel) / (580 - travel));
+      const front = tip - sweep * width;
+      ctx.globalAlpha = (1 - age) ** 2;
+      ctx.strokeStyle = hot;
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(tip, y);
+      ctx.lineTo(front, y);
+      ctx.stroke();
+      if (ms >= 580) {
+        const [cx, cy] = center(meter.querySelector('.wx-rank svg') ?? meter);
+        const life = (ms - 580) / (duration - 580);
+        const reach = 1 - (1 - life) ** 3;
+        ctx.globalAlpha = (1 - life) ** 2;
+        for (let i = 0; i < 54; i++) {
+          const a = i * 2.4;
+          // Keep the label clear on the right and stay inside the canvas on mobile.
+          const room = Math.min(110, Math.cos(a) > 0 ? 40 : cx - 2, cy / .65 - 2);
+          const d = 23 + reach * (room - 23) * (.46 + i % 9 * .055);
+          const tail = Math.min(room, d + 16 * (1 - life));
+          ctx.strokeStyle = i % 3 ? hot : ice;
+          ctx.lineWidth = i % 4 === 0 ? 2 : 1;
+          ctx.beginPath();
+          ctx.moveTo(cx + Math.cos(a) * d, cy + Math.sin(a) * d * .65);
+          ctx.lineTo(cx + Math.cos(a) * tail, cy + Math.sin(a) * tail * .65);
+          ctx.stroke();
+        }
       }
-      const length = spread * (.23 + radius);
-      blade(x - length * .45, y + 16, x + length, y + 16, 5 * gain, color);
-      blade(x - length * .24, y + 16, x + length * .81, y + 16, 1.8, dark ? '#fff' : '#401407');
     }
-    if (!welcomeClock.isVerifySeeking()) raf = requestAnimationFrame(() => draw(welcomeClock.now()));
+    ctx.restore();
+    if (!welcomeClock.isVerifySeeking()) frame = requestAnimationFrame(() => draw(welcomeClock.now()));
   };
-  unseek = welcomeClock.registerVerifySeekable(draw);
+  detach = welcomeClock.registerVerifySeekable(draw);
   draw(start);
   return stop;
 }

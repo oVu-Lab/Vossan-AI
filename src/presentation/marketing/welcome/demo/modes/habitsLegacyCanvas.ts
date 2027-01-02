@@ -1,51 +1,44 @@
 import { DEMO_HEATMAP } from '../../../demoData';
 
-/** Seven days by five weeks, ordered from the top left. The final cell tracks today. */
+export const MATRIX_COLORS = {
+  dark: ['#8295b3', '#629bff', '#5eb7ff', '#56d9ff', '#88f8ff'],
+  light: ['#687995', '#5469ae', '#375aca', '#0046ce', '#002980'],
+};
+
+// Read left to right in weeks. The open ring distinguishes today even without colour.
 export function drawHabitsCrystalMatrix(
-  ctx: CanvasRenderingContext2D,
-  w: number,
-  h: number,
-  todayHeight: number,
-  todayHeat: number,
-  dark: boolean,
+  ctx: CanvasRenderingContext2D, w: number, h: number,
+  todayHeight: number, todayHeat: number, dark: boolean,
 ) {
   ctx.clearRect(0, 0, w, h);
-  const cellW = (w - 34) / 7;
-  const cellH = (h - 28) / 5;
-  const palette = dark
-    ? ['#182334', '#193b78', '#155de0', '#168fe5', '#50eaff']
-    : ['#dde9f6', '#a8d6ff', '#649cff', '#245fff', '#0046ce'];
-  const hot = dark ? '#ff8b50' : '#ff7133';
-  ctx.save();
-  for (let i = 0; i < DEMO_HEATMAP.length; i++) {
-    const col = i % 7;
-    const row = Math.floor(i / 7);
+  const dx = w / 7;
+  const dy = h / 5;
+  const unit = Math.min(dx, dy);
+  const palette = MATRIX_COLORS[dark ? 'dark' : 'light'];
+  DEMO_HEATMAP.forEach((sample, i) => {
     const today = i === DEMO_HEATMAP.length - 1;
-    const heat = today ? todayHeat : DEMO_HEATMAP[i];
-    const x = 22 + cellW * col - row * 4;
-    const y = 12 + cellH * row;
-    const width = cellW - 5;
-    const height = cellH - 6;
-    const lift = Math.min(6, today ? todayHeight / 10 : heat * 1.4);
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.transform(1, 0, -.1, 1, 0, 0);
-    ctx.fillStyle = dark ? '#122148' : '#9ab8df';
-    ctx.fillRect(0, 0, width, height);
-    ctx.fillStyle = today ? hot : palette[Math.round(heat)];
-    ctx.fillRect(0, -lift, width, height);
-    ctx.fillStyle = dark ? '#ffffff80' : '#ffffffba';
-    ctx.fillRect(0, -lift, width, 1.5);
-    ctx.fillStyle = '#06112845';
-    ctx.fillRect(width - 3, 1.5 - lift, 3, height - 1.5);
-    ctx.fillRect(0, height - lift - 3, width, 3);
-    if (today) {
-      ctx.fillStyle = '#070b14';
-      ctx.textAlign = 'center';
-      ctx.font = 'bold 13px monospace';
-      ctx.fillText('NOW', width / 2, height * .5 - lift + 4, width - 4);
+    const heat = today ? todayHeat : sample;
+    const x = (i % 7 + .5) * dx;
+    const y = (Math.floor(i / 7) + .5) * dy;
+    const radius = unit * (.072 + heat * .052);
+    const color = palette[Math.round(heat)];
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, 2 * Math.PI);
+    ctx.fillStyle = color;
+    ctx.fill();
+    if (heat > 0) {
+      ctx.beginPath();
+      ctx.arc(x, y, radius * .68, Math.PI, Math.PI * 1.6);
+      ctx.strokeStyle = dark ? '#ffffffbd' : '#ffffff80';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
     }
-    ctx.restore();
-  }
-  ctx.restore();
+    if (today) {
+      ctx.beginPath();
+      ctx.arc(x, y, unit * (.31 + todayHeight * .003), 0, 2 * Math.PI);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+    }
+  });
 }

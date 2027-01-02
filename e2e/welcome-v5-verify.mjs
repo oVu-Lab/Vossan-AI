@@ -233,11 +233,18 @@ async function consoleRun(page, label) {
   await step(page, 8.33);
   check(/13/.test(await id(page, 'demo-level-slab').innerText()), label + ' meter did not roll over');
   check(await id(page, 'demo-xp-pct').innerText() === '1%', label + ' meter did not settle');
-  const badge = await page.locator('.wx-callout output').evaluate(el => {
+  const receipt = await page.locator('.wx-callout output').evaluate(el => {
     const style = getComputedStyle(el);
-    return [style.color, style.backgroundColor];
+    const luminance = rgb => {
+      const [r, g, b] = rgb.match(/\d+/g).map(Number).map(c => c / 255)
+        .map(s => s <= .04045 ? s / 12.92 : ((s + .055) / 1.055) ** 2.4);
+      return .2126 * r + .7152 * g + .0722 * b;
+    };
+    const a = luminance(style.color), b = luminance(style.backgroundColor);
+    return { opaque: style.backgroundColor.startsWith('rgb('), contrast: (Math.max(a,b)+.05)/(Math.min(a,b)+.05) };
   });
-  check(badge[0] === 'rgb(7, 11, 20)' && badge[1] !== 'rgba(0, 0, 0, 0)', label + ' badge lost dark ink');
+  check(receipt.opaque && receipt.contrast >= 4.5, label + ' LV13 receipt contrast ' + JSON.stringify(receipt));
+  check(await page.locator('[role=tabpanel] > :not([inert])').count() === 1, label + ' duplicate active channels');
   await snap(page, label + '-lv13');
   await sprint.click();
   await step(page, 11.4);
@@ -268,6 +275,9 @@ async function sections(page, label) {
     if (section === 'modules') {
       await id(page, 'module-card-habits').click();
       await page.locator('[data-testid=modules-active-bay][data-active-module=habits]').waitFor();
+      await id(page, 'module-card-focus').hover();
+      check(await id(page, 'module-card-habits').getAttribute('aria-pressed') === 'true' &&
+        await id(page, 'modules-active-bay').getAttribute('data-active-module') === 'habits', 'Hover changed the selected module');
       check(await id(page, 'modules-active-spec-link').getAttribute('href') === '/features/habits', 'Wrong active module');
     } else if (section === 'privacy') {
       await id(page, 'privacy-mode-e2ee').click();
@@ -409,6 +419,10 @@ async function viewport(width, height, theme) {
       await id(page,'welcome-launch').hover();
       await step(page, 2.2);
       await audit(page, label + '-lock', true);
+      check(await page.locator('.wx-sight').evaluate(el => {
+        const s = getComputedStyle(el);
+        return s.visibility === 'hidden' || s.opacity === '0';
+      }), label + ' duplicate CTA sight');
       await page.mouse.move(0, 0);
       if (width === 390) {
         await jump(page, 'launch', 5);

@@ -1,62 +1,56 @@
-/** The DOM owns the digits. Twin banks of timing marks drain as the deadline approaches. */
+const turn = 2 * Math.PI;
+
 export function drawFocusGauge(
-  ctx: CanvasRenderingContext2D,
-  w: number,
-  h: number,
-  split: number,
-  tSec: number,
-  running: boolean,
-  remainingRatio: number,
-  dark: boolean,
+  ctx: CanvasRenderingContext2D, w: number, h: number, beat: number, elapsed: number,
+  running: boolean, remaining: number, dark: boolean,
 ) {
   ctx.clearRect(0, 0, w, h);
-  const ice = dark ? '#50eaff' : '#0046ce';
-  const hot = dark ? '#ff8b50' : '#b22c00';
-  const seam = dark ? '#3a475a' : '#bdcce0';
-  const count = 60;
-  const pitch = (w - 54) / count;
-  const remaining = Math.min(1, Math.max(0, remainingRatio));
-  const active = Math.ceil(remaining * count);
-  const signal = remaining <= .2 ? hot : ice;
-  for (const edge of [-1, 1]) {
-    const y = h * .5 + edge * (h * .32 + split * 6);
-    ctx.strokeStyle = seam;
-    ctx.lineWidth = 1;
+  const r = Math.min(w, h) * .39;
+  const hot = remaining <= .2;
+  const signal = hot ? (dark ? '#ffb766' : '#ac4100') : (dark ? '#64edff' : '#0046ce');
+  const pulse = Math.sin(Math.PI * beat);
+  const energy = running ? 1 - remaining : 0;
+  ctx.save();
+  ctx.translate(w / 2, h / 2);
+  const field = ctx.createRadialGradient(0, 0, r * .65, 0, 0, r * 1.28);
+  field.addColorStop(0, 'transparent');
+  field.addColorStop(.57, signal + (dark ? '38' : '20'));
+  field.addColorStop(1, 'transparent');
+  ctx.fillStyle = field;
+  ctx.fillRect(-w / 2, -h / 2, w, h);
+  ctx.strokeStyle = signal;
+  // Two interleaved lobes contract towards the countdown as the deadline approaches.
+  for (let i = 0; i < 32; i++) {
+    const u = i / 31;
     ctx.beginPath();
-    ctx.moveTo(12, y);
-    ctx.lineTo(w - 12, y);
+    for (let k = 0; k <= 180; k++) {
+      const a = turn * k / 180;
+      const phase = a * 2 + u * 4 + elapsed * (.55 + energy);
+      const wave = Math.cos(phase) * (.158 - energy * .1);
+      const radius = r * (.99 + wave + .09 * u - .09 * pulse + .035 * Math.sin(phase * 3));
+      ctx.lineTo(radius * Math.cos(a), radius * Math.sin(a));
+    }
+    ctx.closePath();
+    ctx.globalAlpha = (.1 + .38 * u * u) * (.65 + .35 * energy);
+    ctx.lineWidth = .85;
     ctx.stroke();
-    for (let i = 0; i < count; i++) {
-      const x = 23 + i * pitch;
-      const major = i % 5 === 0;
-      const len = edge * (major ? 16 : 7);
-      ctx.strokeStyle = i < active ? signal : seam;
-      ctx.lineWidth = pitch * .65;
-      ctx.beginPath();
-      ctx.moveTo(x, y);
-      ctx.lineTo(x - len * .45, y + len);
-      ctx.stroke();
-    }
-    if (running) {
-      const x = Math.max(23, 23 + remaining * count * pitch - 18);
-      ctx.fillStyle = signal;
-      ctx.shadowColor = signal;
-      ctx.shadowBlur = 6 + Math.sin(tSec * 3) * 2;
-      ctx.fillRect(x, y - 2, 20, 4);
-      ctx.shadowBlur = 0;
-    }
   }
-  for (const edge of [-1, 1]) {
-    const tip = edge < 0 ? 15 : w - 15;
-    for (let i = 0; i < 3; i++) {
-      const x = tip - edge * (i * 10 + split * 4);
-      ctx.strokeStyle = i === 2 ? signal : seam;
-      ctx.lineWidth = i === 2 ? 3 : 1;
-      ctx.beginPath();
-      ctx.moveTo(x, h * .37);
-      ctx.lineTo(x - edge * 14, h * .5);
-      ctx.lineTo(x, h * .63);
-      ctx.stroke();
-    }
-  }
+  ctx.globalAlpha = 1;
+  const angle = turn * (.75 + 1 - remaining);
+  const track = .84 * r;
+  ctx.beginPath();
+  ctx.arc(0, 0, track, 0, turn);
+  ctx.strokeStyle = dark ? '#7189aa' : '#7385a1';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(0, 0, track, angle, 1.75 * turn);
+  ctx.strokeStyle = signal;
+  ctx.lineWidth = 3 + pulse * 3;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(Math.cos(angle) * track, Math.sin(angle) * track, 5 + pulse * 3, 0, turn);
+  ctx.fillStyle = signal;
+  ctx.fill();
+  ctx.restore();
 }

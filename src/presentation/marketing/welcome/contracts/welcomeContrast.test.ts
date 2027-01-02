@@ -1,3 +1,4 @@
+import { MATRIX_COLORS } from '../demo/modes/habitsLegacyCanvas';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -110,7 +111,7 @@ function contrastRatio(fg: string, bg: string): number {
   return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
 }
 
-describe('Welcome --wx-* WCAG 2.2 AA contrast matrix (v11.0)', () => {
+describe('Welcome --wx-* WCAG 2.2 AA contrast matrix (v12.0)', () => {
   const css = fs.readFileSync(WELCOME_CSS_PATH, 'utf8');
   const light = parseScopeTokens(css, /(?:^|\n)\s*\.wx-root\s*\{([\s\S]*?)\n\s*\}/);
   const dark = parseScopeTokens(css, /\.dark\s+\.wx-root\s*\{([\s\S]*?)\n\s*\}/);
@@ -122,20 +123,21 @@ describe('Welcome --wx-* WCAG 2.2 AA contrast matrix (v11.0)', () => {
     assert.equal(Object.keys(dark).filter((k) => k !== '--wx-edge').length, 25);
   });
 
-  it('keeps trigger text, channel readouts and focus indicators visible across both HUD finishes', () => {
-    for (const t of [light, dark]) {
-      for (const face of [t['--wx-punch'], '#ff985a', '#ffb577']) {
+  it('keeps CTA, receipt, progress and habit signals legible on both finishes', () => {
+    for (const [theme, t] of [['dark', dark], ['light', light]] as const) {
+      for (const face of [t['--wx-punch'], '#ff985a']) {
         assert.ok(contrastRatio(t['--wx-on-warm'], face) >= 4.5);
       }
-      for (const face of [t['--wx-plate-1'], t['--wx-graphite'], t['--wx-canvas']]) {
-        assert.ok(contrastRatio(t['--wx-ice'], face) >= 4.5);
-        assert.ok(contrastRatio(t['--wx-focus'], face) >= 3);
+      for (const face of [t['--wx-ink'], t['--wx-ice']]) {
+        assert.ok(contrastRatio(t['--wx-canvas'], face) >= 4.5);
+      }
+      for (const surface of SURFACES) {
+        for (const color of MATRIX_COLORS[theme]) assert.ok(contrastRatio(color, t[surface]) >= 3, color);
+        for (const ink of ['--wx-ice', '--wx-gold-text', '--wx-ink-muted']) {
+          assert.ok(contrastRatio(t[ink], t[surface]) >= 4.5);
+        }
       }
     }
-  });
-
-  it('keeps the NOW label above AA on both matrix faces', () => {
-    for (const face of ['#ff8b50', '#ff7438']) assert.ok(contrastRatio('#070b14', face) >= 4.5);
   });
 
   it('passes 98 positive pairs, 40 outer-edge diagnostics, seam edges, and 4 negative guards', () => {

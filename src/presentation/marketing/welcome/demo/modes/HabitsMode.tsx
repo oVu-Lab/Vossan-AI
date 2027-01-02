@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef } from 'react';
+import { AWARDS, type AwardKey } from '../engine/ledger';
 import { Check } from 'lucide-react';
 import type { DemoHabitItem } from '../../../demoData';
 import { HABIT_SPARK_HISTORY, HEAT_HEIGHTS } from '../engine/demoEngine';
@@ -77,18 +78,16 @@ export const HabitsMode: React.FC<HabitsModeProps> = ({ habits, reducedMotion, o
   }, [todayHeat, reducedMotion]);
 
   return (
-    <div className="wx-playspace grid lg:grid-cols-12 items-stretch">
-      <div className="obs-stack-group lg:col-span-7 flex flex-col">
-        <div className="obs-stack-tight flex items-center justify-between">
-          <h3 className="font-display text-lg font-bold text-[var(--obs-ink)]">Daily Habits</h3>
-          <span className="font-mono text-xs font-bold tabular-nums text-[var(--obs-emerald)]">
-            {doneHabits}/{habits.length} complete
-          </span>
+    <div className="wx-playspace">
+      <div>
+        <div className="wx-row">
+          <h3>Daily habits</h3>
+          <span>{doneHabits}/{habits.length} complete</span>
         </div>
-
         <ul className="wx-targets">
           {habits.map((h) => {
             const prior = HABIT_SPARK_HISTORY[h.id] ?? [1, 1, 0, 1, 1, 1];
+            const reward = AWARDS[`habit:${h.id}` as AwardKey];
             const sparks = [...prior, h.done ? 1 : 0];
             return (
               <li key={h.id} data-done={h.done ? 'true' : 'false'} className="wx-objective">
@@ -96,6 +95,7 @@ export const HabitsMode: React.FC<HabitsModeProps> = ({ habits, reducedMotion, o
                   onClick={(e) => onToggleHabit(h.id, e.currentTarget)}>
                   <span aria-hidden="true" data-checked={h.done}>{h.done && <Check size={16} />}</span>
                   <span className="wx-task-name">{h.name}</span>
+                  {!h.done && reward && <small>+{reward} XP</small>}
                   <span aria-hidden="true" className="wx-streak">
                     {sparks.map((on, si) => <i key={si} data-on={!!on} />)}
                   </span>
@@ -107,18 +107,12 @@ export const HabitsMode: React.FC<HabitsModeProps> = ({ habits, reducedMotion, o
         </ul>
       </div>
 
-      <div className="relative lg:col-span-5 lg:pl-7 py-1 flex flex-col justify-between gap-4">
-        <div className="obs-stack-tight flex items-center justify-between">
-          <span className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--obs-accent)]">
-            LAST 35 DAYS
-          </span>
-          <span className="font-mono text-xs font-bold tabular-nums text-[var(--obs-ink)]">
-            TODAY · {doneHabits}/{habits.length}
-          </span>
+      <div className="wx-habits">
+        <div className="wx-row">
+          <strong>Last 35 days</strong>
+          <span>Today · {doneHabits}/{habits.length}</span>
         </div>
-
-        <div
-          className="relative w-full h-[228px] lg:h-[268px]"
+        <div className="wx-matrix"
           role="img"
           aria-label={`Five-week habit heatmap, today intensity level ${todayHeat} of 4`}
         >

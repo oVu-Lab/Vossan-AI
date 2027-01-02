@@ -1,7 +1,6 @@
 import React, { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
-import { createPortal } from 'react-dom';
 import { useLocation } from 'react-router-dom';
-import { motion } from 'motion/react';
+import { AnimatePresence, motion, useIsPresent } from 'motion/react';
 import { LockRail } from '../LockRail';
 import { HudTrigger } from '../HudTrigger';
 import { RotateCcw } from 'lucide-react';
@@ -18,6 +17,19 @@ import { HabitsMode } from './modes/HabitsMode';
 export type { ConsoleTabId };
 
 const { dispatch } = demoSession;
+
+function Channel({ children, reduced }: { children: React.ReactNode; reduced: boolean }) {
+  const present = useIsPresent();
+  return (
+    <motion.div inert={!present} aria-hidden={!present}
+      initial={reduced ? false : { opacity: 0, x: 12 }}
+      animate={{ opacity: 1, x: 0 }}
+      exit={{ opacity: 0, x: reduced ? 0 : -8 }}
+      transition={{ duration: reduced ? 0 : present ? .21 : .13, ease: 'easeOut' }}>
+      {children}
+    </motion.div>
+  );
+}
 
 export const DemoConsole: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) => {
   const { search } = useLocation();
@@ -37,19 +49,8 @@ export const DemoConsole: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) =>
   const tabs = useRef<Partial<Record<ConsoleTabId, HTMLButtonElement | null>>>({});
   const [message, setMessage] = useState('');
   const celebrate = state.levelCeremony;
-  const [gauge, setGauge] = useState<HTMLElement | null>(null);
 
-  // Only a newly settled milestone may open the gauge. Replaying a sprint
-  // or switching tabs must never replay an old award.
-  useEffect(() => {
-    if (!gauge) return;
-    const close = window.setTimeout(() => setGauge(null), 2600);
-    return () => window.clearTimeout(close);
-  }, [gauge]);
-
-  // Only settled transitions drive rewards. Timer ticks have no audio or animation.
   useEffect(() => demoSession.subscribeTransition((tx, action) => {
-    if (action.type !== 'TICK_FOCUS') setGauge(null);
     if (action.type === 'RESET') {
       clearDemoPulse();
       setMessage('');
@@ -59,17 +60,19 @@ export const DemoConsole: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) =>
     if (timer && tx.state.focus.status !== 'done') return;
     const el = timer ? focusCanvas.current ?? xpTarget.current : origin.current;
     const { xpEffect: xp } = tx;
-    if (xp?.forceCeremony) {
-      const canvas = xpTarget.current?.closest('.wx-console')?.querySelector('div[role=tabpanel] canvas');
-      setGauge(canvas?.parentElement ?? null);
-    }
     const blocked = !!tx.rejected || (xp?.delta ?? 0) < 0;
+    if (blocked) clearDemoPulse();
     if (el) pulse(xp?.forceCeremony ? 4 : (xp?.delta ?? 0) > 0 ? 2 : 1, el, blocked);
     const delta = xp ? `${xp.delta > 0 ? '+' : ''}${xp.delta} XP` : '';
     if (!xp && !tx.rejected && (tx.state.levelCeremony || action.type === 'SELECT_TAB')) return;
-    const milestone = xp?.forceCeremony ? `LV ${getLevelFromXp(tx.state.totalXp)} UNLOCKED · ` : '';
+    const milestone = xp?.forceCeremony ? `LV ${getLevelFromXp(tx.state.totalXp)} unlocked · ` : '';
     setMessage(tx.rejected ?? (xp ? milestone + delta : timer ? 'Focus complete' : ''));
   }), []);
+
+  useEffect(() => {
+    if (reducedMotion) clearDemoPulse();
+    return clearDemoPulse;
+  }, [reducedMotion]);
 
   const onTabKeyDown = (e: React.KeyboardEvent) => {
     const index = CONSOLE_TABS.findIndex(t => t.id === state.activeMode);
@@ -82,6 +85,7 @@ export const DemoConsole: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) =>
     if (next < 0) return;
     e.preventDefault();
     const tab = CONSOLE_TABS[next].id;
+    origin.current = tabs.current[tab] ?? null;
     dispatch({ type: 'SELECT_TAB', tab });
     tabs.current[tab]?.focus();
   };
@@ -102,12 +106,6 @@ export const DemoConsole: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) =>
       onKeyDownCapture={arm}
       className="wx-console" data-level-up={celebrate}
     >
-      {gauge && !reducedMotion && createPortal(
-        <div className="wx-crest" aria-hidden="true">
-          <strong>LV {getLevelFromXp(state.totalXp)}</strong>
-          <span>LEVEL UP</span>
-        </div>, gauge
-      )}
       <canvas className="wx-demo-impact" data-testid="demo-impact" aria-hidden="true" width="1" height="1" />
       <div className="wx-console-bar">
         <XpConduit total={state.totalXp} target={xpTarget} ceremony={celebrate} reduced={reducedMotion} />
@@ -125,7 +123,7 @@ export const DemoConsole: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) =>
               tabIndex={t.id === state.activeMode ? 0 : -1}
               onClick={() => dispatch({ type: 'SELECT_TAB', tab: t.id })}
             >
-              <span aria-hidden>{t.code}</span> {t.label}
+              {t.label}
               {t.id === state.activeMode && <LockRail id="wx-channel" />}
             </button>
           ))}
@@ -133,39 +131,39 @@ export const DemoConsole: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) =>
       </div>
       <div className="wx-callout">
         <p className="text-[var(--obs-ink-secondary)]">
-          Quests and habits can be undone. The first sprint earns XP once.
+          Undo any check. Only your first sprint earns XP.
         </p>
         <output key={message} aria-live="polite">{message}</output>
       </div>
       <div id={`${baseId}-panel`} role="tabpanel" aria-labelledby={`${baseId}-tab-${state.activeMode}`} className="wx-console-mode">
-        <motion.div key={state.activeMode} initial={reducedMotion ? false : { opacity: 0, x: 14 }}
-          animate={{ opacity: 1, x: 0 }} transition={{ duration: reducedMotion ? 0 : 0.17, ease: 'easeOut' }}>
-          {state.activeMode === 'planner' && (
-            <PlannerMode
-              baseId={baseId}
-              tasks={state.tasks}
-              focusTaskTitle={state.focus.taskTitle}
-              reducedMotion={reducedMotion}
-              onToggleTask={taskId => dispatch({ type: 'TOGGLE_TASK', taskId })}
-              onAddTask={title => dispatch({ type: 'ADD_TASK', title, id: nextTaskId(state) })}
-              onFocusHandoff={task => dispatch({ type: 'FOCUS_HANDOFF', taskTitle: task.title })}
-            />
-          )}
-          {state.activeMode === 'focus' && (
-            <FocusMode
-              focus={state.focus}
-              reducedMotion={reducedMotion}
-              focusCanvasRef={focusCanvas}
-              onSelectPreset={presetMin => dispatch({ type: 'SET_FOCUS_PRESET', presetMin })}
-              onStartSprint={() => dispatch({ type: 'START_SPRINT', now: welcomeClock.now() })}
-              onToggleFocus={() => dispatch({ type: 'TOGGLE_FOCUS', now: welcomeClock.now() })}
-              onResetFocus={() => dispatch({ type: 'RESET_FOCUS' })}
-            />
-          )}
-          {state.activeMode === 'habits' && (
-            <HabitsMode habits={state.habits} reducedMotion={reducedMotion} onToggleHabit={habitId => dispatch({ type: 'TOGGLE_HABIT', habitId })} />
-          )}
-        </motion.div>
+        <AnimatePresence initial={false}>
+          <Channel key={state.activeMode} reduced={reducedMotion}>
+            {state.activeMode === 'planner' && (
+              <PlannerMode
+                baseId={baseId}
+                tasks={state.tasks}
+                reducedMotion={reducedMotion}
+                onToggleTask={taskId => dispatch({ type: 'TOGGLE_TASK', taskId })}
+                onAddTask={title => dispatch({ type: 'ADD_TASK', title, id: nextTaskId(state) })}
+                onFocusHandoff={task => dispatch({ type: 'FOCUS_HANDOFF', taskTitle: task.title })}
+              />
+            )}
+            {state.activeMode === 'focus' && (
+              <FocusMode
+                focus={state.focus}
+                reducedMotion={reducedMotion}
+                focusCanvasRef={focusCanvas}
+                onSelectPreset={presetMin => dispatch({ type: 'SET_FOCUS_PRESET', presetMin })}
+                onStartSprint={() => dispatch({ type: 'START_SPRINT', now: welcomeClock.now() })}
+                onToggleFocus={() => dispatch({ type: 'TOGGLE_FOCUS', now: welcomeClock.now() })}
+                onResetFocus={() => dispatch({ type: 'RESET_FOCUS' })}
+              />
+            )}
+            {state.activeMode === 'habits' && (
+              <HabitsMode habits={state.habits} reducedMotion={reducedMotion} onToggleHabit={habitId => dispatch({ type: 'TOGGLE_HABIT', habitId })} />
+            )}
+          </Channel>
+        </AnimatePresence>
       </div>
       <div className="wx-console-foot">
         <span className="text-sm text-[var(--obs-ink-muted)]">Demo only. Your new local workspace starts empty.</span>
@@ -174,7 +172,7 @@ export const DemoConsole: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) =>
             type="button"
             data-testid="demo-reset-btn"
             onClick={demoSession.resetSession}
-            className="wx-track inline-flex gap-2 items-center min-h-[44px] px-2 font-mono text-xs uppercase text-[var(--obs-ink-secondary)] cursor-pointer"
+            className="wx-track"
           >
             <RotateCcw className="w-4 h-4" aria-hidden="true" />
             Reset demo

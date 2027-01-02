@@ -23,3 +23,19 @@
 初始 6400 XP，LV 13 门槛 6500。两项示例任务各 20，两项可打卡习惯各 15，专注首次结算共用 35 分槽。五项共 105，最终 6505 XP。3 秒冲刺不增加真实专注分钟或次数。历史记录和新增任务不授分，撤回按原值扣减，重复完成不叠加。首次升级先冲至 100%，再切至 LV 13 的 1%。
 
 #demo、#modules、#privacy、#how、#proof、#pricing、#faq、#launch 保留锚点与原业务结构。取消区块网格底纹和大号水印。页尾通过只读总分订阅展示演示进度，空白工作台说明保留在演示底部与最终启动区。四个可选包各自延迟加载，保留 PreviewBoundary 与 LocalBoundary。
+
+## v12 #demo 研究落地矩阵
+
+时长为本项目的设计取值。只借鉴交互规律，不复用游戏图像或声音。
+
+| 来源与规律 | 组件 | 视觉、物理和声音契约 |
+| --- | --- | --- |
+| [Swink · Game Feel §1](https://mycours.es/gamedesign2014/files/2014/10/Game-Feel-Steve-Swink-chapter-1.pdf) 输入与感知闭环 | DemoConsole、PlannerMode | 按下先压缩，提交即改真实状态；局部锁止约 45ms 后回稳，不冻结输入。撤回反向短音，取消在途奖励。 |
+| [Candland · GDC](https://media.gdcvault.com/gdc2016/Presentations/Candland_David_Tenacious_Design_and.pdf) 一眼识别与空间导航 | DemoConsole、welcome.css | XP 固定，操作和仪表分占非对称视区；冷光标示可用与选中，导航只给轻触音，静止不循环。 |
+| [Motion 布局](https://motion.dev/docs/react-layout-animations)与[退出](https://motion.dev/docs/react-animate-presence) 缩放会扭曲子层 | LockRail、DemoConsole | 仅定宽纯色线位移；同格同步进退，旧层 inert，禁用注入样式的 popLayout。切换不重播得分音。 |
+| [任务追踪样本](https://interfaceingame.com/games/assassins-creed-unity/)与[Juice It or Lose It](https://gdcvault.com/play/1016487/Juice-It-or-Lose) 多通道确认 | PlannerMode、plannerLegacyCanvas、demoImpact | 每项映射一段轨道，亮起后持久勾选；短双音与弧线向 XP 传递，反选可打断，0 分不发射。 |
+| [Lyndon · GDC](https://media.gdcvault.com/gdc2018/presentations/Lyndon_Michael_ZipThwackPing.pdf) 预备、对比和余势 | FocusMode、focusLegacyCanvas | 沿真实时限收束光环，末 20% 转热，收束脉冲与短促低频同步，完成才释放。暂停不走时，不按帧发声。 |
+| [Xbox XAG 102](https://docs.xbox.com/build/game-principles/accessibility/xag-deep-dives/xag-102-contrast) 状态必须清晰可辨 | HabitsMode、habitsLegacyCanvas | 7×5 日阵用尺寸与色阶双编码，今日外环响应行尾打卡与双音，数量另排，不在格内挤字。 |
+| [进度与晋级样本](https://interfaceingame.com/screenshots/page/2/?elements=progress)与[Lawlor / Neumann · GDC](https://media.gdcvault.com/gdc2016/Presentations/Lawlor_Neumann_Overwatch_Play_by_Sound.pdf) 高优先级奖励留出声场 | XpConduit、demoImpact、audioLadder | 410ms 抵达 100%，580ms 换级，光波沿仪表释放并衰减；最高档分层和声对齐两节点，不遮操作，不反复闪烁。 |
+
+静态档直接落到终态。声音遵守已有用户开关与音频上下文生命周期。

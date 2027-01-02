@@ -33,21 +33,24 @@ export const XpConduit: React.FC<MeterProps> = ({ total, target, ceremony, reduc
 
   return (
     <div ref={target} data-vfx-xp-target="true" className="wx-meter" data-peak={bar.peak} data-unlocked={ceremony && bar.level === getLevelFromXp(total)}>
-      <span data-testid="demo-level-slab" key={bar.level} title={getRankForLevel(bar.level)}>LV {bar.level}</span>
-      <svg width="200" height="12" viewBox="0 -5 200 21" preserveAspectRatio="none" aria-hidden>
-        <rect width="200" height="12" fill="var(--wx-seam)" />
-        <rect data-testid="demo-xp-trail" width={bar.trail * 2} height="12" fill="var(--wx-ignite)" />
-        <rect data-testid="demo-xp-fill" width={bar.fill * 2} height="12" fill={bar.peak ? 'var(--wx-sun)' : 'var(--wx-ice)'} />
-        <path d={`M${bar.fill * 2} -4v19`} stroke="var(--wx-ignite-text)" strokeWidth="2" />
-        {Array.from({ length: 41 }, (_, i) => (
-          <path key={i} d={`M${i * 5} -5v${i % 5 ? 1 : 4}`} stroke="var(--wx-ink-muted)" strokeWidth=".7" />
-        ))}
-        {Array.from({ length: 20 }, (_, i) => (
-          <path key={i} d={`M${i * 10 + 4} 0l-4 12`} stroke="var(--wx-plate-2)" strokeWidth="2"/>
-        ))}
-      </svg>
-      <span key={total}>{total} XP</span>
-      <span data-testid="demo-xp-pct">{Math.floor(bar.fill)}%</span>
+      <div className="wx-rank" key={bar.level}>
+        <svg viewBox="0 0 48 48" width="46" height="46" aria-hidden="true" fill="currentColor">
+          <path d="M24 2 36 18 24 13 12 18Z" />
+          <path d="M2 17 24 26 46 17 41 27 24 34 7 27Z" />
+          <path d="M9 32 24 38 39 32 24 46Z" opacity={bar.level > 12 ? 1 : .42} />
+        </svg>
+        <span data-testid="demo-level-slab">LV {bar.level}</span>
+        <small>{getRankForLevel(bar.level)}</small>
+      </div>
+      <div className="wx-balance">
+        <span>{total} XP</span>
+        <span data-testid="demo-xp-pct">{Math.floor(bar.fill)}%</span>
+        <svg viewBox="0 0 200 6" preserveAspectRatio="none" aria-hidden="true">
+          <rect width="200" height="6" fill="var(--wx-seam)" />
+          <rect data-testid="demo-xp-trail" width={bar.trail * 2} height="6" fill="var(--wx-cobalt)" />
+          <rect data-testid="demo-xp-fill" width={bar.fill * 2} height="6" fill="currentColor" />
+        </svg>
+      </div>
     </div>
   );
 };

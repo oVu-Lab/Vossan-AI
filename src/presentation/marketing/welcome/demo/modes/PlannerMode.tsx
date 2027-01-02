@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, Check, Plus } from 'lucide-react';
+import { AWARDS, type AwardKey } from '../engine/ledger';
 import { easeOutExpo } from '../legacyCanvasMath';
 import type { ConsoleTask } from '../engine/demoEngine';
 import { drawPlannerPrismScene } from './plannerLegacyCanvas';
@@ -7,7 +8,6 @@ import { drawPlannerPrismScene } from './plannerLegacyCanvas';
 interface PlannerModeProps {
   baseId: string;
   tasks: ConsoleTask[];
-  focusTaskTitle: string;
   reducedMotion: boolean;
   onToggleTask: (taskId: string, originEl: HTMLElement | null) => void;
   onAddTask: (title: string) => void;
@@ -17,7 +17,6 @@ interface PlannerModeProps {
 export const PlannerMode: React.FC<PlannerModeProps> = ({
   baseId,
   tasks,
-  focusTaskTitle,
   reducedMotion,
   onToggleTask,
   onAddTask,
@@ -31,7 +30,7 @@ export const PlannerMode: React.FC<PlannerModeProps> = ({
 
   const doneTasks = useMemo(() => tasks.filter((t) => t.done).length, [tasks]);
   const taskRatioPct = Math.round((doneTasks / Math.max(1, tasks.length)) * 100);
-  const nextArmedTask = useMemo(() => tasks.find((t) => !t.done) ?? tasks[0], [tasks]);
+  const nextArmedTask = useMemo(() => tasks.find((t) => !t.done), [tasks]);
 
   useEffect(() => {
     if (addingTask) addInputRef.current?.focus();
@@ -56,7 +55,7 @@ export const PlannerMode: React.FC<PlannerModeProps> = ({
 
     const renderFrame = (now: number) => {
       rafId = 0;
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const rect = canvas.getBoundingClientRect();
       const cssW = Math.max(240, Math.round(rect.width || 320));
       const cssH = Math.max(168, Math.round(rect.height || 184));
@@ -109,16 +108,10 @@ export const PlannerMode: React.FC<PlannerModeProps> = ({
   };
 
   return (
-    <div className="wx-playspace grid lg:grid-cols-12 items-stretch">
-      <div className="obs-stack-group min-w-0 lg:col-span-7 flex flex-col">
-        <div className="obs-stack-group flex flex-wrap items-center justify-between gap-2">
-          <div className="obs-stack-tight flex items-baseline">
-            <h3 className="font-display text-lg font-bold text-[var(--obs-ink)]">Quests</h3>
-            <span className="font-mono text-xs tabular-nums text-[var(--obs-ink-muted)]">
-              {doneTasks}/{tasks.length} done
-            </span>
-          </div>
-
+    <div className="wx-playspace">
+      <div>
+        <div className="wx-row">
+          <h3>Today’s quests</h3>
           {!addingTask && (
             <button
               type="button"
@@ -159,7 +152,9 @@ export const PlannerMode: React.FC<PlannerModeProps> = ({
         )}
 
         <ul className="wx-targets">
-          {tasks.map((task, index) => (
+          {tasks.map(task => {
+            const reward = AWARDS[`task:${task.id}` as AwardKey];
+            return (
             <li
               key={task.id}
               data-testid={`demo-task-row-${task.id}`}
@@ -168,10 +163,10 @@ export const PlannerMode: React.FC<PlannerModeProps> = ({
             >
               <button type="button" data-testid={`demo-task-${task.id}`} aria-pressed={task.done}
                 onClick={(e) => onToggleTask(task.id, e.currentTarget)}>
-                <b aria-hidden="true">{String(index + 1).padStart(2, '0')}</b>
                 <span aria-hidden="true" data-checked={task.done}>{task.done && <Check size={16} />}</span>
                 <span className="wx-task-name">{task.title}</span>
                 <small>{task.slot} · {task.block}</small>
+                <b>{task.done ? 'Done' : reward ? `+${reward} XP` : '0 XP'}</b>
               </button>
               <button type="button" data-testid={`demo-task-focus-${task.id}`}
                 aria-label={`Focus on ${task.title}`} className="wx-handoff"
@@ -179,43 +174,20 @@ export const PlannerMode: React.FC<PlannerModeProps> = ({
                 <span>Focus</span><ArrowRight size={17} aria-hidden="true" />
               </button>
             </li>
-          ))}
+            );
+          })}
         </ul>
       </div>
 
-      <aside
-        aria-label="Quest progress"
-        className="relative min-w-0 lg:col-span-5 lg:pl-7 py-1 flex flex-col justify-between gap-4"
-      >
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <span className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--obs-accent)]">
-            QUEST PROGRESS
-          </span>
-          <span data-testid="demo-planner-ratio" className="font-mono text-xs font-bold tabular-nums text-[var(--obs-ink)]">
-            {doneTasks}/{tasks.length} · {taskRatioPct}% CLEAR
-          </span>
-        </div>
-        <div className="relative w-full h-[220px] lg:h-[268px]">
-          <canvas
-            ref={canvasRef}
-            data-testid="planner-prism-canvas"
-            aria-label={`Quest fins. ${doneTasks} of ${tasks.length} complete`}
-            className="block w-full h-full"
-          />
-        </div>
-        <div className="obs-stack-micro pt-3 border-t border-[var(--obs-hairline)] flex flex-col">
-          <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--obs-ink-muted)]">
-            UP NEXT
-          </span>
-          <div className="flex items-baseline justify-between gap-2">
-            <span className="min-w-0 text-sm font-semibold text-[var(--obs-ink)] truncate">
-              {nextArmedTask?.title ?? focusTaskTitle}
-            </span>
-            <span className="font-mono text-xs tabular-nums text-[var(--obs-accent)] shrink-0">
-              {nextArmedTask?.block ?? '25m'} · READY
-            </span>
+      <aside aria-label="Quest progress" className="wx-orbit">
+        <div className="wx-dial">
+          <canvas ref={canvasRef} data-testid="planner-prism-canvas" aria-hidden="true" />
+          <div data-testid="demo-planner-ratio">
+            <strong>{taskRatioPct}<small>%</small></strong>
+            <span>{doneTasks} of {tasks.length} clear</span>
           </div>
         </div>
+        <p>{nextArmedTask ? <>Up next · <strong>{nextArmedTask.title}</strong></> : 'All quests complete'}</p>
       </aside>
     </div>
   );
